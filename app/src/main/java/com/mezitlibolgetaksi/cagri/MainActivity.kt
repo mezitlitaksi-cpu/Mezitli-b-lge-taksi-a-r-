@@ -1,16 +1,18 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
+import android.app.role.RoleManager
 import android.os.Bundle
 import android.os.Build
-import android.app.role.RoleManager
-import android.telecom.TelecomManager
+import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
-import android.Manifest
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,121 +22,189 @@ import androidx.core.content.ContextCompat
 class MainActivity : Activity() {
 
     private lateinit var numara: TextView
-    private lateinit var durum: TextView
     private lateinit var musteri: TextView
+    private lateinit var durum: TextView
+
+    private val lacivert = Color.rgb(8, 18, 40)
+    private val sari = Color.rgb(255, 210, 35)
+    private val mavi = Color.rgb(0, 170, 255)
+    private val yesil = Color.rgb(20, 170, 85)
+    private val kirmizi = Color.rgb(210, 45, 55)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        )
+
         val ekran = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 40, 24, 24)
-            setBackgroundColor(Color.rgb(10, 25, 55))
+            setPadding(22, 35, 22, 25)
+            background = arkaPlan(lacivert, 0)
         }
 
         val baslik = TextView(this).apply {
-            text = "MEZİTLİ BÖLGE TAKSİ ÇAĞRI SİSTEMİ"
-            textSize = 23f
-            setTextColor(Color.BLACK)
+            text = "MEZİTLİ BÖLGE TAKSİ\nÇAĞRI SİSTEMİ"
+            textSize = 27f
+            setTextColor(sari)
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        ekran.addView(baslik)
+        ekran.addView(baslik, genislik(WRAP, 0, 22))
+
+        val numaraKutusu = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = arkaPlan(Color.rgb(0, 0, 0), 18)
+            setPadding(12, 22, 12, 22)
+        }
 
         numara = TextView(this).apply {
-            textSize = 22f
-            setTextColor(Color.BLACK)
+            text = "ARAYAN NUMARA\nHenüz çağrı yok"
+            textSize = 23f
+            setTextColor(mavi)
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        ekran.addView(numara)
+        numaraKutusu.addView(numara)
+        ekran.addView(numaraKutusu, genislik(MATCH, 0, 28))
 
         musteri = TextView(this).apply {
-            textSize = 21f
-            setTextColor(Color.BLUE)
+            text = "MÜŞTERİ\nRehberde kayıt yok"
+            textSize = 19f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        ekran.addView(musteri)
+        ekran.addView(musteri, genislik(MATCH, 0, 22))
 
         durum = TextView(this).apply {
+            text = "ÇAĞRI BEKLENİYOR"
             textSize = 18f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.LTGRAY)
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        ekran.addView(durum)
+        ekran.addView(durum, genislik(MATCH, 0, 30))
 
         val varsayilan = Button(this).apply {
             text = "VARSAYILAN TELEFON YAP"
-            textSize = 18f
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            background = arkaPlan(sari, 14)
         }
-        ekran.addView(varsayilan)
+        ekran.addView(varsayilan, genislik(MATCH, 58, 28))
+
+        val tuslar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
 
         val kabul = Button(this).apply {
             text = "KABUL ET"
-            textSize = 24f
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = arkaPlan(yesil, 16)
+            isAllCaps = false
         }
-        ekran.addView(kabul)
 
         val reddet = Button(this).apply {
             text = "REDDET"
-            textSize = 24f
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = arkaPlan(kirmizi, 16)
+            isAllCaps = false
         }
-        ekran.addView(reddet)
+
+        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 78, 1f).apply {
+            marginEnd = 7
+        })
+        tuslar.addView(reddet, LinearLayout.LayoutParams(0, 78, 1f).apply {
+            marginStart = 7
+        })
+        ekran.addView(tuslar, genislik(MATCH, 0, 20))
 
         varsayilan.setOnClickListener {
             varsayilanTelefonIste()
         }
 
         kabul.setOnClickListener {
-            CallState.activeCall?.answer(0)
-            CallState.callStatus = "Çağrı kabul edildi"
+            val c = CallState.activeCall
+            if (c != null) {
+                c.answer(0)
+                CallState.callStatus = "Çağrı kabul edildi"
+            } else {
+                CallState.callStatus = "Aktif çağrı bulunamadı"
+            }
             ekraniGuncelle()
         }
 
         reddet.setOnClickListener {
-            CallState.activeCall?.disconnect()
-            CallState.callStatus = "Çağrı reddedildi"
+            val c = CallState.activeCall
+            if (c != null) {
+                c.disconnect()
+                CallState.callStatus = "Çağrı reddedildi"
+            } else {
+                CallState.callStatus = "Aktif çağrı bulunamadı"
+            }
             ekraniGuncelle()
         }
+
+        setContentView(ekran)
 
         CallState.onChanged = {
             runOnUiThread { ekraniGuncelle() }
         }
 
-        setContentView(ekran)
-
         if (ContextCompat.checkSelfPermission(
                 this, Manifest.permission.READ_CONTACTS
             ) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_CONTACTS),
-                101
+                this, arrayOf(Manifest.permission.READ_CONTACTS), 101
             )
         }
 
         ekraniGuncelle()
     }
 
+    private fun arkaPlan(renk: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(renk)
+            cornerRadius = radius.toFloat()
+        }
+    }
+
+    private fun genislik(
+        width: Int,
+        height: Int,
+        altBosluk: Int
+    ): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            width,
+            if (height == 0) LinearLayout.LayoutParams.WRAP_CONTENT else height
+        ).apply {
+            bottomMargin = altBosluk
+        }
+    }
+
     private fun varsayilanTelefonIste() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val roleManager = getSystemService(RoleManager::class.java)
-
-                if (roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
-                    !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                val rm = getSystemService(RoleManager::class.java)
+                if (rm.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                    !rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
                     startActivityForResult(
-                        roleManager.createRequestRoleIntent(
-                            RoleManager.ROLE_DIALER
-                        ), 202
+                        rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), 202
                     )
                 } else {
-                    durum.text = "Varsayılan telefon uygulaması seçilmiş."
+                    durum.text = "Varsayılan telefon uygulaması seçilmiş"
                 }
-            } else {
-    durum.text = "Varsayılan telefon seçimi desteklenmiyor."
-}
+            }
         } catch (e: Exception) {
-            durum.text = "Telefon uygulaması seçimi açılamadı."
+            durum.text = "Telefon seçimi açılamadı"
         }
     }
 
@@ -144,19 +214,16 @@ class MainActivity : Activity() {
         data: Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
-
         if (requestCode == 202) {
-            durum.text = if (resultCode == RESULT_OK) {
-                "Varsayılan telefon uygulaması seçildi."
-            } else {
-                "Telefon uygulaması seçilmedi."
-            }
+            durum.text = if (resultCode == RESULT_OK)
+                "Varsayılan telefon seçildi"
+            else
+                "Telefon uygulaması seçilmedi"
         }
     }
 
     private fun rehberAdiBul(phone: String): String {
         if (phone.isBlank()) return "Rehberde kayıt yok"
-
         if (ContextCompat.checkSelfPermission(
                 this, Manifest.permission.READ_CONTACTS
             ) != PackageManager.PERMISSION_GRANTED) {
@@ -166,17 +233,13 @@ class MainActivity : Activity() {
         return try {
             val uri = ContactsContract.PhoneLookup.CONTENT_FILTER_URI
                 .buildUpon().appendPath(phone).build()
-
             contentResolver.query(
                 uri,
                 arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
                 null, null, null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    cursor.getString(0) ?: "Rehberde kayıt yok"
-                } else {
-                    "Rehberde kayıt yok"
-                }
+            )?.use {
+                if (it.moveToFirst()) it.getString(0) ?: "Rehberde kayıt yok"
+                else "Rehberde kayıt yok"
             } ?: "Rehberde kayıt yok"
         } catch (e: Exception) {
             "İsim okunamadı"
@@ -185,13 +248,18 @@ class MainActivity : Activity() {
 
     private fun ekraniGuncelle() {
         val telefon = CallState.callerNumber
-        numara.text = "Arayan numara: ${telefon.ifBlank { "Henüz çağrı yok" }}"
-        musteri.text = "Müşteri: ${rehberAdiBul(telefon)}"
-        durum.text = CallState.callStatus
+        numara.text = "ARAYAN NUMARA\n${telefon.ifBlank { "Henüz çağrı yok" }}"
+        musteri.text = "MÜŞTERİ\n${rehberAdiBul(telefon)}"
+        durum.text = CallState.callStatus.uppercase()
     }
 
     override fun onDestroy() {
         CallState.onChanged = null
         super.onDestroy()
+    }
+
+    companion object {
+        private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+        private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }
 }
