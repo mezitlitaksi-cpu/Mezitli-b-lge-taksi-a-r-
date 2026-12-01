@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         kabul = Button(this).apply {
             text = "KABUL ET"
             textSize = 18f
-            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(10, 25, 55))
             setBackgroundColor(Color.rgb(0, 150, 65))
             isAllCaps = false
             setOnClickListener {
