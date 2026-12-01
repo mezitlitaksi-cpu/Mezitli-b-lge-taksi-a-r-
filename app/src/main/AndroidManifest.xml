@@ -22,18 +22,12 @@
             android:name=".CallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
             android:exported="true">
-
-            <intent-filter>
-                <action android:name="android.telecom.InCallService"/>
-            </intent-filter>
-
             <meta-data
                 android:name="android.telecom.IN_CALL_SERVICE_UI"
                 android:value="true"/>
-
-            <meta-data
-                android:name="android.telecom.IN_CALL_SERVICE_RINGING"
-                android:value="true"/>
+            <intent-filter>
+                <action android:name="android.telecom.InCallService"/>
+            </intent-filter>
         </service>
 
     </application>
