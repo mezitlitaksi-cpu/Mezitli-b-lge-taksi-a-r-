@@ -131,13 +131,8 @@ class MainActivity : Activity() {
                     durum.text = "Varsayılan telefon uygulaması seçilmiş."
                 }
             } else {
-                val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT)
-                intent.putExtra(
-                    TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,
-                    packageName
-                )
-                startActivityForResult(intent, 202)
-            }
+    durum.text = "Varsayılan telefon seçimi desteklenmiyor."
+}
         } catch (e: Exception) {
             durum.text = "Telefon uygulaması seçimi açılamadı."
         }
