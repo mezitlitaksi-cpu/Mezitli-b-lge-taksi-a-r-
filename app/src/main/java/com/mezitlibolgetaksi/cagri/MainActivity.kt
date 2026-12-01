@@ -2,6 +2,10 @@ package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
+import android.app.role.RoleManager
+import android.telecom.TelecomManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.Manifest
@@ -58,6 +62,12 @@ class MainActivity : Activity() {
         }
         ekran.addView(durum)
 
+        val varsayilan = Button(this).apply {
+            text = "VARSAYILAN TELEFON YAP"
+            textSize = 18f
+        }
+        ekran.addView(varsayilan)
+
         val kabul = Button(this).apply {
             text = "KABUL ET"
             textSize = 24f
@@ -69,6 +79,10 @@ class MainActivity : Activity() {
             textSize = 24f
         }
         ekran.addView(reddet)
+
+        varsayilan.setOnClickListener {
+            varsayilanTelefonIste()
+        }
 
         kabul.setOnClickListener {
             CallState.activeCall?.answer(0)
@@ -101,6 +115,50 @@ class MainActivity : Activity() {
         ekraniGuncelle()
     }
 
+    private fun varsayilanTelefonIste() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(RoleManager::class.java)
+
+                if (roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                    !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                    startActivityForResult(
+                        roleManager.createRequestRoleIntent(
+                            RoleManager.ROLE_DIALER
+                        ), 202
+                    )
+                } else {
+                    durum.text = "Varsayılan telefon uygulaması seçilmiş."
+                }
+            } else {
+                val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT)
+                intent.putExtra(
+                    TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,
+                    packageName
+                )
+                startActivityForResult(intent, 202)
+            }
+        } catch (e: Exception) {
+            durum.text = "Telefon uygulaması seçimi açılamadı."
+        }
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 202) {
+            durum.text = if (resultCode == RESULT_OK) {
+                "Varsayılan telefon uygulaması seçildi."
+            } else {
+                "Telefon uygulaması seçilmedi."
+            }
+        }
+    }
+
     private fun rehberAdiBul(phone: String): String {
         if (phone.isBlank()) return "Rehberde kayıt yok"
 
@@ -117,9 +175,7 @@ class MainActivity : Activity() {
             contentResolver.query(
                 uri,
                 arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
-                null,
-                null,
-                null
+                null, null, null
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     cursor.getString(0) ?: "Rehberde kayıt yok"
