@@ -7,13 +7,14 @@ import android.telecom.InCallService
 class CallService : InCallService() {
 
     private val callback = object : Call.Callback() {
+
         override fun onStateChanged(call: Call, state: Int) {
             CallState.callStatus = when (state) {
-                Call.STATE_RINGING -> "Gelen çağrı"
-                Call.STATE_ACTIVE -> "Görüşme devam ediyor"
-                Call.STATE_DIALING -> "Aranıyor"
-                Call.STATE_DISCONNECTED -> "Çağrı sona erdi"
-                else -> "Çağrı durumu değişti"
+                Call.STATE_RINGING -> "GELEN ÇAĞRI"
+                Call.STATE_ACTIVE -> "GÖRÜŞME DEVAM EDİYOR"
+                Call.STATE_DIALING -> "ARANIYOR"
+                Call.STATE_DISCONNECTED -> "ÇAĞRI SONA ERDİ"
+                else -> "ÇAĞRI DURUMU DEĞİŞTİ"
             }
 
             CallState.onChanged?.invoke()
@@ -26,28 +27,36 @@ class CallService : InCallService() {
         CallState.activeCall = call
         CallState.callerNumber =
             call.details.handle?.schemeSpecificPart ?: ""
+
         CallState.callStatus = "GELEN ÇAĞRI"
 
         call.registerCallback(callback)
+        CallState.onChanged?.invoke()
 
+        // Çağrı ekranını öne getirmeyi dene.
         val ekran = Intent(this, MainActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
             )
         }
 
-        startActivity(ekran)
-        CallState.onChanged?.invoke()
+        try {
+            startActivity(ekran)
+        } catch (_: Exception) {
+            // Android arka plan açılışını engellerse sistem çağrı arayüzü kullanılır.
+        }
     }
 
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(callback)
 
-        CallState.activeCall = null
-        CallState.callerNumber = ""
-        CallState.callStatus = "Çağrı sona erdi"
+        if (CallState.activeCall == call) {
+            CallState.activeCall = null
+            CallState.callerNumber = ""
+            CallState.callStatus = "ÇAĞRI SONA ERDİ"
+        }
 
         CallState.onChanged?.invoke()
         super.onCallRemoved(call)
