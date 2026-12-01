@@ -30,7 +30,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 40, 24, 24)
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(10, 25, 55))
         }
 
         val baslik = TextView(this).apply {
