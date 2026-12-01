@@ -1,0 +1,43 @@
+package com.mezitlibolgetaksi.cagri
+
+import android.telecom.Call
+import android.telecom.InCallService
+
+class CallService : InCallService() {
+
+    private val callback = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) {
+            CallState.callStatus = when (state) {
+                Call.STATE_RINGING -> "Gelen çağrı"
+                Call.STATE_ACTIVE -> "Görüşme devam ediyor"
+                Call.STATE_DIALING -> "Aranıyor"
+                Call.STATE_DISCONNECTED -> "Çağrı sona erdi"
+                else -> "Çağrı durumu değişti"
+            }
+            CallState.onChanged?.invoke()
+        }
+    }
+
+    override fun onCallAdded(call: Call) {
+        super.onCallAdded(call)
+
+        CallState.activeCall = call
+        CallState.callerNumber =
+            call.details.handle?.schemeSpecificPart ?: ""
+        CallState.callStatus = "Gelen çağrı"
+
+        call.registerCallback(callback)
+        CallState.onChanged?.invoke()
+    }
+
+    override fun onCallRemoved(call: Call) {
+        call.unregisterCallback(callback)
+
+        CallState.activeCall = null
+        CallState.callerNumber = ""
+        CallState.callStatus = "Çağrı sona erdi"
+        CallState.onChanged?.invoke()
+
+        super.onCallRemoved(call)
+    }
+}
