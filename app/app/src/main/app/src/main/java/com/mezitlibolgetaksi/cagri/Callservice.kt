@@ -8,25 +8,15 @@ class CallService : InCallService() {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
-            CallState.activeCall = call
-
-            val number = call.details.handle
-                ?.schemeSpecificPart ?: ""
-
-            CallState.callerNumber = number
-
             CallState.callStatus = when (state) {
                 Call.STATE_RINGING -> "Gelen çağrı"
                 Call.STATE_ACTIVE -> "Görüşme devam ediyor"
+                Call.STATE_DIALING -> "Aranıyor"
                 Call.STATE_DISCONNECTED -> "Çağrı sona erdi"
-                else -> "Çağrı durumu güncellendi"
+                else -> "Çağrı durumu değişti"
             }
 
             CallState.onChanged?.invoke()
-
-            if (state == Call.STATE_DISCONNECTED) {
-                CallState.activeCall = null
-            }
         }
     }
 
@@ -36,31 +26,30 @@ class CallService : InCallService() {
         CallState.activeCall = call
         CallState.callerNumber =
             call.details.handle?.schemeSpecificPart ?: ""
-
-        CallState.callStatus = "Gelen çağrı"
+        CallState.callStatus = "GELEN ÇAĞRI"
 
         call.registerCallback(callback)
-        CallState.onChanged?.invoke()
 
-        if (call.state == Call.STATE_RINGING) {
-            val intent = Intent(this, MainActivity::class.java)
-            intent.addFlags(
+        val ekran = Intent(this, MainActivity::class.java).apply {
+            addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
-            startActivity(intent)
         }
+
+        startActivity(ekran)
+        CallState.onChanged?.invoke()
     }
 
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(callback)
 
-        if (CallState.activeCall == call) {
-            CallState.activeCall = null
-            CallState.callStatus = "Çağrı sona erdi"
-            CallState.onChanged?.invoke()
-        }
+        CallState.activeCall = null
+        CallState.callerNumber = ""
+        CallState.callStatus = "Çağrı sona erdi"
 
+        CallState.onChanged?.invoke()
         super.onCallRemoved(call)
     }
 }
