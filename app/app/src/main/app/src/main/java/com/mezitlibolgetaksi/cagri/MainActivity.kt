@@ -2,7 +2,6 @@ package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
 import android.app.role.RoleManager
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
@@ -28,7 +27,6 @@ class MainActivity : Activity() {
 
         window.statusBarColor = lacivert
         window.navigationBarColor = lacivert
-        window.decorView.systemUiVisibility = 0
 
         ekranOlustur()
         yenile()
@@ -115,9 +113,7 @@ class MainActivity : Activity() {
         val varsayilan = Button(this).apply {
             text = "VARSAYILAN TELEFON YAP"
             textSize = 16f
-            setOnClickListener {
-                varsayilanTelefonYap()
-            }
+            setOnClickListener { varsayilanTelefonYap() }
         }
 
         ana.addView(baslik)
