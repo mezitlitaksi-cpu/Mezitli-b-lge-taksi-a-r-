@@ -1,18 +1,17 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
-import android.app.role.RoleManager
-import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.telecom.Call
 
 object CallState {
-    var activeCall: Call? = null
+    var callerNumber: String = ""
+    var callStatus: String = "Çağrı bekleniyor"
+    var activeCall: android.telecom.Call? = null
     var onChanged: (() -> Unit)? = null
 }
 
@@ -24,76 +23,76 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val ekran = LinearLayout(this)
-        ekran.orientation = LinearLayout.VERTICAL
-        ekran.gravity = Gravity.CENTER
-        ekran.setPadding(24, 40, 24, 24)
-        ekran.setBackgroundColor(Color.WHITE)
+        val ekran = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 40, 24, 24)
+            setBackgroundColor(Color.WHITE)
+        }
 
-        val baslik = TextView(this)
-        baslik.text = "MEZİTLİ BÖLGE TAKSİ ÇAĞRI SİSTEMİ"
-        baslik.textSize = 23f
-        baslik.setTextColor(Color.BLACK)
-        baslik.gravity = Gravity.CENTER
+        val baslik = TextView(this).apply {
+            text = "MEZİTLİ BÖLGE TAKSİ ÇAĞRI SİSTEMİ"
+            textSize = 23f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+        }
         ekran.addView(baslik)
 
-        numara = TextView(this)
-        numara.textSize = 22f
-        numara.setTextColor(Color.BLACK)
-        numara.gravity = Gravity.CENTER
-        numara.text = "Arayan numara: Henüz çağrı yok"
+        numara = TextView(this).apply {
+            textSize = 22f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            text = "Arayan numara: Henüz çağrı yok"
+        }
         ekran.addView(numara)
 
-        durum = TextView(this)
-        durum.textSize = 18f
-        durum.setTextColor(Color.DKGRAY)
-        durum.gravity = Gravity.CENTER
-        durum.text = "Çağrı bekleniyor"
+        durum = TextView(this).apply {
+            textSize = 18f
+            setTextColor(Color.DKGRAY)
+            gravity = Gravity.CENTER
+            text = CallState.callStatus
+        }
         ekran.addView(durum)
 
-        val kabul = Button(this)
-        kabul.text = "KABUL ET"
-        kabul.textSize = 24f
+        val kabul = Button(this).apply {
+            text = "KABUL ET"
+            textSize = 24f
+        }
         ekran.addView(kabul)
 
-        val reddet = Button(this)
-        reddet.text = "REDDET"
-        reddet.textSize = 24f
+        val reddet = Button(this).apply {
+            text = "REDDET"
+            textSize = 24f
+        }
         ekran.addView(reddet)
 
         kabul.setOnClickListener {
             CallState.activeCall?.answer(0)
-            durum.text = "Çağrı kabul edildi"
+            CallState.callStatus = "Çağrı kabul edildi"
+            ekraniGuncelle()
         }
 
         reddet.setOnClickListener {
             CallState.activeCall?.disconnect()
-            durum.text = "Çağrı reddedildi"
+            CallState.callStatus = "Çağrı reddedildi"
+            ekraniGuncelle()
         }
 
-        CallState.onChanged = { runOnUiThread { ekraniGuncelle() } }
+        CallState.onChanged = {
+            runOnUiThread { ekraniGuncelle() }
+        }
 
         setContentView(ekran)
-
-        varsayilanTelefonUygulamasiIste()
         ekraniGuncelle()
     }
 
     private fun ekraniGuncelle() {
-        val call = CallState.activeCall
-        numara.text = call?.details?.handle?.schemeSpecificPart
-            ?.let { "Arayan numara: $it" }
-            ?: "Arayan numara: Henüz çağrı yok"
-    }
-
-    private fun varsayilanTelefonUygulamasiIste() {
-        val manager = getSystemService(RoleManager::class.java)
-        if (manager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
-            !manager.isRoleHeld(RoleManager.ROLE_DIALER)) {
-            startActivityForResult(
-                manager.createRequestRoleIntent(RoleManager.ROLE_DIALER), 100
-            )
+        numara.text = if (CallState.callerNumber.isNotBlank()) {
+            "Arayan numara: ${CallState.callerNumber}"
+        } else {
+            "Arayan numara: Henüz çağrı yok"
         }
+        durum.text = CallState.callStatus
     }
 
     override fun onDestroy() {
