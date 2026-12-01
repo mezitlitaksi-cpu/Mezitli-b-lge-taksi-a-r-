@@ -24,9 +24,8 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: APK oluştur
-        run: gradle assembleDebug
-
+      - name: APK oluştu
+        run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
       - name: APK dosyasını sakla
         uses: actions/upload-artifact@v4
         with:
