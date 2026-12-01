@@ -29,7 +29,22 @@ class CallService : InCallService() {
 
         call.registerCallback(callback)
         CallState.onChanged?.invoke()
-
+    
+if (call.state == Call.STATE_RINGING) {
+    try {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+        }
+        startActivity(intent)
+    } catch (e: Exception) {
+        CallState.callStatus = "Çağrı ekranı açılamadı"
+        CallState.onChanged?.invoke()
+    }
+}
         if (call.state == Call.STATE_RINGING) {
             try {
                 val intent = Intent(this, MainActivity::class.java).apply {
