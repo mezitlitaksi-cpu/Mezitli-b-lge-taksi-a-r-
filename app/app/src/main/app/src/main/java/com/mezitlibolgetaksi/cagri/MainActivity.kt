@@ -24,13 +24,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         window.statusBarColor = lacivert
         window.navigationBarColor = lacivert
-
         ekranOlustur()
         yenile()
-
         CallState.onChanged = {
             runOnUiThread { yenile() }
         }
