@@ -453,12 +453,50 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        val satirlar = kisiler.map { (ad, tel) -> "$ad\n$tel" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Müşteri Listesi — Aramak için dokun")
-            .setItems(satirlar) { _, which ->
-                araNumara(kisiler[which].second)
+        val liste = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 8, 20, 8)
+        }
+        val kaydir = ScrollView(this).apply {
+            addView(liste)
+        }
+        kisiler.forEach { (ad, tel) ->
+            val satir = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(8, 10, 8, 10)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { araNumara(tel) }
             }
+            val bilgi = TextView(this).apply {
+                text = "$ad\n$tel"
+                textSize = 16f
+                setTextColor(android.graphics.Color.WHITE)
+                setPadding(8, 4, 8, 4)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener { araNumara(tel) }
+            }
+            val ara = Button(this).apply {
+                text = "ARA"
+                setOnClickListener { araNumara(tel) }
+            }
+            satir.addView(bilgi)
+            satir.addView(ara, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            liste.addView(satir)
+            val cizgi = android.view.View(this).apply {
+                setBackgroundColor(0xFF555555.toInt())
+            }
+            liste.addView(cizgi, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 1
+            ))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Müşteri Listesi")
+            .setView(kaydir)
             .setNegativeButton("KAPAT", null)
             .show()
     }
