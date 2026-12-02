@@ -565,7 +565,12 @@ class MainActivity : Activity() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 val point = GeoPoint(location.latitude, location.longitude)
-                myLocationOverlay?.enableMyLocation()
+                runOnUiThread {
+                    myLocationOverlay?.enableMyLocation()
+                    myLocationOverlay?.enableFollowLocation()
+                    mapView?.controller?.animateTo(point)
+                    mapView?.invalidate()
+                }
                 val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
                 ref.update(
                     mapOf(
