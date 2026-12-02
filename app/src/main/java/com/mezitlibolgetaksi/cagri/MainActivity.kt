@@ -34,11 +34,11 @@ class MainActivity : Activity() {
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
 
-    private val lacivert = Color.rgb(8, 18, 40)
-    private val sari = Color.rgb(255, 210, 35)
-    private val mavi = Color.rgb(0, 170, 255)
-    private val yesil = Color.rgb(20, 170, 85)
-    private val kirmizi = Color.rgb(210, 45, 55)
+    private val lacivert = Color.rgb(3, 4, 7)
+    private val sari = Color.rgb(255, 190, 0)
+    private val mavi = Color.rgb(255, 255, 255)
+    private val yesil = Color.rgb(0, 190, 90)
+    private val kirmizi = Color.rgb(235, 35, 45)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,12 +52,12 @@ class MainActivity : Activity() {
         val ekran = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(22, 35, 22, 25)
+            setPadding(18, 24, 18, 24)
             background = arkaPlan(lacivert, 0)
         }
 
         val baslik = TextView(this).apply {
-            text = "MEZİTLİ BÖLGE TAKSİ\nÇAĞRI SİSTEMİ"
+            text = "🚕  MEZİTLİ\nBÖLGE TAKSİ"
             textSize = 27f
             setTextColor(sari)
             typeface = Typeface.DEFAULT_BOLD
@@ -89,12 +89,12 @@ class MainActivity : Activity() {
 
         val numaraKutusu = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = arkaPlan(Color.rgb(0, 0, 0), 18)
+            background = GradientDrawable().apply { setColor(Color.rgb(8, 8, 10)); cornerRadius = 28f; setStroke(2, sari) }
             setPadding(12, 22, 12, 22)
         }
 
         numara = TextView(this).apply {
-            text = "ARAYAN NUMARA\nHenüz çağrı yok"
+            text = "☎  GELEN ÇAĞRI\nHenüz çağrı yok"
             textSize = 23f
             setTextColor(mavi)
             typeface = Typeface.DEFAULT_BOLD
@@ -143,7 +143,7 @@ class MainActivity : Activity() {
         mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
 
         durum = TextView(this).apply {
-            text = "ÇAĞRI BEKLENİYOR"
+            text = "●  ÇAĞRI BEKLENİYOR"
             textSize = 18f
             setTextColor(Color.LTGRAY)
             typeface = Typeface.DEFAULT_BOLD
@@ -152,55 +152,65 @@ class MainActivity : Activity() {
         ekran.addView(durum, genislik(MATCH, 0, 22))
 
         val varsayilan = Button(this).apply {
-            text = "VARSAYILAN TELEFON AYARI"
+            text = "TELEFON AYARLARI"
             textSize = 16f
             setTextColor(Color.BLACK)
             background = arkaPlan(sari, 14)
         }
         ekran.addView(varsayilan, genislik(MATCH, 58, 22))
 
+        val aracGorseli = TextView(this).apply {
+            text = "🚕"
+            textSize = 112f
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 8)
+        }
+        ekran.addView(aracGorseli, genislik(MATCH, 0, 8))
+
         val tuslar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
 
-        // Mevcut yüksekliğe yaklaşık 4 cm daha ekle.
-        val buyukDugmeYuksekligi = 96 +
-            (150 * resources.displayMetrics.density).toInt()
+        val buyukDugmeYuksekligi = (142 * resources.displayMetrics.density).toInt()
 
         val kabul = Button(this).apply {
-            text = "KABUL ET"
+            text = "☎\nKabul Et"
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = arkaPlan(yesil, 16)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(0, 235, 115), Color.rgb(0, 125, 55))
+            ).apply { cornerRadius = 90f; setStroke(3, Color.rgb(95, 255, 165)) }
             isAllCaps = false
             setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
         }
 
         val reddet = Button(this).apply {
-            text = "REDDET"
+            text = "☎\nReddet"
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = arkaPlan(kirmizi, 16)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(255, 65, 65), Color.rgb(165, 0, 15))
+            ).apply { cornerRadius = 90f; setStroke(3, Color.rgb(255, 125, 125)) }
             isAllCaps = false
             setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
         }
 
-        tuslar.addView(kabul, LinearLayout.LayoutParams(
-            MATCH, buyukDugmeYuksekligi
-        ).apply {
-            bottomMargin = 14
-        })
         tuslar.addView(reddet, LinearLayout.LayoutParams(
-            MATCH, buyukDugmeYuksekligi
-        ))
-        ekran.addView(tuslar, genislik(MATCH, 0, 12))
+            0, buyukDugmeYuksekligi, 1f
+        ).apply { marginEnd = 12 })
+        tuslar.addView(kabul, LinearLayout.LayoutParams(
+            0, buyukDugmeYuksekligi, 1f
+        ).apply { marginStart = 12 })
+        ekran.addView(tuslar, genislik(MATCH, 0, 18))
 
         varsayilan.setOnClickListener {
             varsayilanTelefonIste()
@@ -423,7 +433,7 @@ class MainActivity : Activity() {
 
     private fun ekraniGuncelle() {
         val telefon = CallState.callerNumber
-        numara.text = "ARAYAN NUMARA\n${telefon.ifBlank { "Henüz çağrı yok" }}"
+        numara.text = "☎  GELEN ÇAĞRI\n${telefon.ifBlank { "Henüz çağrı yok" }}"
         musteri.text = "MÜŞTERİ\n${rehberAdiBul(telefon)}"
         durum.text = CallState.callStatus.uppercase()
         musteriAra.isEnabled = telefon.isNotBlank()
