@@ -1,5 +1,6 @@
 package com.mezitlibolgetaksi.cagri
 
+import android.content.Intent
 import android.telecom.Call
 import android.telecom.InCallService
 
@@ -28,6 +29,16 @@ class CallService : InCallService() {
 
         call.registerCallback(callback)
         CallState.onChanged?.invoke()
+
+        // Gelen çağrıda kendi çağrı ekranımızı öne getir.
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+        }
+        startActivity(intent)
     }
 
     override fun onCallRemoved(call: Call) {
