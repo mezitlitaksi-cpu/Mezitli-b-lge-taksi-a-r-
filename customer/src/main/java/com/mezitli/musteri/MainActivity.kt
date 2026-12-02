@@ -23,6 +23,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 15, 20)
@@ -31,6 +35,22 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(157, 166, 178)
     private lateinit var locationLabel: TextView
     private lateinit var destination: EditText
+    private lateinit var mapView: MapView
+
+    override fun onResume() {
+        super.onResume()
+        if (::mapView.isInitialized) mapView.onResume()
+    }
+
+    override fun onPause() {
+        if (::mapView.isInitialized) mapView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::mapView.isInitialized) mapView.onDetach()
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,12 +98,18 @@ class MainActivity : Activity() {
         page.addView(label("Taksi çağırmak artık çok kolay.", 14f, muted, false))
         page.addView(space(18))
 
-        val map = MapPreview(this).apply {
+        Configuration.getInstance().userAgentValue = packageName
+        mapView = MapView(this).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            setBuiltInZoomControls(false)
+            controller.setZoom(14.0)
+            controller.setCenter(GeoPoint(36.745, 34.535))
             layoutParams = LinearLayout.LayoutParams(-1, dp(218))
             background = rounded(Color.rgb(30, 39, 47), 22)
             clipToOutline = true
         }
-        page.addView(map)
+        page.addView(mapView)
         page.addView(space(12))
 
         val locCard = LinearLayout(this).apply {
@@ -220,49 +246,4 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private class MapPreview(context: Context) : View(context) {
-        private val road = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(93, 105, 113)
-            strokeWidth = 17f
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val thinRoad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(65, 79, 88)
-            strokeWidth = 8f
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(174, 184, 185)
-            textSize = 24f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-        private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(245, 190, 79) }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            canvas.drawColor(Color.rgb(31, 43, 49))
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val p = Path().apply {
-                moveTo(-20f, h * .72f); cubicTo(w * .22f, h * .48f, w * .45f, h * .90f, w + 30f, h * .38f)
-            }
-            canvas.drawPath(p, road)
-            val p2 = Path().apply {
-                moveTo(w * .18f, -20f); cubicTo(w * .25f, h * .28f, w * .58f, h * .43f, w * .73f, h + 20f)
-            }
-            canvas.drawPath(p2, thinRoad)
-            val p3 = Path().apply {
-                moveTo(-10f, h * .18f); cubicTo(w * .35f, h * .32f, w * .66f, h * .06f, w + 20f, h * .17f)
-            }
-            canvas.drawPath(p3, thinRoad)
-            canvas.drawText("MEZİTLİ", w * .08f, h * .13f, textPaint)
-            canvas.drawText("SAHİL YOLU", w * .58f, h * .82f, textPaint)
-            canvas.drawCircle(w * .51f, h * .49f, 17f, pinPaint)
-            val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55F5BE4F }
-            canvas.drawCircle(w * .51f, h * .49f, 31f, halo)
-            canvas.drawCircle(w * .51f, h * .49f, 11f, pinPaint)
-        }
-    }
 }
