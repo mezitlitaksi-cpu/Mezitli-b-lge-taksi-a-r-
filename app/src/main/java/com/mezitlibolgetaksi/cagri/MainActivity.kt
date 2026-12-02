@@ -259,7 +259,7 @@ class MainActivity : Activity() {
         menu.addView(menuTusu("SON ARAMALAR") { sonAramalariGoster() },
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
         menu.addView(menuTusu("REHBER") { musteriListesiniGoster() },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginHorizontal = dp(4) })
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
         menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
         panel.addView(menu)
