@@ -41,8 +41,8 @@ class MainActivity : Activity() {
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
 
-    private val lacivert = Color.rgb(3, 4, 7)
-    private val sari = Color.rgb(255, 190, 0)
+    private val lacivert = Color.rgb(12, 15, 20)
+    private val sari = Color.rgb(238, 184, 75)
     private val mavi = Color.rgb(255, 255, 255)
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
@@ -59,22 +59,22 @@ class MainActivity : Activity() {
         val ekran = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(18, 24, 18, 24)
+            setPadding(20, 18, 20, 24)
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
 
         val baslik = TextView(this).apply {
-            text = "🚕  MEZİTLİ BÖLGE TAKSİ"
-            textSize = 23f
+            text = "MEZİTLİ  /  BÖLGE TAKSİ"
+            textSize = 14f
             setTextColor(sari)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
-            letterSpacing = 0.08f
-            setPadding(18, 18, 18, 18)
+            letterSpacing = 0.13f
+            setPadding(18, 16, 18, 16)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(10, 16, 25), Color.rgb(25, 34, 45), Color.rgb(10, 16, 25))
-            ).apply { cornerRadius = 24f; setStroke(2, Color.rgb(190, 145, 35)) }
+                intArrayOf(Color.rgb(25, 30, 38), Color.rgb(18, 22, 29), Color.rgb(25, 30, 38))
+            ).apply { cornerRadius = 24f; setStroke(1, Color.rgb(104, 86, 57)) }
             elevation = 8f
         }
         ekran.addView(baslik, genislik(MATCH, 0, 18))
@@ -95,8 +95,8 @@ class MainActivity : Activity() {
                 minHeight = 66
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.rgb(35, 47, 62), Color.rgb(11, 18, 29))
-                ).apply { cornerRadius = 18f; setStroke(2, Color.rgb(176, 132, 42)) }
+                    intArrayOf(Color.rgb(38, 44, 53), Color.rgb(24, 29, 37))
+                ).apply { cornerRadius = 18f; setStroke(1, Color.rgb(104, 86, 57)) }
                 elevation = 6f
                 setOnClickListener { tikla() }
             }
@@ -111,13 +111,13 @@ class MainActivity : Activity() {
 
         val numaraKutusu = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(Color.rgb(8, 8, 10)); cornerRadius = 28f; setStroke(2, sari) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(29, 34, 42), Color.rgb(17, 21, 28))).apply { cornerRadius = 24f; setStroke(2, Color.rgb(104, 86, 57)) }
             setPadding(12, 22, 12, 22)
         }
 
         numara = TextView(this).apply {
-            text = "☎  GELEN ÇAĞRI\nHenüz çağrı yok"
-            textSize = 23f
+            text = "GELEN ÇAĞRI\nHenüz çağrı yok"
+            textSize = 21f
             setTextColor(mavi)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
