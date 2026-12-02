@@ -264,9 +264,9 @@ class MainActivity : Activity() {
         val metin = if (kayitlar.isEmpty()) {
             "Henüz kaydedilmiş arama yok."
         } else {
-            kayitlar.joinToString("\\n\\n") { kayit ->
+            kayitlar.joinToString("\n\n") { kayit ->
                 val zaman = formatter.format(Date(kayit.time))
-                "${kayit.direction}  •  $zaman\\n${kayit.number}\\n${kayit.status}"
+                "${kayit.direction}  •  $zaman\n${kayit.number}\n${kayit.status}"
             }
         }
         AlertDialog.Builder(this)
@@ -294,11 +294,11 @@ class MainActivity : Activity() {
             while (cursor.moveToNext()) {
                 val ad = cursor.getString(0) ?: "İsimsiz"
                 val tel = cursor.getString(1) ?: ""
-                adlar.add("$ad\\n$tel")
+                adlar.add("$ad\n$tel")
             }
         }
         val metin = if (adlar.isEmpty()) "Rehberde kayıtlı müşteri bulunamadı."
-            else adlar.joinToString("\\n\\n")
+            else adlar.joinToString("\n\n")
         AlertDialog.Builder(this)
             .setTitle("Müşteri Listesi")
             .setMessage(metin)
@@ -314,7 +314,7 @@ class MainActivity : Activity() {
             == PackageManager.PERMISSION_GRANTED) "İzin verildi" else "İzin gerekli"
         AlertDialog.Builder(this)
             .setTitle("Ayarlar")
-            .setMessage("Rehber erişimi: $rehber\\nBildirimler: $bildirim\\n\\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
+            .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
             .setPositiveButton("KAPAT", null)
             .show()
     }
