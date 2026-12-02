@@ -189,7 +189,6 @@ class MainActivity : Activity() {
         }
 
         setContentView(ScrollView(this).apply {
-            fillViewport = true
             isFillViewport = true
             addView(ekran)
         })
