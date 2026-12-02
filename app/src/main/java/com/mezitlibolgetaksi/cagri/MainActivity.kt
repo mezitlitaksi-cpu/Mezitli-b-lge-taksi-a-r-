@@ -179,14 +179,6 @@ class MainActivity : Activity() {
         }
         ekran.addView(varsayilan, genislik(MATCH, 58, 22))
 
-        val aracGorseli = TextView(this).apply {
-            text = "🚕"
-            textSize = 112f
-            gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 8)
-        }
-        ekran.addView(aracGorseli, genislik(MATCH, 0, 8))
-
         val tuslar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
