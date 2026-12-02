@@ -1,6 +1,7 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.os.Bundle
 import android.os.Build
@@ -9,6 +10,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -58,6 +63,28 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         ekran.addView(baslik, genislik(WRAP, 0, 22))
+
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun menuTusu(yazi: String, tikla: () -> Unit): Button {
+            return Button(this).apply {
+                text = yazi
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(sari)
+                background = arkaPlan(Color.rgb(24, 38, 65), 12)
+                setOnClickListener { tikla() }
+            }
+        }
+        menu.addView(menuTusu("SON ARAMALAR") { sonAramalariGoster() },
+            LinearLayout.LayoutParams(0, 58, 1f).apply { marginEnd = 4 })
+        menu.addView(menuTusu("MÜŞTERİ LİSTESİ") { musteriListesiniGoster() },
+            LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4; marginEnd = 4 })
+        menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
+            LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4 })
+        ekran.addView(menu, genislik(MATCH, 0, 18))
 
         val numaraKutusu = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -124,7 +151,7 @@ class MainActivity : Activity() {
         ekran.addView(durum, genislik(MATCH, 0, 22))
 
         val varsayilan = Button(this).apply {
-            text = "VARSAYILAN TELEFON YAP"
+            text = "VARSAYILAN TELEFON AYARI"
             textSize = 16f
             setTextColor(Color.BLACK)
             background = arkaPlan(sari, 14)
@@ -227,6 +254,68 @@ class MainActivity : Activity() {
         }
 
         ekraniGuncelle()
+    }
+
+
+    private fun sonAramalariGoster() {
+        val kayitlar = CallHistory.getAll()
+        val formatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        val metin = if (kayitlar.isEmpty()) {
+            "Henüz kaydedilmiş arama yok."
+        } else {
+            kayitlar.joinToString("\\n\\n") { kayit ->
+                val zaman = formatter.format(Date(kayit.time))
+                "${kayit.direction}  •  $zaman\\n${kayit.number}\\n${kayit.status}"
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Son Aramalar")
+            .setMessage(metin)
+            .setPositiveButton("KAPAT", null)
+            .show()
+    }
+
+    private fun musteriListesiniGoster() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                arrayOf(Manifest.permission.READ_CONTACTS), 101)
+            durum.text = "Müşteri listesi için rehber izni gerekli"
+            return
+        }
+        val adlar = mutableListOf<String>()
+        contentResolver.query(
+            Phone.CONTENT_URI,
+            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
+            null, null,
+            Phone.DISPLAY_NAME + " ASC"
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val ad = cursor.getString(0) ?: "İsimsiz"
+                val tel = cursor.getString(1) ?: ""
+                adlar.add("$ad\\n$tel")
+            }
+        }
+        val metin = if (adlar.isEmpty()) "Rehberde kayıtlı müşteri bulunamadı."
+            else adlar.joinToString("\\n\\n")
+        AlertDialog.Builder(this)
+            .setTitle("Müşteri Listesi")
+            .setMessage(metin)
+            .setPositiveButton("KAPAT", null)
+            .show()
+    }
+
+    private fun ayarlariGoster() {
+        val bildirim = if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) "Açık" else "Kontrol edilmeli"
+        val rehber = if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+            == PackageManager.PERMISSION_GRANTED) "İzin verildi" else "İzin gerekli"
+        AlertDialog.Builder(this)
+            .setTitle("Ayarlar")
+            .setMessage("Rehber erişimi: $rehber\\nBildirimler: $bildirim\\n\\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
+            .setPositiveButton("KAPAT", null)
+            .show()
     }
 
     private fun arkaPlan(renk: Int, radius: Int): GradientDrawable {
