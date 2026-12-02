@@ -62,13 +62,20 @@ class MainActivity : Activity() {
         }
 
         val baslik = TextView(this).apply {
-            text = "🚕  MEZİTLİ\nBÖLGE TAKSİ"
-            textSize = 27f
+            text = "🚕  MEZİTLİ BÖLGE TAKSİ"
+            textSize = 23f
             setTextColor(sari)
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
+            letterSpacing = 0.08f
+            setPadding(18, 18, 18, 18)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(10, 16, 25), Color.rgb(25, 34, 45), Color.rgb(10, 16, 25))
+            ).apply { cornerRadius = 24f; setStroke(2, Color.rgb(190, 145, 35)) }
+            elevation = 8f
         }
-        ekran.addView(baslik, genislik(WRAP, 0, 22))
+        ekran.addView(baslik, genislik(MATCH, 0, 18))
 
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -78,18 +85,26 @@ class MainActivity : Activity() {
             return Button(this).apply {
                 text = yazi
                 textSize = 12f
+                typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
                 isAllCaps = false
-                setTextColor(sari)
-                background = arkaPlan(Color.rgb(24, 38, 65), 12)
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(255, 218, 125))
+                setPadding(4, 8, 4, 8)
+                minHeight = 66
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.rgb(35, 47, 62), Color.rgb(11, 18, 29))
+                ).apply { cornerRadius = 18f; setStroke(2, Color.rgb(176, 132, 42)) }
+                elevation = 6f
                 setOnClickListener { tikla() }
             }
         }
-        menu.addView(menuTusu("SON ARAMALAR") { sonAramalariGoster() },
-            LinearLayout.LayoutParams(0, 58, 1f).apply { marginEnd = 4 })
-        menu.addView(menuTusu("MÜŞTERİ LİSTESİ") { musteriListesiniGoster() },
-            LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4; marginEnd = 4 })
-        menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
-            LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4 })
+        menu.addView(menuTusu("◷\nSON ARAMALAR") { sonAramalariGoster() },
+            LinearLayout.LayoutParams(0, 68, 1f).apply { marginEnd = 5 })
+        menu.addView(menuTusu("♙\nREHBER") { musteriListesiniGoster() },
+            LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 5; marginEnd = 5 })
+        menu.addView(menuTusu("⚙\nAYARLAR") { ayarlariGoster() },
+            LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 5 })
         ekran.addView(menu, genislik(MATCH, 0, 18))
 
         val numaraKutusu = LinearLayout(this).apply {
@@ -209,12 +224,13 @@ class MainActivity : Activity() {
             minHeight = buyukDugmeYuksekligi
         }
 
-        tuslar.addView(reddet, LinearLayout.LayoutParams(
-            0, buyukDugmeYuksekligi, 1f
-        ).apply { marginEnd = 12 })
+        // Sürücü açısından önce KABUL ET, yanında REDDET sıralaması.
         tuslar.addView(kabul, LinearLayout.LayoutParams(
             0, buyukDugmeYuksekligi, 1f
-        ).apply { marginStart = 12 })
+        ).apply { marginEnd = 8 })
+        tuslar.addView(reddet, LinearLayout.LayoutParams(
+            0, buyukDugmeYuksekligi, 1f
+        ).apply { marginStart = 8 })
         ekran.addView(tuslar, genislik(MATCH, 0, 18))
 
         varsayilan.setOnClickListener {
