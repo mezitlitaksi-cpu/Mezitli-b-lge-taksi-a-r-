@@ -3,7 +3,10 @@ name: Android APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -23,19 +26,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: İki APK'yı oluştur
-        run: gradle assembleDebug
+      - name: Sürücü ve müşteri APK'larını oluştur
+        run: gradle :app:assembleDebug :customer:assembleDebug --stacktrace
 
-      - name: Şoför APK dosyasını yükle
+      - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: mezitli-sofor-uygulamasi
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: mezitli-taksi-debug-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            customer/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Müşteri APK dosyasını yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: mezitli-musteri-uygulamasi
-          path: customer/build/outputs/apk/debug/customer-debug.apk
-          if-no-files-found: error
+          retention-days: 7
