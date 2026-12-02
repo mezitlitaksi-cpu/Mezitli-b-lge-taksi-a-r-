@@ -136,6 +136,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
+        // Mevcut yüksekliğe yaklaşık 4 cm daha ekle.
+        val buyukDugmeYuksekligi = 96 +
+            (150 * resources.displayMetrics.density).toInt()
+
         val kabul = Button(this).apply {
             text = "KABUL ET"
             textSize = 24f
@@ -145,7 +149,7 @@ class MainActivity : Activity() {
             background = arkaPlan(yesil, 16)
             isAllCaps = false
             setPadding(12, 20, 12, 20)
-            minHeight = 96
+            minHeight = buyukDugmeYuksekligi
         }
 
         val reddet = Button(this).apply {
@@ -157,16 +161,16 @@ class MainActivity : Activity() {
             background = arkaPlan(kirmizi, 16)
             isAllCaps = false
             setPadding(12, 20, 12, 20)
-            minHeight = 96
+            minHeight = buyukDugmeYuksekligi
         }
 
         tuslar.addView(kabul, LinearLayout.LayoutParams(
-            MATCH, 96
+            MATCH, buyukDugmeYuksekligi
         ).apply {
             bottomMargin = 14
         })
         tuslar.addView(reddet, LinearLayout.LayoutParams(
-            MATCH, 96
+            MATCH, buyukDugmeYuksekligi
         ))
         ekran.addView(tuslar, genislik(MATCH, 0, 12))
 
