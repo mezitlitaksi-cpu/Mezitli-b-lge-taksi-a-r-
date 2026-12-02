@@ -426,27 +426,8 @@ class MainActivity : Activity() {
             durum.text = "Müşteri listesi için rehber izni gerekli"
             return
         }
-        val kisiler = mutableListOf<Pair<String, String>>()
-        contentResolver.query(
-            Phone.CONTENT_URI,
-            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
-            null, null,
-            Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val ad = cursor.getString(0)?.trim().orEmpty()
-                val tel = cursor.getString(1)?.trim().orEmpty()
-                if (tel.isNotBlank()) kisiler.add((ad.ifBlank { "İsimsiz kişi" }) to tel)
-            }
-        }
-        if (kisiler.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Müşteri Listesi")
-                .setMessage("Rehberde telefon numarası kayıtlı kişi bulunamadı.")
-                .setPositiveButton("KAPAT", null)
-                .show()
-            return
-        }
+
+        // Rehber sorgusunu ana ekranda çalıştırma: çok sayıda kişi cihazı kilitleyebilir.
         val ana = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
@@ -461,77 +442,116 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        val liste = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val bilgi = TextView(this).apply {
+            text = "Rehber yükleniyor..."
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            setPadding(8, 8, 8, 8)
         }
-        val kaydir = ScrollView(this).apply {
-            addView(liste)
-        }
+        ana.addView(bilgi)
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val kaydir = ScrollView(this).apply { addView(liste) }
         ana.addView(kaydir, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 420
         ))
-        fun listeyiGuncelle(aranan: String) {
-            liste.removeAllViews()
-            val filtreli = kisiler.filter { (ad, tel) ->
-                ad.contains(aranan, ignoreCase = true) ||
-                    tel.contains(aranan, ignoreCase = true)
-            }
-            filtreli.forEach { (ad, tel) ->
-                val satir = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(8, 10, 8, 10)
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { araNumara(tel) }
-                }
-                val bilgi = TextView(this).apply {
-                    text = "$ad\\n$tel"
-                    textSize = 16f
-                    setTextColor(android.graphics.Color.WHITE)
-                    setPadding(8, 4, 8, 4)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener { araNumara(tel) }
-                }
-                val ara = Button(this).apply {
-                    text = "ARA"
-                    setOnClickListener { araNumara(tel) }
-                }
-                satir.addView(bilgi)
-                satir.addView(ara, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ))
-                liste.addView(satir)
-                val cizgi = android.view.View(this).apply {
-                    setBackgroundColor(0xFF555555.toInt())
-                }
-                liste.addView(cizgi, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 1
-                ))
-            }
-            if (filtreli.isEmpty()) {
-                liste.addView(TextView(this).apply {
-                    text = "Eşleşen kişi bulunamadı"
-                    textSize = 15f
-                    setTextColor(android.graphics.Color.LTGRAY)
-                    setPadding(12, 20, 12, 20)
-                })
-            }
-        }
-        listeyiGuncelle("")
-        aramaKutusu.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                listeyiGuncelle(s?.toString().orEmpty().trim())
-            }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Müşteri Listesi")
             .setView(ana)
             .setNegativeButton("KAPAT", null)
-            .show()
+            .create()
+        dialog.show()
+
+        Thread {
+            val kisiler = mutableListOf<Pair<String, String>>()
+            try {
+                contentResolver.query(
+                    Phone.CONTENT_URI,
+                    arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
+                    null, null,
+                    Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val ad = cursor.getString(0)?.trim().orEmpty()
+                        val tel = cursor.getString(1)?.trim().orEmpty()
+                        if (tel.isNotBlank()) kisiler.add((ad.ifBlank { "İsimsiz kişi" }) to tel)
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) bilgi.text = "Rehber okunamadı. İzinleri kontrol edin."
+                }
+                return@Thread
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !dialog.isShowing) return@runOnUiThread
+                if (kisiler.isEmpty()) {
+                    bilgi.text = "Rehberde telefon numarası kayıtlı kişi bulunamadı."
+                    return@runOnUiThread
+                }
+
+                fun listeyiGuncelle(aranan: String) {
+                    liste.removeAllViews()
+                    val filtreli = kisiler.asSequence().filter { (ad, tel) ->
+                        ad.contains(aranan, ignoreCase = true) ||
+                            tel.contains(aranan, ignoreCase = true)
+                    }.take(100).toList()
+                    bilgi.text = if (filtreli.size == 100) {
+                        "İlk 100 eşleşme gösteriliyor. Daha dar arama yapabilirsiniz."
+                    } else {
+                        "${filtreli.size} kişi bulundu"
+                    }
+                    filtreli.forEach { (ad, tel) ->
+                        val satir = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(8, 10, 8, 10)
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener { araNumara(tel) }
+                        }
+                        val kisiBilgi = TextView(this).apply {
+                            text = "$ad\n$tel"
+                            textSize = 16f
+                            setTextColor(Color.WHITE)
+                            setPadding(8, 4, 8, 4)
+                            layoutParams = LinearLayout.LayoutParams(0,
+                                LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                            setOnClickListener { araNumara(tel) }
+                        }
+                        val ara = Button(this).apply {
+                            text = "ARA"
+                            setOnClickListener { araNumara(tel) }
+                        }
+                        satir.addView(kisiBilgi)
+                        satir.addView(ara)
+                        liste.addView(satir)
+                        liste.addView(View(this).apply {
+                            setBackgroundColor(0xFF555555.toInt())
+                        }, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 1
+                        ))
+                    }
+                    if (filtreli.isEmpty()) {
+                        liste.addView(TextView(this).apply {
+                            text = "Eşleşen kişi bulunamadı"
+                            textSize = 15f
+                            setTextColor(Color.LTGRAY)
+                            setPadding(12, 20, 12, 20)
+                        })
+                    }
+                }
+
+                listeyiGuncelle("")
+                aramaKutusu.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        listeyiGuncelle(s?.toString().orEmpty().trim())
+                    }
+                    override fun afterTextChanged(s: android.text.Editable?) {}
+                })
+            }
+        }.start()
     }
 
     private fun ayarlariGoster() {
