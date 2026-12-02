@@ -13,6 +13,10 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationManager
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -39,6 +43,10 @@ class MainActivity : Activity() {
     private lateinit var destination: EditText
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
+    private lateinit var rideStatusLabel: TextView
+    private var pickupLocation: Location? = null
+    private var rideListener: ListenerRegistration? = null
+    private var currentRideId: String? = null
 
     override fun onResume() {
         super.onResume()
@@ -55,6 +63,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
+        rideListener?.remove()
         super.onDestroy()
     }
 
@@ -64,6 +73,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
         buildScreen()
+        ensureCustomerSession()
     }
 
     private fun buildScreen() {
@@ -184,11 +194,25 @@ class MainActivity : Activity() {
         })
         page.addView(space(22))
         page.addView(label("Çağrı durumun", 18f, Color.WHITE, true))
-        page.addView(label("Taksi çağırdığında sürücünün yanıtı burada görünecek.", 12f, muted, false).apply {
+        rideStatusLabel = label("Hesap bağlantısı hazırlanıyor...", 13f, muted, false).apply {
             setPadding(0, dp(6), 0, 0)
-        })
+        }
+        page.addView(rideStatusLabel)
 
         setContentView(scroll)
+    }
+
+    private fun ensureCustomerSession() {
+        val auth = FirebaseAuth.getInstance()
+        if (auth.currentUser != null) {
+            rideStatusLabel.text = "Firebase bağlantısı hazır."
+            return
+        }
+        auth.signInAnonymously()
+            .addOnSuccessListener { rideStatusLabel.text = "Güvenli müşteri oturumu açıldı." }
+            .addOnFailureListener { error ->
+                rideStatusLabel.text = "Bağlantı kurulamadı: ${error.localizedMessage ?: "Tekrar deneyin"}"
+            }
     }
 
     private fun requestTaxi() {
@@ -198,11 +222,63 @@ class MainActivity : Activity() {
             destination.requestFocus()
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle("Taksi çağrısı")
-            .setMessage("Gideceğin yer: $address\n\nTasarım hazır. Çağrının yalnızca senin şoför telefonuna ulaşması için ortak sunucu bağlantısı henüz kurulmadı. Bu bağlantı tamamlanmadan gerçek çağrı gönderilmez.")
-            .setPositiveButton("Tamam", null)
-            .show()
+        val pickup = pickupLocation
+        if (pickup == null) {
+            rideStatusLabel.text = "Önce konumunu bulmalısın."
+            getMyLocation()
+            return
+        }
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            rideStatusLabel.text = "Güvenli bağlantı hazırlanıyor. Biraz sonra tekrar dene."
+            ensureCustomerSession()
+            return
+        }
+        if (currentRideId != null) {
+            rideStatusLabel.text = "Zaten açık bir taksi çağrın var."
+            return
+        }
+        rideStatusLabel.text = "Taksi çağrısı gönderiliyor..."
+        val data = hashMapOf<String, Any?>(
+            "customerId" to user.uid,
+            "pickup" to mapOf("latitude" to pickup.latitude, "longitude" to pickup.longitude),
+            "destination" to address,
+            "status" to "pending",
+            "driverId" to null,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        FirebaseFirestore.getInstance().collection("rideRequests").add(data)
+            .addOnSuccessListener { document ->
+                currentRideId = document.id
+                rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
+                rideListener?.remove()
+                rideListener = document.addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        rideStatusLabel.text = "Çağrı durumu alınamadı: ${error.localizedMessage}"
+                        return@addSnapshotListener
+                    }
+                    if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
+                    when (snapshot.getString("status")) {
+                        "pending" -> rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
+                        "accepted" -> rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
+                        "arrived" -> rideStatusLabel.text = "Sürücün geldi."
+                        "inProgress" -> rideStatusLabel.text = "Yolculuğun başladı."
+                        "completed" -> {
+                            rideStatusLabel.text = "Yolculuk tamamlandı."
+                            currentRideId = null
+                            rideListener?.remove()
+                        }
+                        "cancelled" -> {
+                            rideStatusLabel.text = "Çağrı iptal edildi."
+                            currentRideId = null
+                            rideListener?.remove()
+                        }
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
+            }
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -225,6 +301,7 @@ class MainActivity : Activity() {
                 if (best == null || candidate.accuracy < best!!.accuracy) best = candidate
             }
             if (best != null) {
+                pickupLocation = best
                 locationLabel.text = String.format(Locale.getDefault(), "Konum alındı  •  %.5f, %.5f", best!!.latitude, best!!.longitude)
                 mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
                 mapView.controller.setZoom(17.0)
