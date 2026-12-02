@@ -13,7 +13,8 @@ import androidx.core.app.NotificationManagerCompat
 class CallService : InCallService() {
 
     private var currentRecordId: Long = 0L
-\n    private val callback = object : Call.Callback() {
+
+    private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             CallState.callStatus = when (state) {
                 Call.STATE_RINGING -> "Gelen çağrı"
@@ -38,7 +39,15 @@ class CallService : InCallService() {
         super.onCallAdded(call)
 
         CallState.activeCall = call
-        CallState.callerNumber = call.details.handle?.schemeSpecificPart ?: ""
+        currentRecordId = System.currentTimeMillis()
+        val arayanNumara = call.details.handle?.schemeSpecificPart ?: ""
+        CallHistory.start(
+            this,
+            currentRecordId,
+            arayanNumara,
+            if (call.state == Call.STATE_RINGING) "Gelen arama" else "Giden arama"
+        )
+        CallState.callerNumber = arayanNumara
         CallState.callStatus = if (call.state == Call.STATE_RINGING) {
             "Gelen çağrı"
         } else {
@@ -57,7 +66,12 @@ class CallService : InCallService() {
         call.unregisterCallback(callback)
         NotificationManagerCompat.from(this).cancel(CALL_NOTIFICATION_ID)
 
-        if (currentRecordId != 0L) {\n            CallHistory.finish(this, currentRecordId, "Tamamlandı")\n            currentRecordId = 0L\n        }\n\n        if (CallState.activeCall === call) {
+        if (currentRecordId != 0L) {
+            CallHistory.finish(this, currentRecordId, "Tamamlandı")
+            currentRecordId = 0L
+        }
+
+        if (CallState.activeCall === call) {
             CallState.activeCall = null
             CallState.callerNumber = ""
             CallState.callStatus = "Çağrı sona erdi"
