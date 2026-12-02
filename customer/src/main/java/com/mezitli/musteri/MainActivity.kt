@@ -27,6 +27,8 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 15, 20)
@@ -36,18 +38,22 @@ class MainActivity : Activity() {
     private lateinit var locationLabel: TextView
     private lateinit var destination: EditText
     private lateinit var mapView: MapView
+    private lateinit var locationOverlay: MyLocationNewOverlay
 
     override fun onResume() {
         super.onResume()
         if (::mapView.isInitialized) mapView.onResume()
+        if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
     }
 
     override fun onPause() {
+        if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         super.onDestroy()
     }
@@ -109,6 +115,8 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(30, 39, 47), 22)
             clipToOutline = true
         }
+        locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
+        mapView.overlays.add(locationOverlay)
         page.addView(mapView)
         page.addView(space(12))
 
@@ -197,13 +205,18 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun hasLocationPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun getMyLocation() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        if (!hasLocationPermission()) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 41)
             return
         }
         try {
+            locationOverlay.enableMyLocation()
+            locationLabel.text = "Konum aranıyor..."
             val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             val providers = manager.getProviders(true)
             var best: Location? = null
@@ -213,6 +226,8 @@ class MainActivity : Activity() {
             }
             if (best != null) {
                 locationLabel.text = String.format(Locale.getDefault(), "Konum alındı  •  %.5f, %.5f", best!!.latitude, best!!.longitude)
+                mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
+                mapView.controller.setZoom(17.0)
             } else {
                 locationLabel.text = "Konum bulunamadı. GPS'i açıp tekrar dene."
             }
