@@ -7,6 +7,7 @@ import android.os.Build
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.ContactsContract
 import android.graphics.Color
 import android.graphics.Typeface
@@ -24,6 +25,8 @@ class MainActivity : Activity() {
     private lateinit var numara: TextView
     private lateinit var musteri: TextView
     private lateinit var durum: TextView
+    private lateinit var musteriAra: Button
+    private lateinit var mesajGonder: Button
 
     private val lacivert = Color.rgb(8, 18, 40)
     private val sari = Color.rgb(255, 210, 35)
@@ -47,7 +50,7 @@ class MainActivity : Activity() {
         }
 
         val baslik = TextView(this).apply {
-            text = "MEZİTLİ BÖLGE TAKSİ\nÇAĞRI SİSTEMİ"
+            text = "MEZİTLİ BÖLGE TAKSİ\\nÇAĞRI SİSTEMİ"
             textSize = 27f
             setTextColor(sari)
             typeface = Typeface.DEFAULT_BOLD
@@ -62,22 +65,53 @@ class MainActivity : Activity() {
         }
 
         numara = TextView(this).apply {
-            text = "ARAYAN NUMARA\nHenüz çağrı yok"
+            text = "ARAYAN NUMARA\\nHenüz çağrı yok"
             textSize = 23f
             setTextColor(mavi)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
         numaraKutusu.addView(numara)
-        ekran.addView(numaraKutusu, genislik(MATCH, 0, 28))
+        ekran.addView(numaraKutusu, genislik(MATCH, 0, 18))
 
         musteri = TextView(this).apply {
-            text = "MÜŞTERİ\nRehberde kayıt yok"
+            text = "MÜŞTERİ\\nRehberde kayıt yok"
             textSize = 19f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        ekran.addView(musteri, genislik(MATCH, 0, 22))
+        ekran.addView(musteri, genislik(MATCH, 0, 14))
+
+        val iletisimTuslari = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        musteriAra = Button(this).apply {
+            text = "MÜŞTERİYİ ARA"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            background = arkaPlan(yesil, 14)
+            isAllCaps = false
+        }
+        mesajGonder = Button(this).apply {
+            text = "SMS GÖNDER"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            background = arkaPlan(mavi, 14)
+            isAllCaps = false
+        }
+
+        iletisimTuslari.addView(musteriAra, LinearLayout.LayoutParams(0, 64, 1f).apply {
+            marginEnd = 6
+        })
+        iletisimTuslari.addView(mesajGonder, LinearLayout.LayoutParams(0, 64, 1f).apply {
+            marginStart = 6
+        })
+        ekran.addView(iletisimTuslari, genislik(MATCH, 0, 18))
+
+        musteriAra.setOnClickListener { musteriNumarasiniAra() }
+        mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
 
         durum = TextView(this).apply {
             text = "ÇAĞRI BEKLENİYOR"
@@ -86,7 +120,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        ekran.addView(durum, genislik(MATCH, 0, 30))
+        ekran.addView(durum, genislik(MATCH, 0, 22))
 
         val varsayilan = Button(this).apply {
             text = "VARSAYILAN TELEFON YAP"
@@ -94,7 +128,7 @@ class MainActivity : Activity() {
             setTextColor(Color.BLACK)
             background = arkaPlan(sari, 14)
         }
-        ekran.addView(varsayilan, genislik(MATCH, 58, 28))
+        ekran.addView(varsayilan, genislik(MATCH, 58, 22))
 
         val tuslar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -119,13 +153,13 @@ class MainActivity : Activity() {
             isAllCaps = false
         }
 
-        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 78, 1f).apply {
+        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 72, 1f).apply {
             marginEnd = 7
         })
-        tuslar.addView(reddet, LinearLayout.LayoutParams(0, 78, 1f).apply {
+        tuslar.addView(reddet, LinearLayout.LayoutParams(0, 72, 1f).apply {
             marginStart = 7
         })
-        ekran.addView(tuslar, genislik(MATCH, 0, 20))
+        ekran.addView(tuslar, genislik(MATCH, 0, 12))
 
         varsayilan.setOnClickListener {
             varsayilanTelefonIste()
@@ -190,6 +224,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun musteriNumarasiniAra() {
+        val telefon = CallState.callerNumber
+        if (telefon.isBlank()) {
+            durum.text = "ARANACAK MÜŞTERİ NUMARASI YOK"
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", telefon, null)))
+        } catch (e: Exception) {
+            durum.text = "TELEFON UYGULAMASI AÇILAMADI"
+        }
+    }
+
+    private fun musteriyeSmsHazirla() {
+        val telefon = CallState.callerNumber
+        if (telefon.isBlank()) {
+            durum.text = "MESAJ GÖNDERİLECEK NUMARA YOK"
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", telefon, null)))
+        } catch (e: Exception) {
+            durum.text = "MESAJ UYGULAMASI AÇILAMADI"
+        }
+    }
+
     private fun varsayilanTelefonIste() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -248,9 +308,11 @@ class MainActivity : Activity() {
 
     private fun ekraniGuncelle() {
         val telefon = CallState.callerNumber
-        numara.text = "ARAYAN NUMARA\n${telefon.ifBlank { "Henüz çağrı yok" }}"
-        musteri.text = "MÜŞTERİ\n${rehberAdiBul(telefon)}"
+        numara.text = "ARAYAN NUMARA\\n${telefon.ifBlank { "Henüz çağrı yok" }}"
+        musteri.text = "MÜŞTERİ\\n${rehberAdiBul(telefon)}"
         durum.text = CallState.callStatus.uppercase()
+        musteriAra.isEnabled = telefon.isNotBlank()
+        mesajGonder.isEnabled = telefon.isNotBlank()
     }
 
     override fun onDestroy() {
