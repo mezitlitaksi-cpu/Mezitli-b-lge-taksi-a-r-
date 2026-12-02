@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MezitliBolgeTaksi"
-include(":app")
+include(":app", ":customer")
