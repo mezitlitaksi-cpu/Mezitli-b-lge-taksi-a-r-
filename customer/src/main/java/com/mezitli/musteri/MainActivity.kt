@@ -5,6 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
@@ -88,6 +92,7 @@ class MainActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
+        locationOverlay.setDirectionArrow(createBlueDirectionArrow())
         mapView.overlays.add(locationOverlay)
         root.addView(mapView)
 
@@ -282,6 +287,38 @@ class MainActivity : Activity() {
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
             }
+    }
+
+    // High-contrast blue navigation arrow, clearly visible on the light OSM map.
+    private fun createBlueDirectionArrow(): Bitmap {
+        val size = dp(48)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = size / 48f
+        canvas.save()
+        canvas.scale(scale, scale)
+
+        val arrow = Path().apply {
+            moveTo(24f, 3f)
+            lineTo(43f, 43f)
+            lineTo(24f, 33f)
+            lineTo(5f, 43f)
+            close()
+        }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(25, 118, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(arrow, outline)
+        canvas.drawPath(arrow, fill)
+        canvas.restore()
+        return bitmap
     }
 
     private fun hasLocationPermission(): Boolean =
