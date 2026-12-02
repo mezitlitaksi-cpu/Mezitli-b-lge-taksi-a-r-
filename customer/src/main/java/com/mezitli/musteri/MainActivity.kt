@@ -119,7 +119,7 @@ class MainActivity : Activity() {
             setHintTextColor(Color.rgb(115, 125, 138))
             setTextColor(Color.WHITE)
             textSize = 15f
-            singleLine = true
+            isSingleLine = true
             background = null
             setPadding(0, dp(7), 0, dp(5))
         }
