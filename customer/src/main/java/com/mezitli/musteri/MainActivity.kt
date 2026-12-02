@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
-        locationOverlay.setDirectionArrow(createBlueDirectionArrow(), Paint(Paint.ANTI_ALIAS_FLAG))
+        locationOverlay.setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         mapView.overlays.add(locationOverlay)
         root.addView(mapView)
 
