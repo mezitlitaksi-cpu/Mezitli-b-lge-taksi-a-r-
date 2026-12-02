@@ -386,18 +386,25 @@ class MainActivity : Activity() {
     private fun sonAramalariGoster() {
         val kayitlar = CallHistory.getAll()
         val formatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
-        val metin = if (kayitlar.isEmpty()) {
-            "Henüz kaydedilmiş arama yok."
-        } else {
-            kayitlar.joinToString("\n\n") { kayit ->
-                val zaman = formatter.format(Date(kayit.time))
-                "${kayit.direction}  •  $zaman\n${kayit.number}\n${kayit.status}"
-            }
+        if (kayitlar.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Son Aramalar")
+                .setMessage("Henüz kaydedilmiş arama yok.")
+                .setPositiveButton("KAPAT", null)
+                .show()
+            return
         }
+        val satirlar = kayitlar.map { kayit ->
+            val zaman = formatter.format(Date(kayit.time))
+            val ad = rehberAdiBul(kayit.number)
+            "$ad\n${kayit.number}  •  $zaman\n${kayit.direction} — ${kayit.status}"
+        }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Son Aramalar")
-            .setMessage(metin)
-            .setPositiveButton("KAPAT", null)
+            .setTitle("Son Aramalar — Aramak için dokun")
+            .setItems(satirlar) { _, which ->
+                araNumara(kayitlar[which].number)
+            }
+            .setNegativeButton("KAPAT", null)
             .show()
     }
 
@@ -409,25 +416,34 @@ class MainActivity : Activity() {
             durum.text = "Müşteri listesi için rehber izni gerekli"
             return
         }
-        val adlar = mutableListOf<String>()
+        val kisiler = mutableListOf<Pair<String, String>>()
         contentResolver.query(
             Phone.CONTENT_URI,
             arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
             null, null,
-            Phone.DISPLAY_NAME + " ASC"
+            Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
         )?.use { cursor ->
             while (cursor.moveToNext()) {
-                val ad = cursor.getString(0) ?: "İsimsiz"
-                val tel = cursor.getString(1) ?: ""
-                adlar.add("$ad\n$tel")
+                val ad = cursor.getString(0)?.trim().orEmpty()
+                val tel = cursor.getString(1)?.trim().orEmpty()
+                if (tel.isNotBlank()) kisiler.add((ad.ifBlank { "İsimsiz kişi" }) to tel)
             }
         }
-        val metin = if (adlar.isEmpty()) "Rehberde kayıtlı müşteri bulunamadı."
-            else adlar.joinToString("\n\n")
+        if (kisiler.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Müşteri Listesi")
+                .setMessage("Rehberde telefon numarası kayıtlı kişi bulunamadı.")
+                .setPositiveButton("KAPAT", null)
+                .show()
+            return
+        }
+        val satirlar = kisiler.map { (ad, tel) -> "$ad\n$tel" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Müşteri Listesi")
-            .setMessage(metin)
-            .setPositiveButton("KAPAT", null)
+            .setTitle("Müşteri Listesi — Aramak için dokun")
+            .setItems(satirlar) { _, which ->
+                araNumara(kisiler[which].second)
+            }
+            .setNegativeButton("KAPAT", null)
             .show()
     }
 
@@ -461,6 +477,18 @@ class MainActivity : Activity() {
             if (height == 0) LinearLayout.LayoutParams.WRAP_CONTENT else height
         ).apply {
             bottomMargin = altBosluk
+        }
+    }
+
+    private fun araNumara(telefon: String) {
+        if (telefon.isBlank()) {
+            durum.text = "ARANACAK MÜŞTERİ NUMARASI YOK"
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", telefon, null)))
+        } catch (_: Exception) {
+            durum.text = "TELEFON UYGULAMASI AÇILAMADI"
         }
     }
 
