@@ -453,50 +453,89 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        val liste = LinearLayout(this).apply {
+        val ana = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
+        }
+        val aramaKutusu = EditText(this).apply {
+            hint = "Kişi ara: isim veya telefon"
+            singleLine = true
+            textSize = 16f
+            setPadding(18, 12, 18, 12)
+        }
+        ana.addView(aramaKutusu, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        val liste = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
         val kaydir = ScrollView(this).apply {
             addView(liste)
         }
-        kisiler.forEach { (ad, tel) ->
-            val satir = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(8, 10, 8, 10)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { araNumara(tel) }
+        ana.addView(kaydir, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 420
+        ))
+        fun listeyiGuncelle(aranan: String) {
+            liste.removeAllViews()
+            val filtreli = kisiler.filter { (ad, tel) ->
+                ad.contains(aranan, ignoreCase = true) ||
+                    tel.contains(aranan, ignoreCase = true)
             }
-            val bilgi = TextView(this).apply {
-                text = "$ad\n$tel"
-                textSize = 16f
-                setTextColor(android.graphics.Color.WHITE)
-                setPadding(8, 4, 8, 4)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener { araNumara(tel) }
+            filtreli.forEach { (ad, tel) ->
+                val satir = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(8, 10, 8, 10)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { araNumara(tel) }
+                }
+                val bilgi = TextView(this).apply {
+                    text = "$ad\\n$tel"
+                    textSize = 16f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setPadding(8, 4, 8, 4)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener { araNumara(tel) }
+                }
+                val ara = Button(this).apply {
+                    text = "ARA"
+                    setOnClickListener { araNumara(tel) }
+                }
+                satir.addView(bilgi)
+                satir.addView(ara, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ))
+                liste.addView(satir)
+                val cizgi = android.view.View(this).apply {
+                    setBackgroundColor(0xFF555555.toInt())
+                }
+                liste.addView(cizgi, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 1
+                ))
             }
-            val ara = Button(this).apply {
-                text = "ARA"
-                setOnClickListener { araNumara(tel) }
+            if (filtreli.isEmpty()) {
+                liste.addView(TextView(this).apply {
+                    text = "Eşleşen kişi bulunamadı"
+                    textSize = 15f
+                    setTextColor(android.graphics.Color.LTGRAY)
+                    setPadding(12, 20, 12, 20)
+                })
             }
-            satir.addView(bilgi)
-            satir.addView(ara, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-            liste.addView(satir)
-            val cizgi = android.view.View(this).apply {
-                setBackgroundColor(0xFF555555.toInt())
-            }
-            liste.addView(cizgi, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1
-            ))
         }
+        listeyiGuncelle("")
+        aramaKutusu.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                listeyiGuncelle(s?.toString().orEmpty().trim())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         AlertDialog.Builder(this)
             .setTitle("Müşteri Listesi")
-            .setView(kaydir)
+            .setView(ana)
             .setNegativeButton("KAPAT", null)
             .show()
     }
