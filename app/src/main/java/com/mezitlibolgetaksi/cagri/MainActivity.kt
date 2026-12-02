@@ -17,6 +17,10 @@ import java.util.Locale
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.View
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
@@ -86,6 +90,17 @@ class MainActivity : Activity() {
         menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
             LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4 })
         ekran.addView(menu, genislik(MATCH, 0, 18))
+
+        val yolculukBaslik = TextView(this).apply {
+            text = "YOLCULUK TALEBİ"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            letterSpacing = 0.12f
+        }
+        ekran.addView(yolculukBaslik, genislik(MATCH, 0, 8))
+        ekran.addView(HaritaPaneli(), genislik(MATCH, 190, 16))
 
         val numaraKutusu = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -267,6 +282,67 @@ class MainActivity : Activity() {
         ekraniGuncelle()
     }
 
+
+
+    private inner class HaritaPaneli : View(this@MainActivity) {
+        private val yol = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(74, 83, 91)
+            strokeWidth = 13f
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val inceYol = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(48, 57, 64)
+            strokeWidth = 7f
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val yazi = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val pin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 190, 0)
+            style = Paint.Style.FILL
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(24, 31, 36) }
+            canvas.drawRoundRect(0f, 0f, w, h, 26f, 26f, bg)
+
+            val p1 = Path().apply {
+                moveTo(-20f, h * .78f); cubicTo(w * .22f, h * .55f, w * .38f, h * .92f, w + 30f, h * .42f)
+            }
+            val p2 = Path().apply {
+                moveTo(w * .22f, -20f); cubicTo(w * .35f, h * .28f, w * .58f, h * .48f, w * .48f, h + 20f)
+            }
+            val p3 = Path().apply {
+                moveTo(w * .76f, -20f); cubicTo(w * .68f, h * .28f, w * .92f, h * .48f, w * .78f, h + 20f)
+            }
+            canvas.drawPath(p1, yol)
+            canvas.drawPath(p2, inceYol)
+            canvas.drawPath(p3, inceYol)
+
+            val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 73, 62) }
+            canvas.drawRoundRect(w * .04f, h * .08f, w * .24f, h * .34f, 18f, 18f, park)
+            canvas.drawRoundRect(w * .78f, h * .65f, w * .96f, h * .91f, 18f, 18f, park)
+
+            val cx = w * .52f
+            val cy = h * .48f
+            canvas.drawCircle(cx, cy, 25f, pin)
+            val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 6f }
+            canvas.drawCircle(cx, cy, 10f, white)
+            canvas.drawText("ALIŞ NOKTASI", 22f, h - 20f, yazi)
+            val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(8, 10, 12) }
+            canvas.drawRoundRect(w - 190f, 16f, w - 16f, 58f, 16f, 16f, tag)
+            val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 190, 0); textSize = 19f; typeface = Typeface.DEFAULT_BOLD }
+            canvas.drawText("KONUM", w - 164f, 43f, small)
+        }
+    }
 
     private fun sonAramalariGoster() {
         val kayitlar = CallHistory.getAll()
