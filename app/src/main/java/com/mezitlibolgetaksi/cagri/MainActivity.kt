@@ -17,6 +17,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -50,7 +51,7 @@ class MainActivity : Activity() {
         }
 
         val baslik = TextView(this).apply {
-            text = "MEZİTLİ BÖLGE TAKSİ\\nÇAĞRI SİSTEMİ"
+            text = "MEZİTLİ BÖLGE TAKSİ\nÇAĞRI SİSTEMİ"
             textSize = 27f
             setTextColor(sari)
             typeface = Typeface.DEFAULT_BOLD
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
         }
 
         numara = TextView(this).apply {
-            text = "ARAYAN NUMARA\\nHenüz çağrı yok"
+            text = "ARAYAN NUMARA\nHenüz çağrı yok"
             textSize = 23f
             setTextColor(mavi)
             typeface = Typeface.DEFAULT_BOLD
@@ -75,7 +76,7 @@ class MainActivity : Activity() {
         ekran.addView(numaraKutusu, genislik(MATCH, 0, 18))
 
         musteri = TextView(this).apply {
-            text = "MÜŞTERİ\\nRehberde kayıt yok"
+            text = "MÜŞTERİ\nRehberde kayıt yok"
             textSize = 19f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -137,7 +138,7 @@ class MainActivity : Activity() {
 
         val kabul = Button(this).apply {
             text = "KABUL ET"
-            textSize = 20f
+            textSize = 23f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             background = arkaPlan(yesil, 16)
@@ -153,7 +154,7 @@ class MainActivity : Activity() {
             isAllCaps = false
         }
 
-        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 72, 1f).apply {
+        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 88, 1f).apply {
             marginEnd = 7
         })
         tuslar.addView(reddet, LinearLayout.LayoutParams(0, 72, 1f).apply {
@@ -187,7 +188,11 @@ class MainActivity : Activity() {
             ekraniGuncelle()
         }
 
-        setContentView(ekran)
+        setContentView(ScrollView(this).apply {
+            fillViewport = true
+            isFillViewport = true
+            addView(ekran)
+        })
 
         CallState.onChanged = {
             runOnUiThread { ekraniGuncelle() }
@@ -308,8 +313,8 @@ class MainActivity : Activity() {
 
     private fun ekraniGuncelle() {
         val telefon = CallState.callerNumber
-        numara.text = "ARAYAN NUMARA\\n${telefon.ifBlank { "Henüz çağrı yok" }}"
-        musteri.text = "MÜŞTERİ\\n${rehberAdiBul(telefon)}"
+        numara.text = "ARAYAN NUMARA\n${telefon.ifBlank { "Henüz çağrı yok" }}"
+        musteri.text = "MÜŞTERİ\n${rehberAdiBul(telefon)}"
         durum.text = CallState.callStatus.uppercase()
         musteriAra.isEnabled = telefon.isNotBlank()
         mesajGonder.isEnabled = telefon.isNotBlank()
