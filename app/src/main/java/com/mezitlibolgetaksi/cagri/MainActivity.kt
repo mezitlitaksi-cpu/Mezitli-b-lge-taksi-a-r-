@@ -36,6 +36,10 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class MainActivity : Activity() {
 
@@ -45,6 +49,13 @@ class MainActivity : Activity() {
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
     private var mapView: MapView? = null
+    private lateinit var firebaseStatus: TextView
+    private lateinit var onlineButton: Button
+    private lateinit var ridesContainer: LinearLayout
+    private var driverDocListener: ListenerRegistration? = null
+    private var pendingRidesListener: ListenerRegistration? = null
+    private var driverUid: String? = null
+    private var driverOnline = false
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -123,6 +134,26 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
         ))
         ekran.addView(haritaKarti, genislik(MATCH, 0, dp(14)))
+
+        val firebaseCard = card()
+        firebaseCard.addView(text("TAKSİ ÇAĞRILARI", 11f, sari, true))
+        firebaseStatus = text("Firebase bağlantısı hazırlanıyor...", 13f, Color.rgb(157, 166, 178)).apply {
+            setPadding(0, dp(8), 0, dp(10))
+        }
+        firebaseCard.addView(firebaseStatus)
+        onlineButton = Button(this).apply {
+            text = "SÜRÜCÜ ONAYI BEKLENİYOR"
+            isAllCaps = false
+            isEnabled = false
+            setTextColor(Color.WHITE)
+            background = arkaPlan(Color.rgb(70, 75, 82), 14)
+        }
+        firebaseCard.addView(onlineButton, genislik(MATCH, dp(52), dp(10)))
+        ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        firebaseCard.addView(ridesContainer)
+        ekran.addView(firebaseCard, genislik(MATCH, 0, dp(14)))
+        onlineButton.setOnClickListener { toggleDriverOnline() }
+
         ekran.addView(View(this), genislik(MATCH, dp(17), 0))
 
         val menu = LinearLayout(this).apply {
@@ -285,6 +316,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
         setContentView(kok)
+        startFirebaseDriver()
 
         CallState.onChanged = {
             runOnUiThread { ekraniGuncelle() }
@@ -311,6 +343,159 @@ class MainActivity : Activity() {
     }
 
 
+
+
+    private fun startFirebaseDriver() {
+        val auth = FirebaseAuth.getInstance()
+        val continueWithUser: (String) -> Unit = { uid ->
+            driverUid = uid
+            val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
+            driverRef.get()
+                .addOnSuccessListener { snapshot ->
+                    if (!snapshot.exists()) {
+                        val profile = hashMapOf<String, Any?>(
+                            "displayName" to "Sürücü",
+                            "email" to auth.currentUser?.email,
+                            "approvalStatus" to "pending",
+                            "isOnline" to false,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                        driverRef.set(profile)
+                            .addOnSuccessListener { observeDriverProfile(driverRef) }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Sürücü kaydı oluşturulamadı: ${error.localizedMessage}"
+                            }
+                    } else {
+                        observeDriverProfile(driverRef)
+                    }
+                }
+                .addOnFailureListener { error ->
+                    firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
+                }
+        }
+        val current = auth.currentUser
+        if (current != null) {
+            continueWithUser(current.uid)
+        } else {
+            auth.signInAnonymously()
+                .addOnSuccessListener { result ->
+                    val uid = result.user?.uid
+                    if (uid == null) {
+                        firebaseStatus.text = "Sürücü oturumu açılamadı."
+                    } else {
+                        continueWithUser(uid)
+                    }
+                }
+                .addOnFailureListener { error ->
+                    firebaseStatus.text = "Firebase bağlantısı başarısız: ${error.localizedMessage}"
+                }
+        }
+    }
+
+    private fun observeDriverProfile(driverRef: com.google.firebase.firestore.DocumentReference) {
+        driverDocListener?.remove()
+        driverDocListener = driverRef.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                firebaseStatus.text = "Sürücü durumu okunamadı: ${error.localizedMessage}"
+                return@addSnapshotListener
+            }
+            if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
+            val approval = snapshot.getString("approvalStatus") ?: "pending"
+            driverOnline = snapshot.getBoolean("isOnline") == true
+            if (approval != "approved") {
+                firebaseStatus.text = "Hesap onay bekliyor. Yönetici onayından sonra çağrılar açılacak."
+                onlineButton.isEnabled = false
+                onlineButton.text = "YÖNETİCİ ONAYI BEKLENİYOR"
+                pendingRidesListener?.remove()
+                ridesContainer.removeAllViews()
+            } else {
+                onlineButton.isEnabled = true
+                onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
+                firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
+                if (driverOnline) listenForPendingRides() else {
+                    pendingRidesListener?.remove()
+                    pendingRidesListener = null
+                    ridesContainer.removeAllViews()
+                }
+            }
+        }
+    }
+
+    private fun toggleDriverOnline() {
+        val uid = driverUid ?: return
+        val next = !driverOnline
+        FirebaseFirestore.getInstance().collection("drivers").document(uid)
+            .update("isOnline", next)
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
+            }
+    }
+
+    private fun listenForPendingRides() {
+        if (pendingRidesListener != null) return
+        pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("status", "pending")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
+                    return@addSnapshotListener
+                }
+                ridesContainer.removeAllViews()
+                val documents = snapshot?.documents.orEmpty()
+                if (documents.isEmpty()) {
+                    ridesContainer.addView(TextView(this).apply {
+                        text = "Şu anda bekleyen müşteri çağrısı yok."
+                        textSize = 13f
+                        setTextColor(Color.rgb(157, 166, 178))
+                        setPadding(0, dp(8), 0, dp(4))
+                    })
+                    return@addSnapshotListener
+                }
+                documents.forEach { ride ->
+                    val pickup = ride.get("pickup") as? Map<*, *>
+                    val lat = pickup?.get("latitude")
+                    val lon = pickup?.get("longitude")
+                    val destination = ride.getString("destination") ?: "Belirtilmedi"
+                    val info = TextView(this).apply {
+                        text = "Yeni müşteri çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
+                        textSize = 14f
+                        setTextColor(Color.WHITE)
+                        setPadding(0, dp(12), 0, dp(8))
+                    }
+                    ridesContainer.addView(info)
+                    val accept = Button(this).apply {
+                        text = "ÇAĞRIYI KABUL ET"
+                        isAllCaps = false
+                        setTextColor(Color.rgb(24, 25, 27))
+                        background = arkaPlan(sari, 14)
+                        setOnClickListener { acceptRide(ride.reference) }
+                    }
+                    ridesContainer.addView(accept, genislik(MATCH, dp(50), dp(10)))
+                }
+            }
+    }
+
+    private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
+        val uid = driverUid ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Müşteri çağrısını kabul et")
+            .setMessage("Bu yolculuğu kabul etmek istiyor musun?")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("KABUL ET") { _, _ ->
+                rideRef.update(
+                    mapOf(
+                        "driverId" to uid,
+                        "status" to "accepted",
+                        "acceptedAt" to FieldValue.serverTimestamp()
+                    )
+                ).addOnSuccessListener {
+                    firebaseStatus.text = "Çağrı kabul edildi. Müşteri bilgilendirildi."
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
+                }
+            }
+            .show()
+    }
 
     private inner class HaritaPaneli : View(this@MainActivity) {
         private val yol = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -716,6 +901,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         CallState.onChanged = null
+        driverDocListener?.remove()
+        pendingRidesListener?.remove()
         mapView?.onDetach()
         super.onDestroy()
     }
