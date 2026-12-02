@@ -21,6 +21,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import android.widget.FrameLayout
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
@@ -57,7 +58,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(18, 24, 18, 24)
-            background = arkaPlan(lacivert, 0)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
 
         val baslik = TextView(this).apply {
@@ -90,17 +91,6 @@ class MainActivity : Activity() {
         menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
             LinearLayout.LayoutParams(0, 58, 1f).apply { marginStart = 4 })
         ekran.addView(menu, genislik(MATCH, 0, 18))
-
-        val yolculukBaslik = TextView(this).apply {
-            text = "YOLCULUK TALEBİ"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            letterSpacing = 0.12f
-        }
-        ekran.addView(yolculukBaslik, genislik(MATCH, 0, 8))
-        ekran.addView(HaritaPaneli(), genislik(MATCH, 190, 16))
 
         val numaraKutusu = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -255,10 +245,22 @@ class MainActivity : Activity() {
             }
         }
 
-        setContentView(ScrollView(this).apply {
+        val kok = FrameLayout(this)
+        kok.addView(HaritaPaneli(), FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        val kaydirma = ScrollView(this).apply {
             isFillViewport = true
+            clipToPadding = false
+            setBackgroundColor(Color.TRANSPARENT)
             addView(ekran)
-        })
+        }
+        kok.addView(kaydirma, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(kok)
 
         CallState.onChanged = {
             runOnUiThread { ekraniGuncelle() }
@@ -329,6 +331,21 @@ class MainActivity : Activity() {
             canvas.drawPath(p2, inceYol)
             canvas.drawPath(p3, inceYol)
 
+            // Haritayı tüm ekrana yayılmış, sokak isimli şehir haritası görünümüne dönüştür.
+            val sokak = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(55, 65, 72)
+                strokeWidth = 5f
+                style = Paint.Style.STROKE
+            }
+            val sokaklar = listOf(
+                Path().apply { moveTo(-20f, h * .18f); lineTo(w + 20f, h * .30f) },
+                Path().apply { moveTo(-20f, h * .58f); lineTo(w + 20f, h * .70f) },
+                Path().apply { moveTo(w * .08f, -20f); lineTo(w * .18f, h + 20f) },
+                Path().apply { moveTo(w * .88f, -20f); lineTo(w * .94f, h + 20f) },
+                Path().apply { moveTo(w * .30f, h * .02f); lineTo(w * .72f, h * .98f) }
+            )
+            sokaklar.forEach { canvas.drawPath(it, sokak) }
+
             val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 73, 62) }
             canvas.drawRoundRect(w * .04f, h * .08f, w * .24f, h * .34f, 18f, 18f, park)
             canvas.drawRoundRect(w * .78f, h * .65f, w * .96f, h * .91f, 18f, 18f, park)
@@ -338,6 +355,26 @@ class MainActivity : Activity() {
             canvas.drawCircle(cx, cy, 25f, pin)
             val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 6f }
             canvas.drawCircle(cx, cy, 10f, white)
+            val sokakYazisi = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(210, 218, 220)
+                textSize = 13f * resources.displayMetrics.density
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setShadowLayer(3f, 1f, 1f, Color.BLACK)
+            }
+            canvas.save()
+            canvas.rotate(-7f, w * .50f, h * .27f)
+            canvas.drawText("GMK BULVARI", w * .36f, h * .27f, sokakYazisi)
+            canvas.restore()
+            canvas.save()
+            canvas.rotate(18f, w * .25f, h * .62f)
+            canvas.drawText("AKDENİZ CADDESİ", w * .08f, h * .62f, sokakYazisi)
+            canvas.restore()
+            canvas.save()
+            canvas.rotate(-12f, w * .72f, h * .78f)
+            canvas.drawText("SAHİL YOLU", w * .65f, h * .78f, sokakYazisi)
+            canvas.restore()
+            canvas.drawText("MENDERES", w * .06f, h * .45f, sokakYazisi)
+            canvas.drawText("MEZİTLİ", w * .76f, h * .48f, sokakYazisi)
             canvas.drawText("ALIŞ NOKTASI", 22f, h - 20f, yazi)
             val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(8, 10, 12) }
             canvas.drawRoundRect(w - 190f, 16f, w - 16f, 58f, 16f, 16f, tag)
