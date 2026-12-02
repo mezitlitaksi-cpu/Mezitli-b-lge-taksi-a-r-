@@ -23,12 +23,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Debug APK oluştur
+      - name: İki APK'yı oluştur
         run: gradle assembleDebug
 
-      - name: APK dosyasını yükle
+      - name: Şoför APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: mezitli-bolge-taksi-debug-apk
+          name: mezitli-sofor-uygulamasi
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Müşteri APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mezitli-musteri-uygulamasi
+          path: customer/build/outputs/apk/debug/customer-debug.apk
           if-no-files-found: error
