@@ -18,6 +18,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
@@ -67,7 +68,7 @@ class MainActivity : Activity() {
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
-    private val mavi = Color.rgb(255, 255, 255)
+    private val mavi = Color.rgb(25, 118, 255)
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
 
@@ -110,6 +111,7 @@ class MainActivity : Activity() {
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
+            setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
             enableMyLocation()
             enableFollowLocation()
         }
@@ -120,6 +122,24 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
+
+        val locateButton = TextView(this).apply {
+            text = "⌖"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 32, 42))
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.rgb(90, 105, 125))
+            }
+            elevation = dp(9).toFloat()
+            setOnClickListener { centerOnDriverLocation() }
+            contentDescription = "Konumuma git"
+        }
+        root.addView(locateButton, FrameLayout.LayoutParams(
+            dp(54), dp(54), Gravity.END or Gravity.BOTTOM
+        ).apply { setMargins(0, 0, dp(18), dp(430)) })
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -451,6 +471,79 @@ class MainActivity : Activity() {
     private fun hasLocationPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun centerOnDriverLocation() {
+        if (!hasLocationPermission()) {
+            ensureLocationPermission()
+            return
+        }
+        try {
+            myLocationOverlay?.enableMyLocation()
+            myLocationOverlay?.enableFollowLocation()
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (last != null) {
+                mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                mapView?.controller?.setZoom(17.0)
+            } else {
+                firebaseStatus.text = "Konum aranıyor. GPS ve konum hizmetlerini açın."
+            }
+        } catch (_: SecurityException) {
+            firebaseStatus.text = "Haritada konum göstermek için konum izni gerekli."
+        } catch (_: Exception) {
+            firebaseStatus.text = "Konum şu anda alınamıyor."
+        }
+    }
+
+    private fun createBlueDirectionArrow(): Bitmap {
+        val size = (48 * resources.displayMetrics.density).toInt().coerceAtLeast(48)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = size / 48f
+        canvas.save()
+        canvas.scale(scale, scale)
+        val arrow = Path().apply {
+            moveTo(24f, 3f)
+            lineTo(43f, 43f)
+            lineTo(24f, 33f)
+            lineTo(5f, 43f)
+            close()
+        }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(25, 118, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(arrow, outline)
+        canvas.drawPath(arrow, fill)
+        canvas.restore()
+        return bitmap
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 404) {
+            if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                myLocationOverlay?.enableMyLocation()
+                myLocationOverlay?.enableFollowLocation()
+                centerOnDriverLocation()
+                if (driverOnline) startDriverLocationUpdates()
+                firebaseStatus.text = "Konum izni verildi. Harita konumunuzu gösteriyor."
+            } else {
+                firebaseStatus.text = "Canlı harita için konum izni vermelisiniz."
+            }
+        }
+    }
 
     private fun ensureLocationPermission() {
         if (!hasLocationPermission()) {
