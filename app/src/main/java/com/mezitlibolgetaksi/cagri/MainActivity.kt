@@ -93,194 +93,197 @@ class MainActivity : Activity() {
                 setTextColor(color)
                 if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-        val ekran = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
-            setBackgroundColor(lacivert)
-        }
-        val baslikSatiri = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        baslikSatiri.addView(text("MEZİTLİ  /  BÖLGE TAKSİ", 13f, sari, true))
-        baslikSatiri.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val onlineRozet = text("●  SÜRÜCÜ PANELİ", 10f, Color.rgb(119, 204, 151), true).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(27, 54, 43)); cornerRadius = dp(30).toFloat()
-            }
-        }
-        baslikSatiri.addView(onlineRozet)
-        ekran.addView(baslikSatiri, genislik(MATCH, 0, 0))
-        ekran.addView(text("Sürüş kontrol merkezi", 27f, Color.WHITE, true).apply {
-            setPadding(0, dp(25), 0, dp(4))
-        })
-        ekran.addView(text("Çağrılarını ve müşteri işlemlerini buradan yönet.", 13f, Color.rgb(157, 166, 178)))
-
         Configuration.getInstance().userAgentValue = packageName
         mapView = MapView(this).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
-            setBuiltInZoomControls(true)
-            controller.setZoom(14.0)
+            setBuiltInZoomControls(false)
+            controller.setZoom(14.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
-            )
         }
-        val haritaKarti = card()
-        haritaKarti.addView(text("MEZİTLİ HARİTASI", 10f, sari, true))
-        haritaKarti.addView(mapView, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
-        ))
-        ekran.addView(haritaKarti, genislik(MATCH, 0, dp(14)))
 
-        val firebaseCard = card()
-        firebaseCard.addView(text("TAKSİ ÇAĞRILARI", 11f, sari, true))
-        firebaseStatus = text("Firebase bağlantısı hazırlanıyor...", 13f, Color.rgb(157, 166, 178)).apply {
-            setPadding(0, dp(8), 0, dp(10))
+        val root = FrameLayout(this).apply { setBackgroundColor(lacivert) }
+        root.addView(mapView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 20, 27))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(70, 76, 84))
+            }
+            elevation = dp(8).toFloat()
         }
-        firebaseCard.addView(firebaseStatus)
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("MERSİN BÖLGE TAKSİ", 13f, sari, true))
+        brand.addView(text("SÜRÜCÜ KONTROL MERKEZİ", 10f, Color.LTGRAY, true))
+        topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val livePill = text("●  SÜRÜCÜ", 11f, Color.WHITE, true).apply {
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(31, 82, 59)); cornerRadius = dp(24).toFloat()
+            }
+        }
+        topBar.addView(livePill)
+        root.addView(topBar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP
+        ).apply { setMargins(dp(14), dp(14), dp(14), 0) })
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(18))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(14, 19, 26))
+                cornerRadii = floatArrayOf(dp(24).toFloat(),dp(24).toFloat(),dp(24).toFloat(),dp(24).toFloat(),0f,0f,0f,0f)
+                setStroke(dp(1), Color.rgb(61, 68, 78))
+            }
+            elevation = dp(14).toFloat()
+        }
+
+        val panelHandle = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(113, 121, 132)); cornerRadius = dp(4).toFloat()
+            }
+        }
+        panel.addView(panelHandle, LinearLayout.LayoutParams(dp(42), dp(5)).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = dp(12)
+        })
+
+        val statusHeading = text("SÜRÜŞE HAZIR MISIN?", 19f, Color.WHITE, true)
+        panel.addView(statusHeading)
+        firebaseStatus = text("Firebase bağlantısı hazırlanıyor...", 12f, Color.rgb(180, 188, 198)).apply {
+            setPadding(0, dp(5), 0, dp(10))
+        }
+        panel.addView(firebaseStatus)
+
         onlineButton = Button(this).apply {
-            text = "SÜRÜCÜ ONAYI BEKLENİYOR"
+            text = "YÖNETİCİ ONAYI BEKLENİYOR"
             isAllCaps = false
             isEnabled = false
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             background = arkaPlan(Color.rgb(70, 75, 82), 14)
         }
-        firebaseCard.addView(onlineButton, genislik(MATCH, dp(52), dp(10)))
-        ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        firebaseCard.addView(ridesContainer)
-        ekran.addView(firebaseCard, genislik(MATCH, 0, dp(14)))
+        panel.addView(onlineButton, genislik(MATCH, dp(52), dp(12)))
         onlineButton.setOnClickListener { toggleDriverOnline() }
 
-        ekran.addView(View(this), genislik(MATCH, dp(17), 0))
+        val rideCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(27, 33, 42))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(69, 76, 86))
+            }
+        }
+        rideCard.addView(text("YENİ YOLCULUKLAR", 11f, sari, true))
+        ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        rideCard.addView(ridesContainer)
+        panel.addView(rideCard, genislik(MATCH, 0, dp(10)))
+
+        val callCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(11), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(27, 33, 42)); cornerRadius = dp(17).toFloat()
+            }
+        }
+        callCard.addView(text("TELEFON ÇAĞRISI", 10f, Color.rgb(180, 188, 198), true))
+        numara = text("Henüz çağrı yok", 19f, Color.WHITE, true).apply {
+            setPadding(0, dp(7), 0, dp(4))
+        }
+        callCard.addView(numara)
+        musteri = text("Müşteri bilgisi bekleniyor", 13f, Color.rgb(180, 188, 198))
+        callCard.addView(musteri)
+        durum = text("●  ÇAĞRI BEKLENİYOR", 12f, sari, true).apply {
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        callCard.addView(durum)
+
+        val callActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        musteriAra = Button(this).apply {
+            text = "MÜŞTERİYİ ARA"; textSize = 11f; isAllCaps = false
+            setTextColor(Color.WHITE); background = arkaPlan(Color.rgb(39, 125, 82), 13)
+        }
+        mesajGonder = Button(this).apply {
+            text = "MESAJ GÖNDER"; textSize = 11f; isAllCaps = false
+            setTextColor(Color.WHITE); background = arkaPlan(Color.rgb(54, 75, 99), 13)
+        }
+        callActions.addView(musteriAra, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+        callActions.addView(mesajGonder, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) })
+        callCard.addView(callActions)
+        musteriAra.setOnClickListener { musteriNumarasiniAra() }
+        mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
+        panel.addView(callCard, genislik(MATCH, 0, dp(10)))
+
+        val tuslar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val buyukDugmeYuksekligi = dp(62)
+        val kabul = Button(this).apply {
+            text = "✓  KABUL ET"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); isAllCaps = false
+            background = arkaPlan(Color.rgb(30, 139, 83), 16)
+        }
+        val reddet = Button(this).apply {
+            text = "✕  REDDET"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); isAllCaps = false
+            background = arkaPlan(Color.rgb(159, 53, 57), 16)
+        }
+        tuslar.addView(kabul, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginEnd = dp(6) })
+        tuslar.addView(reddet, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginStart = dp(6) })
+        panel.addView(tuslar, genislik(MATCH, 0, dp(8)))
 
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         fun menuTusu(yazi: String, tikla: () -> Unit): Button = Button(this).apply {
-            text = yazi
-            textSize = 11f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            isAllCaps = false
-            gravity = Gravity.CENTER
+            text = yazi; textSize = 10f; isAllCaps = false
             setTextColor(Color.rgb(255, 218, 125))
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-            minHeight = dp(66)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(25, 30, 38))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(76, 67, 52))
-            }
+            background = arkaPlan(Color.rgb(35, 41, 50), 12)
             setOnClickListener { tikla() }
         }
-        menu.addView(menuTusu("◷\nSON ARAMALAR") { sonAramalariGoster() },
-            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginEnd = dp(5) })
-        menu.addView(menuTusu("♙\nREHBER") { musteriListesiniGoster() },
-            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
-        menu.addView(menuTusu("⚙\nAYARLAR") { ayarlariGoster() },
-            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginStart = dp(5) })
-        ekran.addView(menu, genislik(MATCH, 0, 0))
-        ekran.addView(View(this), genislik(MATCH, dp(16), 0))
-
-        val cagriKarti = card()
-        cagriKarti.addView(text("GELEN ÇAĞRI", 11f, sari, true))
-        numara = text("Henüz çağrı yok", 23f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(8))
-        }
-        cagriKarti.addView(numara)
-        cagriKarti.addView(text("Müşteri bilgisi ve çağrı durumu burada görüntülenir.", 12f, Color.rgb(157, 166, 178)))
-        ekran.addView(cagriKarti, genislik(MATCH, 0, dp(12)))
-
-        val musteriKarti = card()
-        musteriKarti.addView(text("MÜŞTERİ BİLGİSİ", 10f, Color.rgb(157, 166, 178), true))
-        musteri = text("Rehberde kayıt yok", 18f, Color.WHITE, true).apply {
-            setPadding(0, dp(8), 0, 0)
-        }
-        musteriKarti.addView(musteri)
-        ekran.addView(musteriKarti, genislik(MATCH, 0, dp(12)))
-
-        val iletisimTuslari = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        musteriAra = Button(this).apply {
-            text = "MÜŞTERİYİ ARA"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            background = arkaPlan(Color.rgb(39, 125, 82), 16)
-            isAllCaps = false
-        }
-        mesajGonder = Button(this).apply {
-            text = "MESAJ GÖNDER"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            background = arkaPlan(Color.rgb(54, 75, 99), 16)
-            isAllCaps = false
-        }
-        iletisimTuslari.addView(musteriAra, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginEnd = dp(6) })
-        iletisimTuslari.addView(mesajGonder, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginStart = dp(6) })
-        ekran.addView(iletisimTuslari, genislik(MATCH, 0, dp(12)))
-        musteriAra.setOnClickListener { musteriNumarasiniAra() }
-        mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
-
-        durum = text("●  ÇAĞRI BEKLENİYOR", 14f, Color.rgb(157, 166, 178), true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(14))
-        }
-        ekran.addView(durum, genislik(MATCH, 0, dp(4)))
-
-        val tuslar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        val buyukDugmeYuksekligi = dp(112)
-        val kabul = Button(this).apply {
-            text = "✓\nKABUL ET"
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(43, 157, 98), Color.rgb(22, 104, 65))).apply {
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(104, 206, 148))
-            }
-            isAllCaps = false
-            minHeight = buyukDugmeYuksekligi
-        }
-        val reddet = Button(this).apply {
-            text = "✕\nREDDET"
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(178, 64, 66), Color.rgb(119, 35, 40))).apply {
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(218, 111, 111))
-            }
-            isAllCaps = false
-            minHeight = buyukDugmeYuksekligi
-        }
-        tuslar.addView(kabul, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginEnd = dp(7) })
-        tuslar.addView(reddet, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginStart = dp(7) })
-        ekran.addView(tuslar, genislik(MATCH, 0, dp(14)))
+        menu.addView(menuTusu("SON ARAMALAR") { sonAramalariGoster() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+        menu.addView(menuTusu("REHBER") { musteriListesiniGoster() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginHorizontal = dp(4) })
+        menu.addView(menuTusu("AYARLAR") { ayarlariGoster() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
+        panel.addView(menu)
 
         val varsayilan = Button(this).apply {
-            text = "TELEFON AYARLARI"
-            textSize = 13f
-            setTextColor(Color.rgb(28, 29, 31))
-            background = GradientDrawable().apply {
-                setColor(sari); cornerRadius = dp(15).toFloat()
-            }
-            isAllCaps = false
+            text = "TELEFON AYARLARI"; textSize = 11f; isAllCaps = false
+            setTextColor(Color.rgb(28, 29, 31)); background = arkaPlan(sari, 12)
         }
-        ekran.addView(varsayilan, genislik(MATCH, dp(50), dp(12)))
+        panel.addView(varsayilan, genislik(MATCH, dp(42), 0))
         varsayilan.setOnClickListener { varsayilanTelefonIste() }
+
+        val kaydirma = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            addView(panel)
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        root.addView(kaydirma, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            dp(410),
+            Gravity.BOTTOM
+        ).apply { setMargins(dp(10), 0, dp(10), dp(8)) })
+
+        setContentView(root)
 
         kabul.setOnClickListener {
             val c = CallState.activeCall
@@ -303,19 +306,6 @@ class MainActivity : Activity() {
                 ekraniGuncelle()
             }
         }
-
-        val kok = FrameLayout(this)
-        val kaydirma = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setBackgroundColor(Color.TRANSPARENT)
-            addView(ekran)
-        }
-        kok.addView(kaydirma, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        setContentView(kok)
         startFirebaseDriver()
 
         CallState.onChanged = {
