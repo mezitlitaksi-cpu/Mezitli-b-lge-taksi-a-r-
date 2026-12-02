@@ -132,34 +132,42 @@ class MainActivity : Activity() {
         ekran.addView(varsayilan, genislik(MATCH, 58, 22))
 
         val tuslar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
 
         val kabul = Button(this).apply {
             text = "KABUL ET"
-            textSize = 23f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
             background = arkaPlan(yesil, 16)
             isAllCaps = false
+            setPadding(12, 20, 12, 20)
+            minHeight = 96
         }
 
         val reddet = Button(this).apply {
             text = "REDDET"
-            textSize = 20f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
             background = arkaPlan(kirmizi, 16)
             isAllCaps = false
+            setPadding(12, 20, 12, 20)
+            minHeight = 96
         }
 
-        tuslar.addView(kabul, LinearLayout.LayoutParams(0, 88, 1f).apply {
-            marginEnd = 7
+        tuslar.addView(kabul, LinearLayout.LayoutParams(
+            MATCH, 96
+        ).apply {
+            bottomMargin = 14
         })
-        tuslar.addView(reddet, LinearLayout.LayoutParams(0, 72, 1f).apply {
-            marginStart = 7
-        })
+        tuslar.addView(reddet, LinearLayout.LayoutParams(
+            MATCH, 96
+        ))
         ekran.addView(tuslar, genislik(MATCH, 0, 12))
 
         varsayilan.setOnClickListener {
