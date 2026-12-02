@@ -247,10 +247,12 @@ class MainActivity : Activity() {
             if (c != null) {
                 c.disconnect()
                 CallState.callStatus = "Çağrı reddedildi"
+                // Reddetme işleminden sonra çağrı ekranını kapatıp önceki ekrana dön.
+                finish()
             } else {
                 CallState.callStatus = "Aktif çağrı bulunamadı"
+                ekraniGuncelle()
             }
-            ekraniGuncelle()
         }
 
         setContentView(ScrollView(this).apply {
