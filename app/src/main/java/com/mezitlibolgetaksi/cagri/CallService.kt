@@ -26,6 +26,7 @@ class CallService : InCallService() {
             CallState.onChanged?.invoke()
             if (state == Call.STATE_RINGING) {
                 gelenAramaBildirimi()
+                cagriEkraniniOneGetir()
             }
         }
     }
@@ -59,6 +60,7 @@ class CallService : InCallService() {
 
         if (call.state == Call.STATE_RINGING) {
             gelenAramaBildirimi()
+            cagriEkraniniOneGetir()
         }
     }
 
@@ -93,6 +95,17 @@ class CallService : InCallService() {
             }
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
+        }
+    }
+
+    private fun cagriEkraniniOneGetir() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            // Android arka plan açılışını engellerse tam ekran çağrı bildirimi yedek yöntemdir.
         }
     }
 
