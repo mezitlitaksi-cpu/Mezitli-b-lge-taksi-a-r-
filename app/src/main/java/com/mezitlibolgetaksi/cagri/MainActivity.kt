@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         val buyukDugmeYuksekligi = (142 * resources.displayMetrics.density).toInt()
 
         val kabul = Button(this).apply {
-            text = "☎\nKabul Et"
+            text = "✓\nKABUL ET"
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -183,14 +183,14 @@ class MainActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(0, 235, 115), Color.rgb(0, 125, 55))
-            ).apply { cornerRadius = 90f; setStroke(3, Color.rgb(95, 255, 165)) }
+            ).apply { cornerRadius = 24f; setStroke(3, Color.rgb(95, 255, 165)) }
             isAllCaps = false
             setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
         }
 
         val reddet = Button(this).apply {
-            text = "☎\nReddet"
+            text = "✕\nREDDET"
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -198,7 +198,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(255, 65, 65), Color.rgb(165, 0, 15))
-            ).apply { cornerRadius = 90f; setStroke(3, Color.rgb(255, 125, 125)) }
+            ).apply { cornerRadius = 24f; setStroke(3, Color.rgb(255, 125, 125)) }
             isAllCaps = false
             setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
