@@ -2,28 +2,20 @@ package com.mezitlibolgetaksi.musteri
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationManager
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -33,12 +25,17 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(12, 15, 20)
-    private val panel = Color.rgb(25, 30, 38)
-    private val gold = Color.rgb(238, 184, 75)
-    private val muted = Color.rgb(157, 166, 178)
+    private val bg = Color.rgb(12, 16, 22)
+    private val panel = Color.rgb(25, 31, 40)
+    private val field = Color.rgb(38, 45, 55)
+    private val gold = Color.rgb(246, 190, 79)
+    private val muted = Color.rgb(165, 174, 186)
     private lateinit var locationLabel: TextView
     private lateinit var destination: EditText
     private lateinit var mapView: MapView
@@ -76,140 +73,146 @@ class MainActivity : Activity() {
         ensureCustomerSession()
     }
 
+    // Uber-style map-first home: the map fills the screen and the ride controls float above it.
     private fun buildScreen() {
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
-            setPadding(dp(20), dp(18), dp(20), dp(24))
-        }
-        val scroll = ScrollView(this).apply { addView(page) }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brand = TextView(this).apply {
-            text = "MEZİTLİ  /  BÖLGE TAKSİ"
-            textSize = 13f
-            letterSpacing = .13f
-            setTextColor(gold)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-        val spacer = View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }
-        val status = TextView(this).apply {
-            text = "●  7/24"
-            textSize = 11f
-            setTextColor(Color.rgb(119, 204, 151))
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = rounded(Color.rgb(27, 54, 43), 30)
-        }
-        header.addView(brand)
-        header.addView(spacer)
-        header.addView(status)
-        page.addView(header)
-
-        page.addView(label("Gideceğin yere", 29f, Color.WHITE, true).apply {
-            setPadding(0, dp(28), 0, dp(3))
-        })
-        page.addView(label("Taksi çağırmak artık çok kolay.", 14f, muted, false))
-        page.addView(space(18))
-
         Configuration.getInstance().userAgentValue = packageName
+
+        val root = FrameLayout(this).apply { setBackgroundColor(bg) }
+
         mapView = MapView(this).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
-            controller.setZoom(14.0)
+            controller.setZoom(14.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
-            layoutParams = LinearLayout.LayoutParams(-1, dp(218))
-            background = rounded(Color.rgb(30, 39, 47), 22)
-            clipToOutline = true
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         mapView.overlays.add(locationOverlay)
-        page.addView(mapView)
-        page.addView(space(12))
+        root.addView(mapView)
 
-        val locCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(13), dp(15), dp(13))
-            background = rounded(panel, 16)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(11), dp(15), dp(11))
+            background = rounded(Color.rgb(20, 26, 34), 18)
+            elevation = dp(7).toFloat()
         }
-        locCard.addView(label("ALINACAĞIN KONUM", 10f, muted, true))
-        locationLabel = label("Konum henüz alınmadı", 15f, Color.WHITE, true).apply {
-            setPadding(0, dp(7), 0, 0)
-        }
-        locCard.addView(locationLabel)
-        val locButton = TextView(this).apply {
-            text = "⌖   KONUMUMU BUL"
-            textSize = 12f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(13), 0, 0)
+        val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandColumn.addView(label("MERSİN BÖLGE TAKSİ", 16f, Color.WHITE, true))
+        brandColumn.addView(label("Güvenli yolculuk, kolay ulaşım", 11f, muted, false).apply {
+            setPadding(0, dp(3), 0, 0)
+        })
+        header.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("●  7/24", 11f, Color.rgb(133, 222, 164), true).apply {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(Color.rgb(32, 63, 49), 30)
+        })
+        val headerParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP)
+        headerParams.setMargins(dp(14), dp(12), dp(14), 0)
+        root.addView(header, headerParams)
+
+        val locateButton = TextView(this).apply {
+            text = "⌖"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(29, 36, 46), 30)
+            elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
         }
-        locCard.addView(locButton)
-        page.addView(locCard)
+        val locateParams = FrameLayout.LayoutParams(dp(52), dp(52), Gravity.END or Gravity.BOTTOM)
+        locateParams.setMargins(0, 0, dp(18), dp(330))
+        root.addView(locateButton, locateParams)
 
-        page.addView(space(14))
-        val destCard = LinearLayout(this).apply {
+        val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(13), dp(15), dp(10))
-            background = rounded(panel, 16)
+            setPadding(dp(18), dp(17), dp(18), dp(16))
+            background = rounded(panel, 25)
+            elevation = dp(12).toFloat()
         }
-        destCard.addView(label("GİDECEĞİN YER", 10f, muted, true))
+        val handle = View(this).apply {
+            background = rounded(Color.rgb(91, 101, 114), 10)
+        }
+        val handleParams = LinearLayout.LayoutParams(dp(42), dp(4))
+        handleParams.gravity = Gravity.CENTER
+        sheet.addView(handle, handleParams)
+
+        sheet.addView(label("Nereye gitmek istersin?", 21f, Color.WHITE, true).apply {
+            setPadding(0, dp(12), 0, dp(12))
+        })
+
+        val pickupCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = rounded(field, 14)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { getMyLocation() }
+        }
+        pickupCard.addView(label("●  ALINACAĞIN KONUM", 10f, Color.rgb(128, 211, 158), true))
+        locationLabel = label("Konumunu belirlemek için dokun", 14f, Color.WHITE, true).apply {
+            setPadding(dp(17), dp(5), 0, 0)
+        }
+        pickupCard.addView(locationLabel)
+        sheet.addView(pickupCard, LinearLayout.LayoutParams(-1, -2))
+
+        sheet.addView(space(9))
+        val destinationCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(9), dp(13), dp(7))
+            background = rounded(field, 14)
+        }
+        destinationCard.addView(label("●  GİDECEĞİN YER", 10f, gold, true))
         destination = EditText(this).apply {
             hint = "Adres veya yer adı yaz"
-            setHintTextColor(Color.rgb(115, 125, 138))
+            setHintTextColor(Color.rgb(142, 151, 163))
             setTextColor(Color.WHITE)
             textSize = 15f
             isSingleLine = true
             background = null
-            setPadding(0, dp(7), 0, dp(5))
+            setPadding(dp(17), dp(4), 0, dp(2))
         }
-        destCard.addView(destination)
-        page.addView(destCard)
-        page.addView(space(20))
+        destinationCard.addView(destination)
+        sheet.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
 
+        sheet.addView(space(11))
         val call = Button(this).apply {
-            text = "TAKSİ ÇAĞIR     ›"
-            textSize = 16f
-            letterSpacing = .06f
+            text = "TAKSİ ÇAĞIR   ›"
+            textSize = 15f
+            letterSpacing = .04f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.rgb(24, 25, 27))
+            setTextColor(Color.rgb(25, 27, 30))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(255, 211, 116), gold, Color.rgb(211, 148, 45))
-            ).apply { cornerRadius = dp(17).toFloat() }
+                intArrayOf(Color.rgb(255, 215, 132), gold, Color.rgb(221, 157, 54))
+            ).apply { cornerRadius = dp(15).toFloat() }
             isAllCaps = false
-            setPadding(0, dp(9), 0, dp(9))
             setOnClickListener { requestTaxi() }
         }
-        page.addView(call, LinearLayout.LayoutParams(-1, dp(58)))
-        page.addView(space(13))
+        sheet.addView(call, LinearLayout.LayoutParams(-1, dp(52)))
 
-        page.addView(label("GÜVENLİ • HIZLI • YAKININDA", 10f, muted, true).apply {
+        rideStatusLabel = label("Bağlantı hazırlanıyor...", 12f, muted, false).apply {
             gravity = Gravity.CENTER
-            letterSpacing = .12f
-        })
-        page.addView(space(22))
-        page.addView(label("Çağrı durumun", 18f, Color.WHITE, true))
-        rideStatusLabel = label("Hesap bağlantısı hazırlanıyor...", 13f, muted, false).apply {
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(10), 0, 0)
         }
-        page.addView(rideStatusLabel)
+        sheet.addView(rideStatusLabel)
 
-        setContentView(scroll)
+        val sheetParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        sheetParams.setMargins(dp(12), 0, dp(12), dp(12))
+        root.addView(sheet, sheetParams)
+
+        setContentView(root)
     }
 
     private fun ensureCustomerSession() {
         val auth = FirebaseAuth.getInstance()
         if (auth.currentUser != null) {
-            rideStatusLabel.text = "Firebase bağlantısı hazır."
+            rideStatusLabel.text = "Bağlantı hazır • Taksi çağırabilirsin"
             return
         }
         auth.signInAnonymously()
-            .addOnSuccessListener { rideStatusLabel.text = "Güvenli müşteri oturumu açıldı." }
+            .addOnSuccessListener { rideStatusLabel.text = "Güvenli bağlantı hazır • Taksi çağırabilirsin" }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Bağlantı kurulamadı: ${error.localizedMessage ?: "Tekrar deneyin"}"
             }
@@ -224,7 +227,7 @@ class MainActivity : Activity() {
         }
         val pickup = pickupLocation
         if (pickup == null) {
-            rideStatusLabel.text = "Önce konumunu bulmalısın."
+            rideStatusLabel.text = "Önce konumunu belirlemelisin."
             getMyLocation()
             return
         }
@@ -337,5 +340,4 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
 }
