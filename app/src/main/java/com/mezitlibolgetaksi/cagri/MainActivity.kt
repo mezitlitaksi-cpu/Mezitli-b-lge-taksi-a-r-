@@ -453,7 +453,7 @@ class MainActivity : Activity() {
         }
         val aramaKutusu = EditText(this).apply {
             hint = "Kişi ara: isim veya telefon"
-            singleLine = true
+            setSingleLine(true)
             textSize = 16f
             setPadding(18, 12, 18, 12)
         }
