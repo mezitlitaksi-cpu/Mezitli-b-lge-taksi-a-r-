@@ -24,10 +24,14 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: APK oluştu
+      - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
-      - name: APK dosyasını sakla
+
+      - name: APK dosyalarını sakla
         uses: actions/upload-artifact@v4
         with:
-          name: mezitli-bolge-taksi-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: mezitli-bolge-taksi-apkleri
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            customer/build/outputs/apk/debug/customer-debug.apk
+          if-no-files-found: error
