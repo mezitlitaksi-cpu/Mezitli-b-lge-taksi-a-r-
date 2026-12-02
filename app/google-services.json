@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "553728042290",
+    "project_id": "mersin-bc8c1",
+    "storage_bucket": "mersin-bc8c1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553728042290:android:624e1ac2b930eb9cbaa32b",
+        "android_client_info": {
+          "package_name": "com.mezitlibolgetaksi.surucu.yeni"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBK_uHHiqfi90DcdnpNpvBQrKanLvQdGr4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
