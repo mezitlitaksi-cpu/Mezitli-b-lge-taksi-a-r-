@@ -111,9 +111,8 @@ class MainActivity : Activity() {
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
+            // Konum katmanini izin kontrolunden sonra etkinlestir.
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
-            enableMyLocation()
-            enableFollowLocation()
         }
         mapView?.overlays?.add(myLocationOverlay)
 
