@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.os.Bundle
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Build
 import android.Manifest
 import android.content.Intent
@@ -36,6 +39,8 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -49,6 +54,9 @@ class MainActivity : Activity() {
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
     private var mapView: MapView? = null
+    private var myLocationOverlay: MyLocationNewOverlay? = null
+    private var locationManager: LocationManager? = null
+    private var locationListener: LocationListener? = null
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private lateinit var ridesContainer: LinearLayout
@@ -98,9 +106,14 @@ class MainActivity : Activity() {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
-            controller.setZoom(14.5)
+            controller.setZoom(15.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
+        myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
+            enableMyLocation()
+            enableFollowLocation()
+        }
+        mapView?.overlays?.add(myLocationOverlay)
 
         val root = FrameLayout(this).apply { setBackgroundColor(lacivert) }
         root.addView(mapView, FrameLayout.LayoutParams(
@@ -307,6 +320,7 @@ class MainActivity : Activity() {
             }
         }
         startFirebaseDriver()
+        ensureLocationPermission()
 
         CallState.onChanged = {
             runOnUiThread { ekraniGuncelle() }
@@ -402,7 +416,11 @@ class MainActivity : Activity() {
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
-                if (driverOnline) listenForPendingRides() else {
+                if (driverOnline) {
+                    listenForPendingRides()
+                    if (hasLocationPermission()) startDriverLocationUpdates()
+                } else {
+                    stopDriverLocationUpdates()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
                     ridesContainer.removeAllViews()
@@ -413,12 +431,84 @@ class MainActivity : Activity() {
 
     private fun toggleDriverOnline() {
         val uid = driverUid ?: return
+        if (!driverOnline && !hasLocationPermission()) {
+            ensureLocationPermission()
+            firebaseStatus.text = "Çevrimiçi olmak için konum izni gerekiyor."
+            return
+        }
         val next = !driverOnline
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update("isOnline", next)
+            .addOnSuccessListener {
+                if (next && hasLocationPermission()) startDriverLocationUpdates()
+                if (!next) stopDriverLocationUpdates()
+            }
             .addOnFailureListener { error ->
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun ensureLocationPermission() {
+        if (!hasLocationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                404
+            )
+        } else {
+            myLocationOverlay?.enableMyLocation()
+            if (driverOnline) startDriverLocationUpdates()
+        }
+    }
+
+    private fun startDriverLocationUpdates() {
+        if (!hasLocationPermission() || locationListener != null) return
+        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+        locationManager = manager
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                val point = GeoPoint(location.latitude, location.longitude)
+                myLocationOverlay?.enableMyLocation()
+                val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
+                ref.update(
+                    mapOf(
+                        "location" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
+                        "latitude" to location.latitude,
+                        "longitude" to location.longitude,
+                        "locationUpdatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+        }
+        locationListener = listener
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 5f, listener)
+            } else {
+                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, listener)
+            }
+            val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (last != null) {
+                mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+            }
+        } catch (_: SecurityException) {
+            locationListener = null
+            firebaseStatus.text = "Konum izni verilmedi."
+        } catch (e: Exception) {
+            locationListener = null
+            firebaseStatus.text = "GPS başlatılamadı: ${e.localizedMessage}"
+        }
+    }
+
+    private fun stopDriverLocationUpdates() {
+        val listener = locationListener ?: return
+        try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
+        locationListener = null
     }
 
     private fun listenForPendingRides() {
@@ -884,9 +974,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         mapView?.onResume()
+        if (hasLocationPermission()) {
+            myLocationOverlay?.enableMyLocation()
+            if (driverOnline) startDriverLocationUpdates()
+        }
     }
 
     override fun onPause() {
+        stopDriverLocationUpdates()
         mapView?.onPause()
         super.onPause()
     }
