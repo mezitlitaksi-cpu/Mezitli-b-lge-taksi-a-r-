@@ -32,6 +32,10 @@ import android.widget.ScrollView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
 
 class MainActivity : Activity() {
 
@@ -40,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var durum: TextView
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
+    private var mapView: MapView? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -100,6 +105,24 @@ class MainActivity : Activity() {
             setPadding(0, dp(25), 0, dp(4))
         })
         ekran.addView(text("Çağrılarını ve müşteri işlemlerini buradan yönet.", 13f, Color.rgb(157, 166, 178)))
+
+        Configuration.getInstance().userAgentValue = packageName
+        mapView = MapView(this).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            setBuiltInZoomControls(true)
+            controller.setZoom(14.0)
+            controller.setCenter(GeoPoint(36.745, 34.535))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
+            )
+        }
+        val haritaKarti = card()
+        haritaKarti.addView(text("MEZİTLİ HARİTASI", 10f, sari, true))
+        haritaKarti.addView(mapView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
+        ))
+        ekran.addView(haritaKarti, genislik(MATCH, 0, dp(14)))
         ekran.addView(View(this), genislik(MATCH, dp(17), 0))
 
         val menu = LinearLayout(this).apply {
@@ -251,10 +274,6 @@ class MainActivity : Activity() {
         }
 
         val kok = FrameLayout(this)
-        kok.addView(HaritaPaneli(), FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
         val kaydirma = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -685,8 +704,19 @@ class MainActivity : Activity() {
         mesajGonder.isEnabled = telefon.isNotBlank()
     }
 
+    override fun onResume() {
+        super.onResume()
+        mapView?.onResume()
+    }
+
+    override fun onPause() {
+        mapView?.onPause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         CallState.onChanged = null
+        mapView?.onDetach()
         super.onDestroy()
     }
 
