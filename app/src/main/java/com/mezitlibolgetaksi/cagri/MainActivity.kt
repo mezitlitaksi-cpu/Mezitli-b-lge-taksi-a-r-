@@ -56,180 +56,177 @@ class MainActivity : Activity() {
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
 
+        window.statusBarColor = lacivert
+        window.navigationBarColor = lacivert
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        fun card(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 30, 38))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(57, 63, 72))
+            }
+            elevation = dp(3).toFloat()
+        }
+        fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
         val ekran = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(20, 18, 20, 24)
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setPadding(dp(20), dp(18), dp(20), dp(28))
+            setBackgroundColor(lacivert)
         }
-
-        val baslik = TextView(this).apply {
-            text = "MEZİTLİ  /  BÖLGE TAKSİ"
-            textSize = 14f
-            setTextColor(sari)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            letterSpacing = 0.13f
-            setPadding(18, 16, 18, 16)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(25, 30, 38), Color.rgb(18, 22, 29), Color.rgb(25, 30, 38))
-            ).apply { cornerRadius = 24f; setStroke(1, Color.rgb(104, 86, 57)) }
-            elevation = 8f
+        val baslikSatiri = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        ekran.addView(baslik, genislik(MATCH, 0, 18))
+        baslikSatiri.addView(text("MEZİTLİ  /  BÖLGE TAKSİ", 13f, sari, true))
+        baslikSatiri.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val onlineRozet = text("●  SÜRÜCÜ PANELİ", 10f, Color.rgb(119, 204, 151), true).apply {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(27, 54, 43)); cornerRadius = dp(30).toFloat()
+            }
+        }
+        baslikSatiri.addView(onlineRozet)
+        ekran.addView(baslikSatiri, genislik(MATCH, 0, 0))
+        ekran.addView(text("Sürüş kontrol merkezi", 27f, Color.WHITE, true).apply {
+            setPadding(0, dp(25), 0, dp(4))
+        })
+        ekran.addView(text("Çağrılarını ve müşteri işlemlerini buradan yönet.", 13f, Color.rgb(157, 166, 178)))
+        ekran.addView(View(this), genislik(MATCH, dp(17), 0))
 
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun menuTusu(yazi: String, tikla: () -> Unit): Button {
-            return Button(this).apply {
-                text = yazi
-                textSize = 12f
-                typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-                isAllCaps = false
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(255, 218, 125))
-                setPadding(4, 8, 4, 8)
-                minHeight = 66
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.rgb(38, 44, 53), Color.rgb(24, 29, 37))
-                ).apply { cornerRadius = 18f; setStroke(1, Color.rgb(104, 86, 57)) }
-                elevation = 6f
-                setOnClickListener { tikla() }
+        fun menuTusu(yazi: String, tikla: () -> Unit): Button = Button(this).apply {
+            text = yazi
+            textSize = 11f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 218, 125))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            minHeight = dp(66)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 30, 38))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(76, 67, 52))
             }
+            setOnClickListener { tikla() }
         }
         menu.addView(menuTusu("◷\nSON ARAMALAR") { sonAramalariGoster() },
-            LinearLayout.LayoutParams(0, 68, 1f).apply { marginEnd = 5 })
+            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginEnd = dp(5) })
         menu.addView(menuTusu("♙\nREHBER") { musteriListesiniGoster() },
-            LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 5; marginEnd = 5 })
+            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         menu.addView(menuTusu("⚙\nAYARLAR") { ayarlariGoster() },
-            LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 5 })
-        ekran.addView(menu, genislik(MATCH, 0, 18))
+            LinearLayout.LayoutParams(0, dp(66), 1f).apply { marginStart = dp(5) })
+        ekran.addView(menu, genislik(MATCH, 0, 0))
+        ekran.addView(View(this), genislik(MATCH, dp(16), 0))
 
-        val numaraKutusu = LinearLayout(this).apply {
+        val cagriKarti = card()
+        cagriKarti.addView(text("GELEN ÇAĞRI", 11f, sari, true))
+        numara = text("Henüz çağrı yok", 23f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(29, 34, 42), Color.rgb(17, 21, 28))).apply { cornerRadius = 24f; setStroke(2, Color.rgb(104, 86, 57)) }
-            setPadding(12, 22, 12, 22)
+            setPadding(0, dp(12), 0, dp(8))
         }
+        cagriKarti.addView(numara)
+        cagriKarti.addView(text("Müşteri bilgisi ve çağrı durumu burada görüntülenir.", 12f, Color.rgb(157, 166, 178)))
+        ekran.addView(cagriKarti, genislik(MATCH, 0, dp(12)))
 
-        numara = TextView(this).apply {
-            text = "GELEN ÇAĞRI\nHenüz çağrı yok"
-            textSize = 21f
-            setTextColor(mavi)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+        val musteriKarti = card()
+        musteriKarti.addView(text("MÜŞTERİ BİLGİSİ", 10f, Color.rgb(157, 166, 178), true))
+        musteri = text("Rehberde kayıt yok", 18f, Color.WHITE, true).apply {
+            setPadding(0, dp(8), 0, 0)
         }
-        numaraKutusu.addView(numara)
-        ekran.addView(numaraKutusu, genislik(MATCH, 0, 18))
-
-        musteri = TextView(this).apply {
-            text = "MÜŞTERİ\nRehberde kayıt yok"
-            textSize = 19f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-        ekran.addView(musteri, genislik(MATCH, 0, 14))
+        musteriKarti.addView(musteri)
+        ekran.addView(musteriKarti, genislik(MATCH, 0, dp(12)))
 
         val iletisimTuslari = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-
         musteriAra = Button(this).apply {
             text = "MÜŞTERİYİ ARA"
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.WHITE)
-            background = arkaPlan(yesil, 14)
+            background = arkaPlan(Color.rgb(39, 125, 82), 16)
             isAllCaps = false
         }
         mesajGonder = Button(this).apply {
-            text = "SMS GÖNDER"
-            textSize = 14f
+            text = "MESAJ GÖNDER"
+            textSize = 13f
             setTextColor(Color.WHITE)
-            background = arkaPlan(mavi, 14)
+            background = arkaPlan(Color.rgb(54, 75, 99), 16)
             isAllCaps = false
         }
-
-        iletisimTuslari.addView(musteriAra, LinearLayout.LayoutParams(0, 64, 1f).apply {
-            marginEnd = 6
-        })
-        iletisimTuslari.addView(mesajGonder, LinearLayout.LayoutParams(0, 64, 1f).apply {
-            marginStart = 6
-        })
-        ekran.addView(iletisimTuslari, genislik(MATCH, 0, 18))
-
+        iletisimTuslari.addView(musteriAra, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginEnd = dp(6) })
+        iletisimTuslari.addView(mesajGonder, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginStart = dp(6) })
+        ekran.addView(iletisimTuslari, genislik(MATCH, 0, dp(12)))
         musteriAra.setOnClickListener { musteriNumarasiniAra() }
         mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
 
-        durum = TextView(this).apply {
-            text = "●  ÇAĞRI BEKLENİYOR"
-            textSize = 18f
-            setTextColor(Color.LTGRAY)
-            typeface = Typeface.DEFAULT_BOLD
+        durum = text("●  ÇAĞRI BEKLENİYOR", 14f, Color.rgb(157, 166, 178), true).apply {
             gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(14))
         }
-        ekran.addView(durum, genislik(MATCH, 0, 22))
-
-        val varsayilan = Button(this).apply {
-            text = "TELEFON AYARLARI"
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            background = arkaPlan(sari, 14)
-        }
-        ekran.addView(varsayilan, genislik(MATCH, 58, 22))
+        ekran.addView(durum, genislik(MATCH, 0, dp(4)))
 
         val tuslar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-
-        val buyukDugmeYuksekligi = (142 * resources.displayMetrics.density).toInt()
-
+        val buyukDugmeYuksekligi = dp(112)
         val kabul = Button(this).apply {
             text = "✓\nKABUL ET"
-            textSize = 24f
+            textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(0, 235, 115), Color.rgb(0, 125, 55))
-            ).apply { cornerRadius = 24f; setStroke(3, Color.rgb(95, 255, 165)) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(43, 157, 98), Color.rgb(22, 104, 65))).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(104, 206, 148))
+            }
             isAllCaps = false
-            setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
         }
-
         val reddet = Button(this).apply {
             text = "✕\nREDDET"
-            textSize = 24f
+            textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(255, 65, 65), Color.rgb(165, 0, 15))
-            ).apply { cornerRadius = 24f; setStroke(3, Color.rgb(255, 125, 125)) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(178, 64, 66), Color.rgb(119, 35, 40))).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(218, 111, 111))
+            }
             isAllCaps = false
-            setPadding(12, 20, 12, 20)
             minHeight = buyukDugmeYuksekligi
         }
+        tuslar.addView(kabul, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginEnd = dp(7) })
+        tuslar.addView(reddet, LinearLayout.LayoutParams(0, buyukDugmeYuksekligi, 1f).apply { marginStart = dp(7) })
+        ekran.addView(tuslar, genislik(MATCH, 0, dp(14)))
 
-        // Sürücü açısından önce KABUL ET, yanında REDDET sıralaması.
-        tuslar.addView(kabul, LinearLayout.LayoutParams(
-            0, buyukDugmeYuksekligi, 1f
-        ).apply { marginEnd = 8 })
-        tuslar.addView(reddet, LinearLayout.LayoutParams(
-            0, buyukDugmeYuksekligi, 1f
-        ).apply { marginStart = 8 })
-        ekran.addView(tuslar, genislik(MATCH, 0, 18))
-
-        varsayilan.setOnClickListener {
-            varsayilanTelefonIste()
+        val varsayilan = Button(this).apply {
+            text = "TELEFON AYARLARI"
+            textSize = 13f
+            setTextColor(Color.rgb(28, 29, 31))
+            background = GradientDrawable().apply {
+                setColor(sari); cornerRadius = dp(15).toFloat()
+            }
+            isAllCaps = false
         }
+        ekran.addView(varsayilan, genislik(MATCH, dp(50), dp(12)))
+        varsayilan.setOnClickListener { varsayilanTelefonIste() }
 
         kabul.setOnClickListener {
             val c = CallState.activeCall
@@ -241,13 +238,11 @@ class MainActivity : Activity() {
             }
             ekraniGuncelle()
         }
-
         reddet.setOnClickListener {
             val c = CallState.activeCall
             if (c != null) {
                 c.disconnect()
                 CallState.callStatus = "Çağrı reddedildi"
-                // Reddetme işleminden sonra çağrı ekranını kapatıp önceki ekrana dön.
                 finish()
             } else {
                 CallState.callStatus = "Aktif çağrı bulunamadı"
