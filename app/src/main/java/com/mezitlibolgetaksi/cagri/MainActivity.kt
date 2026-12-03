@@ -373,14 +373,6 @@ class MainActivity : Activity() {
             runOnUiThread { ekraniGuncelle() }
         }
 
-        if (ContextCompat.checkSelfPermission(
-                this, Manifest.permission.READ_CONTACTS
-            ) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(
-                this, arrayOf(Manifest.permission.READ_CONTACTS), 101
-            )
-        }
-
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
                 this, Manifest.permission.POST_NOTIFICATIONS
