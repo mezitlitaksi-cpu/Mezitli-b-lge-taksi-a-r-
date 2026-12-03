@@ -86,6 +86,7 @@ class MainActivity : Activity() {
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeRouteLine: Polyline? = null
     private var registeredFcmToken: String? = null
+    private var nightMapMode = false
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(0, 190, 177)
@@ -123,13 +124,14 @@ class MainActivity : Activity() {
         Configuration.getInstance().userAgentValue = packageName
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(240, 245, 245)) }
+        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
         mapView = MapView(this).apply {
-            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/")))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(15.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
+        applyMapTheme()
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
@@ -162,6 +164,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val mapThemeButton = Button(this).apply {
+            text = if (nightMapMode) "☀" else "☾"
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(ink)
+            background = rounded(Color.rgb(240, 245, 245), 13)
+            setOnClickListener {
+                nightMapMode = !nightMapMode
+                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
+                applyMapTheme()
+                text = if (nightMapMode) "☀" else "☾"
+            }
+        }
+        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
             text = "BAĞLANIYOR"
             textSize = 10f
@@ -283,6 +299,12 @@ class MainActivity : Activity() {
         ekraniGuncelle()
     }
 
+
+    private fun applyMapTheme() {
+        val hosts = if (nightMapMode) arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/") else arrayOf("https://a.basemaps.cartocdn.com/light_all/", "https://b.basemaps.cartocdn.com/light_all/", "https://c.basemaps.cartocdn.com/light_all/", "https://d.basemaps.cartocdn.com/light_all/")
+        mapView?.setTileSource(XYTileSource(if (nightMapMode) "CartoDark" else "CartoLight", 1, 20, 256, ".png", hosts))
+        mapView?.invalidate()
+    }
 
     private fun startFirebaseDriver() {
         val auth = FirebaseAuth.getInstance()
@@ -1085,7 +1107,7 @@ class MainActivity : Activity() {
                 background = arkaPlan(yesil, 13)
                 setOnClickListener {
                     rideRef.update(
-                        mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                        mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp(), "driverLocation" to FieldValue.delete(), "driverLocationUpdatedAt" to FieldValue.serverTimestamp())
                     ).addOnFailureListener { error ->
                         firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
                     }
@@ -1114,7 +1136,9 @@ class MainActivity : Activity() {
                     mapOf(
                         "status" to "cancelled",
                         "cancelledAt" to FieldValue.serverTimestamp(),
-                        "cancelledBy" to "driver"
+                        "cancelledBy" to "driver",
+                        "driverLocation" to FieldValue.delete(),
+                        "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
                     )
                 ).addOnSuccessListener {
                     firebaseStatus.text = "Yolculuk iptal edildi. Müşteriye bilgi verildi."
