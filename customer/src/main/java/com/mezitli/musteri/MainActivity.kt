@@ -306,7 +306,7 @@ class MainActivity : Activity() {
         destination = EditText(this).apply {
             hint = "Haritadan varış noktası seç"
             setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(ink)
+            setTextColor(Color.rgb(24, 31, 38))
             textSize = 14f
             isSingleLine = true
             background = null
@@ -353,7 +353,7 @@ class MainActivity : Activity() {
         customerPhone = EditText(this).apply {
             hint = "Telefon numaran"
             setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(ink)
+            setTextColor(Color.rgb(24, 31, 38))
             textSize = 13f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_PHONE
@@ -549,7 +549,7 @@ class MainActivity : Activity() {
                                 val option = TextView(this).apply {
                                     text = "📍  ${candidate.first}"
                                     textSize = 12f
-                                    setTextColor(ink)
+                                    setTextColor(Color.rgb(24, 31, 38))
                                     setPadding(dp(10), dp(11), dp(10), dp(11))
                                     background = rounded(Color.WHITE, 9)
                                     isClickable = true
