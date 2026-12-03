@@ -121,8 +121,8 @@ class MainActivity : Activity() {
             elevation = dp(7).toFloat()
         }
         val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandColumn.addView(label("MERSİN BÖLGE TAKSİ", 16f, Color.WHITE, true))
-        brandColumn.addView(label("Güvenli yolculuk, kolay ulaşım", 11f, muted, false).apply {
+        brandColumn.addView(label("MersinDri Rider", 18f, Color.WHITE, true))
+        brandColumn.addView(label("Mersin’de taksin birkaç dokunuş uzağında", 11f, muted, false).apply {
             setPadding(0, dp(3), 0, 0)
         })
         header.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
         handleParams.gravity = Gravity.CENTER
         sheet.addView(handle, handleParams)
 
-        sheet.addView(label("Nereye gitmek istersin?", 21f, Color.WHITE, true).apply {
+        sheet.addView(label("Nereye gidiyoruz?", 22f, Color.WHITE, true).apply {
             setPadding(0, dp(12), 0, dp(12))
         })
 
@@ -172,7 +172,7 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { getMyLocation() }
         }
-        pickupCard.addView(label("●  ALINACAĞIN KONUM", 10f, Color.rgb(128, 211, 158), true))
+        pickupCard.addView(label("●  ALIŞ NOKTASI", 10f, Color.rgb(128, 211, 158), true))
         locationLabel = label("Konumunu belirlemek için dokun", 14f, Color.WHITE, true).apply {
             setPadding(dp(17), dp(5), 0, 0)
         }
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
             setPadding(dp(13), dp(9), dp(13), dp(7))
             background = rounded(field, 14)
         }
-        destinationCard.addView(label("●  GİDECEĞİN YER", 10f, gold, true))
+        destinationCard.addView(label("●  VARIŞ NOKTASI", 10f, gold, true))
         destination = EditText(this).apply {
             hint = "Adres veya yer adı yaz"
             setHintTextColor(Color.rgb(142, 151, 163))
@@ -235,7 +235,7 @@ class MainActivity : Activity() {
 
         sheet.addView(space(8))
         val call = Button(this).apply {
-            text = "TAKSİ ÇAĞIR   ›"
+            text = "TAKSİ ÇAĞIR"
             textSize = 15f
             letterSpacing = .04f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -273,7 +273,7 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(sheet)
         }
-        val sheetParams = FrameLayout.LayoutParams(-1, dp(440), Gravity.BOTTOM)
+        val sheetParams = FrameLayout.LayoutParams(-1, dp(455), Gravity.BOTTOM)
         sheetParams.setMargins(dp(12), 0, dp(12), dp(12))
         root.addView(sheetScroll, sheetParams)
 
