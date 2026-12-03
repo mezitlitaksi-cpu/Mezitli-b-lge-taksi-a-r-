@@ -3,6 +3,7 @@ package com.mezitlibolgetaksi.cagri
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -724,16 +725,34 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun stopNewRideAlert(rideId: String? = null) {
+        try { notificationRingtone?.stop() } catch (_: Exception) { }
+        notificationRingtone = null
+        if (rideId != null) {
+            NotificationManagerCompat.from(this).cancel(rideId.hashCode())
+        }
+    }
+
     private fun playNewRideNotification(rideId: String) {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         try {
+            val openAppIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val contentIntent = PendingIntent.getActivity(
+                this,
+                rideId.hashCode(),
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             val notification = NotificationCompat.Builder(this, RIDE_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("Yeni müşteri çağrısı")
-                .setContentText("Mezitli Bölge Taksi — yeni yolculuk isteği geldi.")
+                .setContentText("Mezitli Bölge Taksi — çağrıyı görmek için dokun.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setContentIntent(contentIntent)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -746,7 +765,7 @@ class MainActivity : Activity() {
         }
         try {
             if (soundUri != null) {
-                notificationRingtone?.stop()
+                stopNewRideAlert()
                 notificationRingtone = RingtoneManager.getRingtone(this, soundUri)
                 notificationRingtone?.play()
             }
@@ -866,23 +885,48 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Müşterinin alış koordinatı bulunamadı."
                     return@actionButton
                 }
+
+                // Eski GPS kaydını kullanmak yerine mümkünse anlık konum al.
                 val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-                val current = try {
-                    manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                        ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                } catch (_: SecurityException) { null }
-                if (current == null) {
-                    firebaseStatus.text = "GPS konumu alınamadı. Tekrar dene."
-                    return@actionButton
+                fun submitArrival(current: Location?) {
+                    if (current == null) {
+                        firebaseStatus.text = "Güncel GPS konumu alınamadı. Konum/GPS açıkken tekrar dene."
+                        return
+                    }
+                    val target = Location("pickup").apply { latitude = lat; longitude = lon }
+                    val distance = current.distanceTo(target)
+                    if (distance > 100f) {
+                        firebaseStatus.text = "Alış noktasına kalan mesafe: ${distance.toInt()} m. 100 metre içine gelince tekrar dene."
+                        return
+                    }
+                    firebaseStatus.text = "Müşteriye ulaştın. Yolculuk durumu güncelleniyor..."
+                    rideRef.update(mapOf(
+                        "status" to "arrived",
+                        "statusUpdatedAt" to FieldValue.serverTimestamp()
+                    )).addOnSuccessListener {
+                        firebaseStatus.text = "Müşteriye ulaştın. Yolculuğu başlatabilirsin."
+                    }.addOnFailureListener { error ->
+                        firebaseStatus.text = "Durum kaydedilemedi: ${error.localizedMessage ?: "Firestore hatası"}"
+                    }
                 }
-                val target = Location("pickup").apply { latitude = lat; longitude = lon }
-                val distance = current.distanceTo(target)
-                if (distance > 100f) {
-                    firebaseStatus.text = "Alış noktasında değilsin. Kalan mesafe: " + distance.toInt() + " m."
-                    return@actionButton
+
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val provider = if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                            LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+                        manager.getCurrentLocation(provider, null, mainExecutor) { current ->
+                            submitArrival(current)
+                        }
+                    } else {
+                        val current = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                            ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                        submitArrival(current)
+                    }
+                } catch (_: SecurityException) {
+                    firebaseStatus.text = "Konum izni alınamadı. Telefon ayarlarından izin ver."
+                } catch (error: Exception) {
+                    firebaseStatus.text = "GPS konumu alınamadı: ${error.localizedMessage}"
                 }
-                rideRef.update(mapOf("status" to "arrived", "statusUpdatedAt" to FieldValue.serverTimestamp()))
-                    .addOnFailureListener { firebaseStatus.text = "Durum güncellenemedi. Tekrar dene." }
             }
             "arrived" -> actionButton("YOLCULUĞU BAŞLAT", "inProgress", mavi)
             "inProgress" -> actionButton("YOLCULUĞU BİTİR", "completed", yesil)
@@ -894,6 +938,7 @@ class MainActivity : Activity() {
         activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val status = snapshot.getString("status")
+            if (status == "accepted" || status == "arrived") stopNewRideAlert(rideRef.id)
             renderActiveRideControls(rideRef, snapshot)
             if (status == "completed" || status == "cancelled") {
                 activeRideId = null
@@ -910,6 +955,8 @@ class MainActivity : Activity() {
             .setMessage("Bu yolculuğu kabul etmek istiyor musun?")
             .setNegativeButton("VAZGEÇ", null)
             .setPositiveButton("KABUL ET") { _, _ ->
+                // Sürücü çağrıyı kabul eder etmez devam eden sesli uyarıyı kes.
+                stopNewRideAlert(rideRef.id)
                 rideRef.update(
                     mapOf(
                         "driverId" to uid,
