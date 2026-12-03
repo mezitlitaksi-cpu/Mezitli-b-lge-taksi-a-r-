@@ -867,9 +867,33 @@ class MainActivity : Activity() {
                 background = arkaPlan(color, 12)
                 setOnClickListener {
                     if (action != null) action()
-                    else rideRef.update(mapOf("status" to nextStatus, "statusUpdatedAt" to FieldValue.serverTimestamp()))
-                        .addOnSuccessListener { firebaseStatus.text = "Yolculuk durumu güncellendi." }
-                        .addOnFailureListener { firebaseStatus.text = "Durum güncellenemedi. Bağlantıyı kontrol et." }
+                    else {
+                        val timestampField = when (nextStatus) {
+                            "inProgress" -> "startedAt"
+                            "completed" -> "completedAt"
+                            "arrived" -> "driverArrivedAt"
+                            else -> "statusUpdatedAt"
+                        }
+                        firebaseStatus.text = when (nextStatus) {
+                            "inProgress" -> "Yolculuk başlatılıyor..."
+                            "completed" -> "Yolculuk tamamlanıyor..."
+                            else -> "Yolculuk durumu güncelleniyor..."
+                        }
+                        rideRef.update(mapOf(
+                            "status" to nextStatus,
+                            timestampField to FieldValue.serverTimestamp()
+                        ))
+                            .addOnSuccessListener {
+                                firebaseStatus.text = when (nextStatus) {
+                                    "inProgress" -> "Yolculuk başladı."
+                                    "completed" -> "Yolculuk tamamlandı."
+                                    else -> "Yolculuk durumu güncellendi."
+                                }
+                            }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Durum kaydedilemedi: ${error.localizedMessage ?: "Firestore hatası"}"
+                            }
+                    }
                 }
             }
             activeRideControls.addView(button, genislik(MATCH, dp(48), dp(6)))
