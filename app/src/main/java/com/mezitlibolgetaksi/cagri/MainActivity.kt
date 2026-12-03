@@ -908,7 +908,7 @@ class MainActivity : Activity() {
                     ridesContainer.addView(TextView(this).apply {
                         text = "Şu anda bekleyen müşteri çağrısı yok."
                         textSize = 13f
-                        setTextColor(Color.rgb(157, 166, 178))
+                        setTextColor(Color.rgb(91, 103, 113))
                         setPadding(0, dp(8), 0, dp(4))
                     })
                     return@addSnapshotListener
@@ -941,7 +941,7 @@ class MainActivity : Activity() {
                     val info = TextView(this).apply {
                         text = "Yeni müşteri çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
                         textSize = 14f
-                        setTextColor(Color.WHITE)
+                        setTextColor(Color.rgb(24, 31, 38))
                         setPadding(0, dp(12), 0, dp(8))
                     }
                     ridesContainer.addView(info)
@@ -1040,14 +1040,14 @@ class MainActivity : Activity() {
             } + "\nVarış: $destination" +
                 (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
             textSize = 14f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(24, 31, 38))
             setPadding(0, dp(7), 0, dp(8))
         })
         val phone = snapshot.getString("customerPhone").orEmpty()
         activeRideContainer.addView(TextView(this).apply {
             text = if (phone.isNotBlank()) "Müşteri telefonu: $phone" else "Müşteri telefonu kayıtlı değil"
             textSize = 14f
-            setTextColor(if (phone.isNotBlank()) Color.WHITE else Color.rgb(255, 180, 90))
+            setTextColor(if (phone.isNotBlank()) Color.rgb(24, 31, 38) else Color.rgb(166, 83, 20))
             setPadding(0, dp(4), 0, dp(7))
         })
         if (phone.isNotBlank()) {
@@ -1403,7 +1403,7 @@ class MainActivity : Activity() {
         val bilgi = TextView(this).apply {
             text = "Rehber yükleniyor..."
             textSize = 14f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(80, 91, 101))
             setPadding(8, 8, 8, 8)
         }
         ana.addView(bilgi)
@@ -1471,7 +1471,7 @@ class MainActivity : Activity() {
                         val kisiBilgi = TextView(this).apply {
                             text = "$ad\n$tel"
                             textSize = 16f
-                            setTextColor(Color.WHITE)
+                            setTextColor(Color.rgb(24, 31, 38))
                             setPadding(8, 4, 8, 4)
                             layoutParams = LinearLayout.LayoutParams(0,
                                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1494,7 +1494,7 @@ class MainActivity : Activity() {
                         liste.addView(TextView(this).apply {
                             text = "Eşleşen kişi bulunamadı"
                             textSize = 15f
-                            setTextColor(Color.LTGRAY)
+                            setTextColor(Color.rgb(80, 91, 101))
                             setPadding(12, 20, 12, 20)
                         })
                     }
