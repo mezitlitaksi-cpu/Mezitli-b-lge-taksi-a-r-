@@ -839,13 +839,14 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
-                    activeRouteLine = Polyline().apply {
+                    val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(0, 205, 190)
                         outlinePaint.strokeWidth = dp(6).toFloat()
                         outlinePaint.isAntiAlias = true
                     }
-                    mapView?.overlays?.add(activeRouteLine)
+                    activeRouteLine = line
+                    mapView?.overlays?.add(line)
                     mapView?.invalidate()
                 }
             } catch (_: Exception) { }
