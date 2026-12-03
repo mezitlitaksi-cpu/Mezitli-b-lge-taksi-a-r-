@@ -276,7 +276,7 @@ class MainActivity : Activity() {
         activeRideContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.rgb(231, 247, 245), 16)
+            background = rounded(Color.WHITE, 16)
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
@@ -1027,7 +1027,7 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = "AKTİF YOLCULUK"
             textSize = 12f
-            setTextColor(sari)
+            setTextColor(Color.rgb(25, 118, 255))
             typeface = Typeface.DEFAULT_BOLD
         }
         activeRideContainer.addView(title)
