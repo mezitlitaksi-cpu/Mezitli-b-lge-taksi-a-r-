@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
@@ -27,6 +28,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
@@ -48,6 +50,7 @@ class MainActivity : Activity() {
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
+    private var driverMarker: Marker? = null
 
     override fun onResume() {
         super.onResume()
@@ -65,6 +68,8 @@ class MainActivity : Activity() {
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         rideListener?.remove()
+        driverMarker?.let { mapView.overlays.remove(it) }
+        driverMarker = null
         super.onDestroy()
     }
 
@@ -266,7 +271,8 @@ class MainActivity : Activity() {
                         return@addSnapshotListener
                     }
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
-                    when (snapshot.getString("status")) {
+                    val rideStatus = snapshot.getString("status")
+                    when (rideStatus) {
                         "pending" -> rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                         "accepted" -> rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                         "arrived" -> rideStatusLabel.text = "Sürücün geldi."
@@ -274,19 +280,43 @@ class MainActivity : Activity() {
                         "completed" -> {
                             rideStatusLabel.text = "Yolculuk tamamlandı."
                             currentRideId = null
+                            driverMarker?.let { mapView.overlays.remove(it) }
+                            driverMarker = null
                             rideListener?.remove()
                         }
                         "cancelled" -> {
                             rideStatusLabel.text = "Çağrı iptal edildi."
                             currentRideId = null
+                            driverMarker?.let { mapView.overlays.remove(it) }
+                            driverMarker = null
                             rideListener?.remove()
                         }
+                    }
+                    if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
+                        updateDriverMarker(snapshot.get("driverLocation") as? Map<*, *>)
                     }
                 }
             }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
             }
+    }
+
+    private fun updateDriverMarker(location: Map<*, *>?) {
+        val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
+        val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = driverMarker ?: Marker(mapView).also { newMarker ->
+            newMarker.title = "Sürücünüz"
+            newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            newMarker.icon = BitmapDrawable(resources, createBlueDirectionArrow())
+            mapView.overlays.add(newMarker)
+            driverMarker = newMarker
+        }
+        marker.position = point
+        mapView.invalidate()
     }
 
     // High-contrast blue navigation arrow, clearly visible on the light OSM map.

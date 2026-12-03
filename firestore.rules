@@ -73,11 +73,18 @@ service cloud.firestore {
             .hasOnly(["driverId", "status", "acceptedAt"]))
         || (signedIn()
           && resource.data.driverId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
-          && request.resource.data.status in [
-            "accepted", "arrived", "inProgress", "completed"
-          ])
+          && (
+            resource.data.status in ["accepted", "arrived", "inProgress"]
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+            || (
+              request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
+              && request.resource.data.status in [
+                "accepted", "arrived", "inProgress", "completed"
+              ]
+            )
+          ))
         || (signedIn()
           && resource.data.customerId == request.auth.uid
           && resource.data.status == "pending"
