@@ -101,179 +101,214 @@ class MainActivity : Activity() {
         val teal = Color.rgb(0, 166, 153)
         val ink = Color.rgb(24, 39, 51)
         val mutedText = Color.rgb(111, 128, 139)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(239, 245, 246)) }
+        val canvas = Color.rgb(245, 249, 249)
+        window.statusBarColor = canvas
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 
+        val root = FrameLayout(this).apply { setBackgroundColor(canvas) }
         mapView = MapView(this).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
-            controller.setZoom(14.7)
+            controller.setZoom(15.0)
             controller.setCenter(GeoPoint(36.745, 34.535))
-            layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         locationOverlay.setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         mapView.overlays.add(locationOverlay)
-        root.addView(mapView)
+        root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(11), dp(15), dp(11))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = rounded(Color.WHITE, 22)
-            elevation = dp(8).toFloat()
+            elevation = dp(9).toFloat()
         }
-        val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandColumn.addView(label("MersinDri", 19f, ink, true))
-        brandColumn.addView(label("Şehrin her yerine güvenli yolculuk", 10f, mutedText, false).apply {
-            setPadding(0, dp(2), 0, 0)
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(label("MersinDri Rider", 18f, ink, true))
+        brand.addView(label("MERSİN'DE YOLCULUĞUN KOLAY HALİ", 9f, mutedText, true).apply {
+            letterSpacing = .08f
+            setPadding(0, dp(3), 0, 0)
         })
-        header.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(label("7/24", 11f, teal, true).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(Color.rgb(226, 247, 244), 30)
+            background = rounded(Color.rgb(230, 247, 245), 18)
         })
         root.addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(14), dp(12), dp(14), 0)
         })
 
+        val mapPill = label("●  ALIŞ NOKTASI", 10f, teal, true).apply {
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = rounded(Color.WHITE, 18)
+            elevation = dp(5).toFloat()
+        }
+        root.addView(mapPill, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(82)
+        })
         val locateButton = TextView(this).apply {
             text = "⌖"
             textSize = 26f
             gravity = Gravity.CENTER
             setTextColor(ink)
-            background = rounded(Color.WHITE, 30)
+            background = rounded(Color.WHITE, 28)
             elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
             contentDescription = "Konumuma git"
         }
         root.addView(locateButton, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(18), dp(492))
+            setMargins(0, 0, dp(18), dp(500))
         })
 
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(19), dp(13), dp(19), dp(16))
-            background = rounded(Color.WHITE, 27)
-            elevation = dp(16).toFloat()
+            setPadding(dp(19), dp(15), dp(19), dp(17))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(),
+                    dp(28).toFloat(), 0f, 0f, 0f, 0f)
+            }
+            elevation = dp(18).toFloat()
         }
-        val handle = View(this).apply { background = rounded(Color.rgb(213, 222, 225), 8) }
-        sheet.addView(handle, LinearLayout.LayoutParams(dp(42), dp(4)).apply { gravity = Gravity.CENTER })
-        sheet.addView(label("Yolculuğunu planla", 22f, ink, true).apply {
-            setPadding(0, dp(12), 0, dp(3))
+        val handle = View(this).apply { background = rounded(Color.rgb(216, 226, 228), 6) }
+        sheet.addView(handle, LinearLayout.LayoutParams(dp(42), dp(4)).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = dp(14)
         })
-        sheet.addView(label("Nereden alalım, nereye gidelim?", 12f, mutedText, false).apply {
-            setPadding(0, 0, 0, dp(13))
+        sheet.addView(label("Nereye gidelim?", 23f, ink, true))
+        sheet.addView(label("Alış noktanı ve varış adresini belirle.", 12f, mutedText, false).apply {
+            setPadding(0, dp(4), 0, dp(15))
         })
 
-        val pickupCard = LinearLayout(this).apply {
+        val routeCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(Color.rgb(245, 249, 249), 15)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { getMyLocation() }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(246, 249, 250), 18)
         }
-        pickupCard.addView(label("●  ALIŞ NOKTASI", 10f, teal, true))
-        locationLabel = label("Konumunu belirlemek için dokun", 14f, ink, true).apply {
-            setPadding(dp(17), dp(5), 0, 0)
+        val pickupRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        pickupCard.addView(locationLabel)
-        sheet.addView(pickupCard, LinearLayout.LayoutParams(-1, -2))
-
-        sheet.addView(space(8))
-        val destinationCard = LinearLayout(this).apply {
+        pickupRow.addView(label("●", 16f, teal, true))
+        val pickupColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(6))
-            background = rounded(Color.rgb(245, 249, 249), 15)
+            setPadding(dp(11), 0, 0, 0)
         }
-        destinationCard.addView(label("●  VARIŞ NOKTASI", 10f, Color.rgb(235, 139, 62), true))
+        pickupColumn.addView(label("ALIŞ NOKTASI", 9f, mutedText, true))
+        locationLabel = label("Konumunu belirlemek için dokun", 13f, ink, true).apply {
+            setPadding(0, dp(3), 0, 0)
+        }
+        pickupColumn.addView(locationLabel)
+        pickupRow.addView(pickupColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        pickupRow.setOnClickListener { getMyLocation() }
+        routeCard.addView(pickupRow)
+        val routeLine = View(this).apply { setBackgroundColor(Color.rgb(215, 226, 228)) }
+        routeCard.addView(routeLine, LinearLayout.LayoutParams(dp(1), dp(18)).apply {
+            leftMargin = dp(7)
+            topMargin = dp(5)
+            bottomMargin = dp(5)
+        })
+        val destinationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        destinationRow.addView(label("●", 16f, Color.rgb(235, 139, 62), true))
         destination = EditText(this).apply {
-            hint = "Nereye gitmek istiyorsun?"
+            hint = "Varış adresi"
             setHintTextColor(Color.rgb(145, 159, 166))
             setTextColor(ink)
             textSize = 15f
             isSingleLine = true
             background = null
-            setPadding(dp(17), dp(4), 0, dp(2))
+            setPadding(dp(11), dp(7), 0, dp(7))
         }
-        destinationCard.addView(destination)
-        sheet.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
+        destinationRow.addView(destination, LinearLayout.LayoutParams(0, -2, 1f))
+        routeCard.addView(destinationRow)
+        sheet.addView(routeCard, LinearLayout.LayoutParams(-1, -2))
 
-        sheet.addView(space(8))
-        val phoneCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(7), dp(14), dp(5))
-            background = rounded(Color.rgb(245, 249, 249), 15)
+        val phoneRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(3), dp(14), dp(3))
+            background = rounded(Color.rgb(246, 249, 250), 15)
         }
-        phoneCard.addView(label("TELEFON NUMARAN", 10f, mutedText, true))
+        phoneRow.addView(label("☎", 17f, teal, true))
         customerPhone = EditText(this).apply {
-            hint = "05__ ___ __ __"
+            hint = "Telefon numaran"
             setHintTextColor(Color.rgb(145, 159, 166))
             setTextColor(ink)
-            textSize = 15f
+            textSize = 14f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_PHONE
             background = null
-            setPadding(dp(17), dp(3), 0, dp(1))
+            setPadding(dp(11), dp(10), 0, dp(10))
         }
-        phoneCard.addView(customerPhone)
-        sheet.addView(phoneCard, LinearLayout.LayoutParams(-1, -2))
+        phoneRow.addView(customerPhone, LinearLayout.LayoutParams(0, -2, 1f))
+        sheet.addView(phoneRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(9)
+        })
 
-        fareLabel = label("Tahmini ücret henüz hesaplanmadı", 13f, teal, true).apply {
+        fareLabel = label("Ücretini yolculuk öncesi öğren", 12f, teal, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(5))
+            setPadding(0, dp(12), 0, dp(7))
         }
         sheet.addView(fareLabel)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val calculateFareButton = Button(this).apply {
             text = "ÜCRETİ HESAPLA"
-            textSize = 12f
+            textSize = 11f
             isAllCaps = false
             setTextColor(teal)
-            background = rounded(Color.rgb(230, 247, 245), 13)
+            background = rounded(Color.rgb(230, 247, 245), 14)
             setOnClickListener { calculateFare(this) }
         }
-        sheet.addView(calculateFareButton, LinearLayout.LayoutParams(-1, dp(40)))
-        sheet.addView(space(8))
-
+        actions.addView(calculateFareButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            rightMargin = dp(8)
+        })
         val call = Button(this).apply {
-            text = "TAKSİ ÇAĞIR"
-            textSize = 15f
-            letterSpacing = .04f
+            text = "TAKSİ ÇAĞIR  →"
+            textSize = 13f
+            letterSpacing = .01f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(0, 181, 164), teal, Color.rgb(0, 143, 135))
-            ).apply { cornerRadius = dp(16).toFloat() }
+            background = rounded(teal, 14)
             isAllCaps = false
             setOnClickListener { requestTaxi() }
         }
-        sheet.addView(call, LinearLayout.LayoutParams(-1, dp(54)))
+        actions.addView(call, LinearLayout.LayoutParams(0, dp(48), 1.35f))
+        sheet.addView(actions)
 
-        rideStatusLabel = label("Bağlantı hazırlanıyor...", 12f, mutedText, false).apply {
+        rideStatusLabel = label("Güvenli bağlantı hazırlanıyor...", 11f, mutedText, false).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(9), 0, 0)
         }
         sheet.addView(rideStatusLabel)
         cancelRideButton = Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
-            textSize = 13f
+            textSize = 12f
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = rounded(Color.rgb(195, 64, 68), 13)
             visibility = View.GONE
             setOnClickListener { confirmCustomerCancellation() }
         }
-        sheet.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        sheet.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            topMargin = dp(8)
+        })
 
         val sheetScroll = android.widget.ScrollView(this).apply {
             isFillViewport = false
             clipToPadding = false
             addView(sheet)
         }
-        root.addView(sheetScroll, FrameLayout.LayoutParams(-1, dp(472), Gravity.BOTTOM).apply {
-            setMargins(dp(10), 0, dp(10), dp(10))
+        root.addView(sheetScroll, FrameLayout.LayoutParams(-1, dp(468), Gravity.BOTTOM).apply {
+            setMargins(dp(9), 0, dp(9), dp(8))
         })
         setContentView(root)
     }
