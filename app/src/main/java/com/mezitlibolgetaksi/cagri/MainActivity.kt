@@ -372,49 +372,108 @@ class MainActivity : Activity() {
 
     private fun startFirebaseDriver() {
         val auth = FirebaseAuth.getInstance()
-        val continueWithUser: (String) -> Unit = { uid ->
-            driverUid = uid
-            val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
-            driverRef.get()
-                .addOnSuccessListener { snapshot ->
-                    if (!snapshot.exists()) {
-                        val profile = hashMapOf<String, Any?>(
-                            "displayName" to "Sürücü",
-                            "email" to auth.currentUser?.email,
-                            "approvalStatus" to "pending",
-                            "isOnline" to false,
-                            "createdAt" to FieldValue.serverTimestamp()
-                        )
-                        driverRef.set(profile)
-                            .addOnSuccessListener { observeDriverProfile(driverRef) }
-                            .addOnFailureListener { error ->
-                                firebaseStatus.text = "Sürücü kaydı oluşturulamadı: ${error.localizedMessage}"
-                            }
-                    } else {
-                        observeDriverProfile(driverRef)
-                    }
-                }
-                .addOnFailureListener { error ->
-                    firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
-                }
-        }
         val current = auth.currentUser
-        if (current != null) {
-            continueWithUser(current.uid)
+
+        // Sürücü hesabı anonim olmamalı; yönetici tarafından onaylanan e-posta hesabı kullanılmalı.
+        if (current != null && !current.isAnonymous) {
+            continueWithDriverAccount(current.uid)
         } else {
-            auth.signInAnonymously()
-                .addOnSuccessListener { result ->
-                    val uid = result.user?.uid
-                    if (uid == null) {
-                        firebaseStatus.text = "Sürücü oturumu açılamadı."
-                    } else {
-                        continueWithUser(uid)
-                    }
-                }
-                .addOnFailureListener { error ->
-                    firebaseStatus.text = "Firebase bağlantısı başarısız: ${error.localizedMessage}"
-                }
+            if (current?.isAnonymous == true) auth.signOut()
+            showDriverLogin()
         }
+    }
+
+    private fun showDriverLogin(message: String? = null) {
+        val auth = FirebaseAuth.getInstance()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+        val emailInput = EditText(this).apply {
+            hint = "Sürücü e-posta adresi"
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val passwordInput = EditText(this).apply {
+            hint = "Şifre"
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(emailInput)
+        form.addView(passwordInput)
+
+        val builder = AlertDialog.Builder(this)
+            .setTitle("Sürücü girişi")
+            .setMessage(message ?: "Yönetici tarafından onaylanan e-posta hesabınla giriş yap.")
+            .setView(form)
+            .setNegativeButton("KAPAT", null)
+            .setNeutralButton("ŞİFREMİ UNUTTUM", null)
+            .setPositiveButton("GİRİŞ YAP", null)
+
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val email = emailInput.text.toString().trim()
+                val password = passwordInput.text.toString()
+                if (email.isBlank() || password.isBlank()) {
+                    firebaseStatus.text = "E-posta ve şifre alanlarını doldur."
+                    return@setOnClickListener
+                }
+                onlineButton.isEnabled = false
+                firebaseStatus.text = "Sürücü hesabı doğrulanıyor..."
+                auth.signInWithEmailAndPassword(email, password)
+                    .addOnSuccessListener { result ->
+                        val user = result.user
+                        if (user == null || user.isAnonymous) {
+                            auth.signOut()
+                            firebaseStatus.text = "E-posta hesabı doğrulanamadı."
+                            return@addOnSuccessListener
+                        }
+                        dialog.dismiss()
+                        continueWithDriverAccount(user.uid)
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Giriş yapılamadı: ${error.localizedMessage}"
+                        dialog.dismiss()
+                        showDriverLogin("Giriş başarısız. E-posta ve şifreni kontrol et.")
+                    }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val email = emailInput.text.toString().trim()
+                if (email.isBlank()) {
+                    firebaseStatus.text = "Önce e-posta adresini yaz."
+                    return@setOnClickListener
+                }
+                auth.sendPasswordResetEmail(email)
+                    .addOnSuccessListener {
+                        firebaseStatus.text = "Şifre yenileme bağlantısı e-posta adresine gönderildi."
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Şifre yenileme gönderilemedi: ${error.localizedMessage}"
+                    }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun continueWithDriverAccount(uid: String) {
+        driverUid = uid
+        val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
+        driverRef.get()
+            .addOnSuccessListener { snapshot ->
+                if (!snapshot.exists()) {
+                    firebaseStatus.text = "Bu e-posta hesabına ait sürücü profili bulunamadı. Yöneticiyle iletişime geç."
+                    onlineButton.isEnabled = false
+                    return@addOnSuccessListener
+                }
+                observeDriverProfile(driverRef)
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
+                onlineButton.isEnabled = false
+            }
     }
 
     private fun observeDriverProfile(driverRef: com.google.firebase.firestore.DocumentReference) {
