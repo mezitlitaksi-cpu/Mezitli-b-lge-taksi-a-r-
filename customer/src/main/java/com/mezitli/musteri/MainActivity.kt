@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private var estimatedDistanceKm: Double? = null
     private var estimatedDestination: String? = null
     private var destinationCoordinates: Pair<Double, Double>? = null
+    private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
@@ -168,7 +169,10 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(accent, 15)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(25, 118, 255), accent)
+            ).apply { cornerRadius = dp(15).toFloat() }
         }
         topBar.addView(brandMark, LinearLayout.LayoutParams(dp(42), dp(42)))
         val brandText = LinearLayout(this).apply {
@@ -301,6 +305,22 @@ class MainActivity : Activity() {
             background = null
             setPadding(dp(10), dp(9), 0, dp(9))
         }
+        destination.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (!settingDestinationProgrammatically && destinationCoordinates != null) {
+                    destinationCoordinates = null
+                    destinationMarker?.let { mapView.overlays.remove(it) }
+                    destinationMarker = null
+                    estimatedFare = null
+                    estimatedDistanceKm = null
+                    estimatedDestination = null
+                    fareLabel.text = "Ücret ve mesafe için rotanı hesapla"
+                    mapView.invalidate()
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         destinationRow.addView(destination, LinearLayout.LayoutParams(0, -2, 1f))
         destinationRow.setOnClickListener {
             mapSelectionMode = "destination"
@@ -421,7 +441,9 @@ class MainActivity : Activity() {
             destinationMarker?.let { mapView.overlays.remove(it) }
             destinationMarker = marker
             destinationCoordinates = Pair(point.latitude, point.longitude)
+            settingDestinationProgrammatically = true
             destination.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+            settingDestinationProgrammatically = false
             estimatedFare = null
             estimatedDistanceKm = null
             fareLabel.text = "Ücret ve mesafe için rotanı hesapla"
@@ -447,7 +469,9 @@ class MainActivity : Activity() {
                     if (isPickup && pickupMarker === marker) {
                         locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
                     } else if (!isPickup && destinationMarker === marker) {
+                        settingDestinationProgrammatically = true
                         destination.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        settingDestinationProgrammatically = false
                         rideStatusLabel.text = "Varış adresi haritadan seçildi. Ücreti hesaplayabilirsin."
                     }
                     mapView.invalidate()
@@ -516,22 +540,29 @@ class MainActivity : Activity() {
         fareLabel.text = "Rota ve ücret hesaplanıyor..."
         Thread {
             try {
-                // Keep destination searches focused on the Mezitli / central Mersin service area.
-                // viewbox biases local results without changing any fare, route, or ride workflow.
-                val localSearch = "$address, Mersin, Türkiye"
-                val encoded = URLEncoder.encode(localSearch, "UTF-8")
-                val geoUrl = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=5&countrycodes=tr&viewbox=34.25,36.95,34.85,36.55"
-                val geo = (URL(geoUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 12000
-                    readTimeout = 12000
-                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                // Use the exact map pin when selected; otherwise geocode the typed address.
+                val pinnedDestination = destinationCoordinates
+                val destLat: Double
+                val destLon: Double
+                if (pinnedDestination != null) {
+                    destLat = pinnedDestination.first
+                    destLon = pinnedDestination.second
+                } else {
+                    val localSearch = "$address, Mersin, Türkiye"
+                    val encoded = URLEncoder.encode(localSearch, "UTF-8")
+                    val geoUrl = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=5&countrycodes=tr&viewbox=34.25,36.95,34.85,36.55"
+                    val geo = (URL(geoUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 12000
+                        setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                    }
+                    val geoText = try { geo.inputStream.bufferedReader().use { it.readText() } } finally { geo.disconnect() }
+                    val places = JSONArray(geoText)
+                    if (places.length() == 0) throw IllegalStateException("Varış adresi bulunamadı.")
+                    val place = places.getJSONObject(0)
+                    destLat = place.getString("lat").toDouble()
+                    destLon = place.getString("lon").toDouble()
                 }
-                val geoText = try { geo.inputStream.bufferedReader().use { it.readText() } } finally { geo.disconnect() }
-                val places = JSONArray(geoText)
-                if (places.length() == 0) throw IllegalStateException("Varış adresi bulunamadı.")
-                val place = places.getJSONObject(0)
-                val destLat = place.getString("lat").toDouble()
-                val destLon = place.getString("lon").toDouble()
                 val routeUrl = "https://router.project-osrm.org/route/v1/driving/${pickup.longitude},${pickup.latitude};$destLon,$destLat?overview=false"
                 val routeConn = (URL(routeUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
