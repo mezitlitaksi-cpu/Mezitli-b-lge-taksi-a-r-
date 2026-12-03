@@ -175,7 +175,8 @@ class MainActivity : Activity() {
         val statDivider2 = View(this).apply { setBackgroundColor(Color.rgb(63, 77, 94)) }
         stats.addView(statDivider2, LinearLayout.LayoutParams(dp(1), dp(32)))
         stats.addView(stat("MERSİN", "HİZMET BÖLGESİ"), LinearLayout.LayoutParams(0, -2, 1f))
-        stats.visibility = View.GONE // Uber tarzı harita alanını genişletmek için ikincil istatistik şeridi gizlendi.\n        root.addView(stats, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+        stats.visibility = View.GONE // Uber tarzı harita alanını genişletmek için ikincil istatistik şeridi gizlendi.
+        root.addView(stats, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(14), dp(86), dp(14), 0)
         })
 
