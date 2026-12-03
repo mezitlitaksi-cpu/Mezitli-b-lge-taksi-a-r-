@@ -965,8 +965,20 @@ class MainActivity : Activity() {
         val destinationPoint = snapshot.get("destinationLocation") as? Map<*, *>
         val destinationLat = (destinationPoint?.get("latitude") as? Number)?.toDouble()
         val destinationLon = (destinationPoint?.get("longitude") as? Number)?.toDouble()
-        if (lat != null && lon != null && destinationLat != null && destinationLon != null) {
-            drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
+        if (lat != null && lon != null) {
+            val driverLat = lastDriverLocation?.latitude
+            val driverLon = lastDriverLocation?.longitude
+            when (status) {
+                "accepted" -> if (driverLat != null && driverLon != null) {
+                    drawActiveRoadRoute(driverLat, driverLon, lat, lon)
+                }
+                "arrived" -> if (destinationLat != null && destinationLon != null) {
+                    drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
+                }
+                "inProgress" -> if (destinationLat != null && destinationLon != null) {
+                    drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, destinationLat, destinationLon)
+                }
+            }
             val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView).apply {
                 title = "Yolcunun alış konumu"
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
