@@ -15,6 +15,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -54,6 +56,10 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(165, 174, 186)
     private lateinit var locationLabel: TextView
     private lateinit var destination: EditText
+    private lateinit var destinationSuggestions: LinearLayout
+    private val addressSearchHandler = Handler(Looper.getMainLooper())
+    private var addressSearchRunnable: Runnable? = null
+    private var addressSearchGeneration = 0
     private lateinit var customerPhone: EditText
     private lateinit var fareLabel: TextView
     private var estimatedFare: Int? = null
@@ -316,8 +322,9 @@ class MainActivity : Activity() {
                     estimatedFare = null
                     estimatedDistanceKm = null
                     estimatedDestination = null
-                    fareLabel.text = "Alış ve varış noktalarını seçince ücret otomatik hesaplanır"
+                    fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
                     mapView.invalidate()
+                    searchDestinationAddresses(s?.toString().orEmpty())
                 }
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
@@ -328,6 +335,12 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         routeBox.addView(destinationRow)
+        destinationSuggestions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(5), 0, dp(2))
+        }
+        routeBox.addView(destinationSuggestions, LinearLayout.LayoutParams(-1, -2))
         dock.addView(routeBox)
 
         val detailsRow = LinearLayout(this).apply {
@@ -472,6 +485,130 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun searchDestinationAddresses(rawQuery: String) {
+        val query = rawQuery.trim()
+        addressSearchRunnable?.let { addressSearchHandler.removeCallbacks(it) }
+        addressSearchGeneration++
+        val generation = addressSearchGeneration
+        destinationSuggestions.removeAllViews()
+        if (query.length < 2) {
+            destinationSuggestions.visibility = View.GONE
+            return
+        }
+        val task = Runnable {
+            Thread {
+                try {
+                    val encoded = URLEncoder.encode(query, "UTF-8")
+                    val url = "https://photon.komoot.io/api/?q=$encoded&limit=12&lang=tr"
+                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        setRequestProperty("User-Agent", "MersinYolcu/1.0")
+                    }
+                    val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+                    val features = org.json.JSONObject(body).optJSONArray("features") ?: JSONArray()
+                    runOnUiThread {
+                        if (generation != addressSearchGeneration || destination.text.toString().trim() != query) return@runOnUiThread
+                        destinationSuggestions.removeAllViews()
+                        val candidates = ArrayList<Triple<String, Double, Double>>()
+                        for (i in 0 until features.length()) {
+                            val feature = features.optJSONObject(i) ?: continue
+                            val properties = feature.optJSONObject("properties") ?: continue
+                            val geometry = feature.optJSONObject("geometry") ?: continue
+                            val coords = geometry.optJSONArray("coordinates") ?: continue
+                            if (coords.length() < 2) continue
+                            val lon = coords.optDouble(0, Double.NaN)
+                            val lat = coords.optDouble(1, Double.NaN)
+                            if (lat.isNaN() || lon.isNaN()) continue
+                            val name = properties.optString("name").trim()
+                            val street = properties.optString("street").trim()
+                            val house = properties.optString("housenumber").trim()
+                            val district = properties.optString("district").trim()
+                            val city = properties.optString("city").trim()
+                            val labelText = listOf(name, if (street.isNotBlank()) listOf(street, house).filter { it.isNotBlank() }.joinToString(" ") else "", district, city)
+                                .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                            if (labelText.isBlank()) continue
+                            if (candidates.none { it.first.equals(labelText, true) }) candidates.add(Triple(labelText, lat, lon))
+                        }
+                        val origin = pickupLocation
+                        if (origin != null) {
+                            candidates.sortBy { candidate ->
+                                val result = FloatArray(1)
+                                Location.distanceBetween(origin.latitude, origin.longitude, candidate.second, candidate.third, result)
+                                result[0]
+                            }
+                        }
+                        if (candidates.isEmpty()) {
+                            val empty = label("Yakınlarda eşleşen yer bulunamadı. Daha ayrıntılı yazabilir veya haritadan seçebilirsin.", 12f, secondary, false)
+                            empty.setPadding(dp(10), dp(10), dp(10), dp(10))
+                            destinationSuggestions.addView(empty)
+                        } else {
+                            candidates.take(10).forEachIndexed { index, candidate ->
+                                val option = TextView(this).apply {
+                                    text = "📍  ${candidate.first}"
+                                    textSize = 12f
+                                    setTextColor(ink)
+                                    setPadding(dp(10), dp(11), dp(10), dp(11))
+                                    background = rounded(Color.WHITE, 9)
+                                    isClickable = true
+                                    isFocusable = true
+                                    setOnClickListener {
+                                        addressSearchGeneration++
+                                        addressSearchRunnable?.let { pending -> addressSearchHandler.removeCallbacks(pending) }
+                                        destinationSuggestions.visibility = View.GONE
+                                        destinationCoordinates = Pair(candidate.second, candidate.third)
+                                        val point = GeoPoint(candidate.second, candidate.third)
+                                        destinationMarker?.let { mapView.overlays.remove(it) }
+                                        destinationMarker = Marker(mapView).apply {
+                                            position = point
+                                            title = "Varış noktası"
+                                            snippet = candidate.first
+                                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                            icon = BitmapDrawable(resources, createMapPin(Color.rgb(235, 137, 65)))
+                                        }
+                                        mapView.overlays.add(destinationMarker)
+                                        settingDestinationProgrammatically = true
+                                        destination.setText(candidate.first)
+                                        settingDestinationProgrammatically = false
+                                        mapView.controller.animateTo(point)
+                                        mapView.invalidate()
+                                        estimatedFare = null
+                                        estimatedDistanceKm = null
+                                        estimatedDestination = null
+                                        if (pickupLocation != null) calculateFare()
+                                        else {
+                                            fareLabel.text = "Varış seçildi. Alış konumun bekleniyor."
+                                            rideStatusLabel.text = "Alış konumunu belirleyince ücret otomatik hesaplanacak."
+                                        }
+                                    }
+                                }
+                                destinationSuggestions.addView(option, LinearLayout.LayoutParams(-1, -2))
+                                if (index < candidates.size - 1) {
+                                    destinationSuggestions.addView(View(this).apply {
+                                        setBackgroundColor(Color.rgb(228, 234, 236))
+                                    }, LinearLayout.LayoutParams(-1, dp(1)))
+                                }
+                            }
+                        }
+                        destinationSuggestions.visibility = View.VISIBLE
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        if (generation == addressSearchGeneration) {
+                            destinationSuggestions.removeAllViews()
+                            val failed = label("Yer önerileri alınamadı. Haritadan seçebilirsin.", 11f, secondary, false)
+                            failed.setPadding(dp(10), dp(9), dp(10), dp(9))
+                            destinationSuggestions.addView(failed)
+                            destinationSuggestions.visibility = View.VISIBLE
+                        }
+                    }
+                }
+            }.start()
+        }
+        addressSearchRunnable = task
+        addressSearchHandler.postDelayed(task, 450)
     }
 
     private fun createMapPin(color: Int): Bitmap {
