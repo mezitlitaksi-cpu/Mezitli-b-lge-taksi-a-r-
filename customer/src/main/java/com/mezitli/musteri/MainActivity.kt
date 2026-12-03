@@ -113,7 +113,7 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(mapBackdrop) }
         mapView = MapView(this).apply {
-            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf(\"https://a.basemaps.cartocdn.com/dark_all/\", \"https://b.basemaps.cartocdn.com/dark_all/\", \"https://c.basemaps.cartocdn.com/dark_all/\", \"https://d.basemaps.cartocdn.com/dark_all/\")))
+            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/")))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(15.2)
