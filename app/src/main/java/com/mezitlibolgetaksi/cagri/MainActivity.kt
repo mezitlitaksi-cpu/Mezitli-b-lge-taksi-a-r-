@@ -742,7 +742,7 @@ class MainActivity : Activity() {
         val lat = (pickup?.get("latitude") as? Number)?.toDouble()
         val lon = (pickup?.get("longitude") as? Number)?.toDouble()
         if (lat != null && lon != null) {
-            val marker = pickupMarker ?: Marker(mapView).also {
+            val marker = pickupMarker ?: Marker(mapView!!).also {
                 it.title = "Müşteri alış noktası"
                 it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 mapView?.overlays?.add(it)
