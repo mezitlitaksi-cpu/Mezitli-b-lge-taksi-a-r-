@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private var currentRideId: String? = null
     private var driverMarker: Marker? = null
     private var routeLine: Polyline? = null
+    private var nightMapMode = false
 
     override fun onResume() {
         super.onResume()
@@ -106,6 +107,7 @@ class MainActivity : Activity() {
         val secondary = Color.rgb(113, 124, 133)
         val surface = Color.WHITE
         val mapBackdrop = Color.rgb(239, 244, 244)
+        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
 
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -113,12 +115,12 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(mapBackdrop) }
         mapView = MapView(this).apply {
-            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/")))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(15.2)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
+        applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         locationOverlay.setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         mapView.overlays.add(locationOverlay)
@@ -150,6 +152,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        val mapThemeButton = Button(this).apply {
+            text = if (nightMapMode) "☀" else "☾"
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(ink)
+            background = rounded(Color.rgb(239, 244, 244), 13)
+            setOnClickListener {
+                nightMapMode = !nightMapMode
+                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
+                applyMapTheme()
+                text = if (nightMapMode) "☀" else "☾"
+            }
+        }
+        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(40), dp(38)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
             gravity = Gravity.CENTER
             background = rounded(Color.rgb(230, 247, 245), 13)
@@ -336,6 +352,12 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun applyMapTheme() {
+        val hosts = if (nightMapMode) arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/") else arrayOf("https://a.basemaps.cartocdn.com/light_all/", "https://b.basemaps.cartocdn.com/light_all/", "https://c.basemaps.cartocdn.com/light_all/", "https://d.basemaps.cartocdn.com/light_all/")
+        mapView.setTileSource(XYTileSource(if (nightMapMode) "CartoDark" else "CartoLight", 1, 20, 256, ".png", hosts))
+        mapView.invalidate()
+    }
+
     private fun ensureCustomerSession() {
         val auth = FirebaseAuth.getInstance()
         if (auth.currentUser != null) {
@@ -513,6 +535,9 @@ class MainActivity : Activity() {
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
+                            routeLine?.let { mapView.overlays.remove(it) }
+                            routeLine = null
+                            mapView.invalidate()
                             rideListener?.remove()
                         }
                     }
