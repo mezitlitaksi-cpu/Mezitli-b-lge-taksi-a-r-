@@ -30,7 +30,8 @@ import java.net.URLEncoder
 import kotlin.math.ceil
 import org.json.JSONArray
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
     private var driverMarker: Marker? = null
+    private var routeLine: Polyline? = null
 
     override fun onResume() {
         super.onResume()
@@ -111,7 +113,7 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(mapBackdrop) }
         mapView = MapView(this).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf(\"https://a.basemaps.cartocdn.com/dark_all/\", \"https://b.basemaps.cartocdn.com/dark_all/\", \"https://c.basemaps.cartocdn.com/dark_all/\", \"https://d.basemaps.cartocdn.com/dark_all/\")))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(15.2)
@@ -399,6 +401,7 @@ class MainActivity : Activity() {
                     estimatedFare = fare
                     estimatedDestination = address
                     destinationCoordinates = Pair(destLat, destLon)
+                    drawRoadRoute(pickup.latitude, pickup.longitude, destLat, destLon)
                     fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
                     button.isEnabled = true
                     rideStatusLabel.text = "Ücret hesaplandı. Taksi çağırabilirsin."
@@ -500,6 +503,8 @@ class MainActivity : Activity() {
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
+                            routeLine?.let { mapView.overlays.remove(it) }
+                            routeLine = null
                             rideListener?.remove()
                         }
                         "cancelled" -> {
@@ -550,6 +555,41 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // Draw the actual road route returned by OSRM, not a straight-line approximation.
+    private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+        Thread {
+            try {
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+                val root = org.json.JSONObject(body)
+                val routes = root.optJSONArray("routes") ?: return@Thread
+                if (routes.length() == 0) return@Thread
+                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+                val points = ArrayList<GeoPoint>(coordinates.length())
+                for (i in 0 until coordinates.length()) {
+                    val pair = coordinates.getJSONArray(i)
+                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                }
+                runOnUiThread {
+                    routeLine?.let { mapView.overlays.remove(it) }
+                    routeLine = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.rgb(0, 205, 190)
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.isAntiAlias = true
+                    }
+                    mapView.overlays.add(routeLine)
+                    mapView.invalidate()
+                }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     private fun updateDriverMarker(location: Map<*, *>?) {
         val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
         val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
@@ -568,6 +608,7 @@ class MainActivity : Activity() {
         // Center the map on the driver's first received position so the marker is visible.
         if (isFirstDriverPosition) {
             mapView.controller.animateTo(point)
+            mapView.controller.setZoom(16.5)
         }
         mapView.invalidate()
     }
