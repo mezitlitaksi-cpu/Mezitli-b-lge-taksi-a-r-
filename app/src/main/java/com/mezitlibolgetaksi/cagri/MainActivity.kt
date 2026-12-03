@@ -1035,6 +1035,7 @@ class MainActivity : Activity() {
             if (::activeCallAction.isInitialized) {
                 (activeCallAction.parent as? View)?.visibility = View.GONE
             }
+            customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
             mapView?.invalidate()
