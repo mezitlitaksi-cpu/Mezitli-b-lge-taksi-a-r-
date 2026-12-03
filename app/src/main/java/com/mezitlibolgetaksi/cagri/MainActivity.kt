@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private var pendingRidesListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
+    private var activeRideId: String? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -579,6 +580,18 @@ class MainActivity : Activity() {
                         "locationUpdatedAt" to FieldValue.serverTimestamp()
                     )
                 )
+                activeRideId?.let { rideId ->
+                    FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+                        .update(
+                            mapOf(
+                                "driverLocation" to mapOf(
+                                    "latitude" to location.latitude,
+                                    "longitude" to location.longitude
+                                ),
+                                "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                }
             }
         }
         locationListener = listener
@@ -666,6 +679,7 @@ class MainActivity : Activity() {
                         "acceptedAt" to FieldValue.serverTimestamp()
                     )
                 ).addOnSuccessListener {
+                    activeRideId = rideRef.id
                     firebaseStatus.text = "Çağrı kabul edildi. Müşteri bilgilendirildi."
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
