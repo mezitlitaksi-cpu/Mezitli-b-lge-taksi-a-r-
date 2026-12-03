@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private lateinit var ridesContainer: LinearLayout
+    private lateinit var activeRideContainer: LinearLayout
+    private var lastDriverLocation: Location? = null
     private var driverDocListener: ListenerRegistration? = null
     private var pendingRidesListener: ListenerRegistration? = null
     private var activeRideListener: ListenerRegistration? = null
@@ -222,6 +224,18 @@ class MainActivity : Activity() {
         ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rideCard.addView(ridesContainer)
         panel.addView(rideCard, genislik(MATCH, 0, dp(10)))
+
+        activeRideContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(27, 33, 42))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(69, 76, 86))
+            }
+            visibility = View.GONE
+        }
+        panel.addView(activeRideContainer, genislik(MATCH, 0, dp(10)))
 
         val callCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -624,6 +638,7 @@ class MainActivity : Activity() {
         locationManager = manager
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
+                lastDriverLocation = location
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
@@ -664,6 +679,7 @@ class MainActivity : Activity() {
             val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             if (last != null) {
+                lastDriverLocation = last
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
             }
         } catch (_: SecurityException) {
@@ -730,11 +746,142 @@ class MainActivity : Activity() {
         activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val status = snapshot.getString("status")
+            renderActiveRide(snapshot, rideRef)
             if (status == "completed" || status == "cancelled") {
                 activeRideId = null
                 activeRideListener?.remove()
                 activeRideListener = null
             }
+        }
+    }
+
+    private fun renderActiveRide(
+        snapshot: com.google.firebase.firestore.DocumentSnapshot,
+        rideRef: com.google.firebase.firestore.DocumentReference
+    ) {
+        val status = snapshot.getString("status") ?: return
+        if (status == "completed" || status == "cancelled") {
+            activeRideContainer.removeAllViews()
+            activeRideContainer.visibility = View.GONE
+            return
+        }
+        activeRideContainer.visibility = View.VISIBLE
+        activeRideContainer.removeAllViews()
+        val pickup = snapshot.get("pickup") as? Map<*, *>
+        val lat = (pickup?.get("latitude") as? Number)?.toDouble()
+        val lon = (pickup?.get("longitude") as? Number)?.toDouble()
+        val destination = snapshot.getString("destination") ?: "Belirtilmedi"
+        val title = TextView(this).apply {
+            text = "AKTİF YOLCULUK"
+            textSize = 12f
+            setTextColor(sari)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        activeRideContainer.addView(title)
+        activeRideContainer.addView(TextView(this).apply {
+            text = "Durum: " + when (status) {
+                "accepted" -> "Müşteriye doğru yoldasın"
+                "arrived" -> "Müşteriye ulaştın"
+                "inProgress" -> "Yolculuk devam ediyor"
+                else -> status
+            } + "\nVarış: $destination"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(8))
+        })
+        val phone = snapshot.getString("customerPhone").orEmpty()
+        if (phone.isNotBlank()) {
+            activeRideContainer.addView(Button(this).apply {
+                text = "MÜŞTERİYİ ARA"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(Color.rgb(39, 125, 82), 13)
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))
+                }
+            }, genislik(MATCH, dp(46), dp(7)))
+        }
+        if (lat != null && lon != null) {
+            activeRideContainer.addView(Button(this).apply {
+                text = "NAVİGASYONU AÇ"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(mavi, 13)
+                setOnClickListener {
+                    val navigation = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lon"))
+                    try {
+                        startActivity(navigation)
+                    } catch (_: Exception) {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
+                    }
+                }
+            }, genislik(MATCH, dp(46), dp(7)))
+        }
+        when (status) {
+            "accepted" -> activeRideContainer.addView(Button(this).apply {
+                text = "MÜŞTERİYE ULAŞTIM"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(yesil, 13)
+                setOnClickListener { markDriverArrived(rideRef, lat, lon) }
+            }, genislik(MATCH, dp(50), dp(7)))
+            "arrived" -> activeRideContainer.addView(Button(this).apply {
+                text = "YOLCULUĞU BAŞLAT"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(mavi, 13)
+                setOnClickListener {
+                    rideRef.update(
+                        mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
+                    ).addOnFailureListener { error ->
+                        firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
+                    }
+                }
+            }, genislik(MATCH, dp(50), dp(7)))
+            "inProgress" -> activeRideContainer.addView(Button(this).apply {
+                text = "YOLCULUĞU TAMAMLA"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(yesil, 13)
+                setOnClickListener {
+                    rideRef.update(
+                        mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                    ).addOnFailureListener { error ->
+                        firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
+                    }
+                }
+            }, genislik(MATCH, dp(50), dp(7)))
+        }
+    }
+
+    private fun markDriverArrived(
+        rideRef: com.google.firebase.firestore.DocumentReference,
+        pickupLatitude: Double?,
+        pickupLongitude: Double?
+    ) {
+        if (pickupLatitude == null || pickupLongitude == null) {
+            firebaseStatus.text = "Müşterinin alış konumu bulunamadı."
+            return
+        }
+        val current = lastDriverLocation
+        if (current == null) {
+            firebaseStatus.text = "GPS konumu bekleniyor. Birkaç saniye sonra tekrar deneyin."
+            if (hasLocationPermission()) startDriverLocationUpdates()
+            return
+        }
+        val distance = FloatArray(1)
+        Location.distanceBetween(
+            current.latitude, current.longitude,
+            pickupLatitude, pickupLongitude, distance
+        )
+        if (distance[0] > 100f) {
+            firebaseStatus.text = "Alış noktasına henüz ulaşmadın. Kalan mesafe: ${distance[0].toInt()} m"
+            return
+        }
+        rideRef.update(
+            mapOf("status" to "arrived", "driverArrivedAt" to FieldValue.serverTimestamp())
+        ).addOnFailureListener { error ->
+            firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage}"
         }
     }
 

@@ -52,8 +52,8 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && request.resource.data.driverId == null
         && request.resource.data.keys().hasOnly([
-          "customerId", "pickup", "destination", "status",
-          "driverId", "createdAt"
+          "customerId", "pickup", "destination", "customerPhone",
+          "distanceKm", "estimatedFare", "status", "driverId", "createdAt"
         ]);
       allow read: if signedIn() && (
         resource.data.customerId == request.auth.uid
