@@ -141,8 +141,8 @@ class MainActivity : Activity() {
             elevation = dp(10).toFloat()
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("MERSİN TAKSİ", 17f, white, true))
-        brand.addView(text("DRIVER  •  SÜRÜCÜ PANELİ", 10f, muted, true))
+        brand.addView(text("MERSİN TAKSİ DRIVER", 17f, white, true))
+        brand.addView(text("CANLI SÜRÜŞ  •  MERSİN", 10f, muted, true))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val live = text("●  GPS AKTİF", 11f, Color.rgb(130, 239, 176), true).apply {
             setPadding(dp(11), dp(9), dp(11), dp(9))
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         val statDivider2 = View(this).apply { setBackgroundColor(Color.rgb(63, 77, 94)) }
         stats.addView(statDivider2, LinearLayout.LayoutParams(dp(1), dp(32)))
         stats.addView(stat("MERSİN", "HİZMET BÖLGESİ"), LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(stats, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+        stats.visibility = View.GONE // Uber tarzı harita alanını genişletmek için ikincil istatistik şeridi gizlendi.\n        root.addView(stats, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(14), dp(86), dp(14), 0)
         })
 
@@ -190,7 +190,7 @@ class MainActivity : Activity() {
             contentDescription = "Konumuma git"
         }
         root.addView(locate, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.END or Gravity.BOTTOM)
-            .apply { setMargins(0, 0, dp(18), dp(365)) })
+            .apply { setMargins(0, 0, dp(18), dp(410)) })
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
             addView(panel)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM)
+        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(360), Gravity.BOTTOM)
             .apply { setMargins(dp(9), 0, dp(9), dp(7)) })
 
         setContentView(root)
