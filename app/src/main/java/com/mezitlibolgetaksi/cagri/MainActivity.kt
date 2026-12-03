@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private lateinit var ridesContainer: LinearLayout
     private var driverDocListener: ListenerRegistration? = null
     private var pendingRidesListener: ListenerRegistration? = null
+    private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
@@ -665,6 +666,19 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun observeActiveRide(rideRef: com.google.firebase.firestore.DocumentReference) {
+        activeRideListener?.remove()
+        activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
+            val status = snapshot.getString("status")
+            if (status == "completed" || status == "cancelled") {
+                activeRideId = null
+                activeRideListener?.remove()
+                activeRideListener = null
+            }
+        }
+    }
+
     private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         val uid = driverUid ?: return
         AlertDialog.Builder(this)
@@ -680,6 +694,7 @@ class MainActivity : Activity() {
                     )
                 ).addOnSuccessListener {
                     activeRideId = rideRef.id
+                    observeActiveRide(rideRef)
                     firebaseStatus.text = "Çağrı kabul edildi. Müşteri bilgilendirildi."
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
@@ -1101,6 +1116,7 @@ class MainActivity : Activity() {
         CallState.onChanged = null
         driverDocListener?.remove()
         pendingRidesListener?.remove()
+        activeRideListener?.remove()
         mapView?.onDetach()
         super.onDestroy()
     }
