@@ -87,10 +87,18 @@ service cloud.firestore {
           ))
         || (signedIn()
           && resource.data.customerId == request.auth.uid
-          && resource.data.status == "pending"
+          && resource.data.status in ["pending", "accepted", "arrived", "inProgress"]
           && request.resource.data.status == "cancelled"
+          && request.resource.data.cancelledBy == "customer"
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["status", "cancelledAt"]));
+            .hasOnly(["status", "cancelledAt", "cancelledBy"]))
+        || (signedIn()
+          && resource.data.driverId == request.auth.uid
+          && resource.data.status in ["accepted", "arrived", "inProgress"]
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.cancelledBy == "driver"
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["status", "cancelledAt", "cancelledBy"));
       allow delete: if isAdmin();
     }
   }
