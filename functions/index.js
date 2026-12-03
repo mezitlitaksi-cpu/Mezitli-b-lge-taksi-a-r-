@@ -30,10 +30,6 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
         const batch = tokens.slice(i, i + 500);
         sends.push(getMessaging().sendEachForMulticast({
           tokens: batch,
-          notification: {
-            title: "Yeni taksi çağrısı",
-            body: destination + " • " + distanceKm.toFixed(1) + " km • " + fare + " TL"
-          },
           data: {
             rideId: String(rideId),
             destination,
