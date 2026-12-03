@@ -98,7 +98,7 @@ service cloud.firestore {
           && request.resource.data.status == "cancelled"
           && request.resource.data.cancelledBy == "driver"
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["status", "cancelledAt", "cancelledBy"));
+            .hasOnly(["status", "cancelledAt", "cancelledBy"]));
       allow delete: if isAdmin();
     }
   }
