@@ -808,21 +808,7 @@ class MainActivity : Activity() {
                     )
                 )
                 activeRideId?.let { rideId ->
-                    FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
-                        .update(
-                            mapOf(
-                                "driverLocation" to mapOf(
-                                    "latitude" to location.latitude,
-                                    "longitude" to location.longitude
-                                ),
-                                "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
-                            )
-                        )
-                        .addOnFailureListener { error ->
-                            runOnUiThread {
-                                firebaseStatus.text = "Müşteri haritasına konum gönderilemedi: ${error.localizedMessage}"
-                            }
-                        }
+                    sendDriverLocationToRide(rideId, location)
                 }
             }
         }
@@ -846,6 +832,26 @@ class MainActivity : Activity() {
             locationListener = null
             firebaseStatus.text = "GPS başlatılamadı: ${e.localizedMessage}"
         }
+    }
+
+    // Publish the driver's current GPS fix to the active ride document.
+    // The customer map listens to this exact field on rideRequests.
+    private fun sendDriverLocationToRide(rideId: String, location: Location) {
+        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .update(
+                mapOf(
+                    "driverLocation" to mapOf(
+                        "latitude" to location.latitude,
+                        "longitude" to location.longitude
+                    ),
+                    "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            .addOnFailureListener { error ->
+                runOnUiThread {
+                    firebaseStatus.text = "Müşteri haritasına konum gönderilemedi: ${error.localizedMessage}"
+                }
+            }
     }
 
     private fun stopDriverLocationUpdates() {
@@ -1185,21 +1191,27 @@ class MainActivity : Activity() {
                     stopIncomingRideRingtone()
                     activeRideId = rideRef.id
                     observeActiveRide(rideRef)
-                    // Send the latest known position immediately; don't wait for the next GPS tick.
-                    lastDriverLocation?.let { location ->
-                        rideRef.update(
-                            mapOf(
-                                "driverLocation" to mapOf(
-                                    "latitude" to location.latitude,
-                                    "longitude" to location.longitude
-                                ),
-                                "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
-                            )
-                        ).addOnFailureListener { error ->
-                            firebaseStatus.text = "Konum müşteriye gönderilemedi: ${error.localizedMessage}"
-                        }
+
+                    // Start/continue GPS updates after the ride is assigned, then publish
+                    // the freshest available fix immediately instead of waiting for a later tick.
+                    startDriverLocationUpdates()
+                    val currentFix = try {
+                        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                        val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
+                        val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
+                        listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
+                    } catch (_: SecurityException) {
+                        lastDriverLocation
+                    } catch (_: Exception) {
+                        lastDriverLocation
                     }
-                    firebaseStatus.text = "Çağrı kabul edildi. Konumun müşteriye gönderiliyor."
+                    if (currentFix != null) {
+                        lastDriverLocation = currentFix
+                        sendDriverLocationToRide(rideRef.id, currentFix)
+                        firebaseStatus.text = "Çağrı kabul edildi. Canlı konum müşteriye gönderiliyor."
+                    } else {
+                        firebaseStatus.text = "Çağrı kabul edildi. GPS konumu bekleniyor; konum alınır alınmaz müşteriye gönderilecek."
+                    }
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
                 }
