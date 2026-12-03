@@ -445,6 +445,7 @@ class MainActivity : Activity() {
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
 
         val point = GeoPoint(latitude, longitude)
+        val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
             newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -453,6 +454,10 @@ class MainActivity : Activity() {
             driverMarker = newMarker
         }
         marker.position = point
+        // Center the map on the driver's first received position so the marker is visible.
+        if (isFirstDriverPosition) {
+            mapView.controller.animateTo(point)
+        }
         mapView.invalidate()
     }
 
