@@ -1065,25 +1065,61 @@ class MainActivity : Activity() {
             }
             val status = snapshot.getString("status")
             if (status == "cancelled" && snapshot.getString("cancelledBy") == "customer") {
-                firebaseStatus.text = "⚠ MÜŞTERİ YOLCULUĞU İPTAL ETTİ"
                 if (lastCustomerCancellationNotifiedId != rideRef.id) {
                     lastCustomerCancellationNotifiedId = rideRef.id
                     showCustomerCancellationNotification(rideRef.id)
                     AlertDialog.Builder(this)
                         .setTitle("⚠ YOLCULUK İPTAL EDİLDİ")
-                        .setMessage("Müşteri yolculuğu iptal etti. Bu çağrı artık aktif değil.")
+                        .setMessage("Müşteri yolculuğu iptal etti. Çağrı kapatıldı; müşteri konumu ve rota kaldırıldı.")
                         .setCancelable(false)
                         .setPositiveButton("TAMAM", null)
                         .show()
                 }
+                showCustomerCancelledRideBanner(rideRef)
+            } else {
+                renderActiveRide(snapshot, rideRef)
             }
-            renderActiveRide(snapshot, rideRef)
             if (status == "completed" || status == "cancelled") {
                 activeRideId = null
                 activeRideListener?.remove()
                 activeRideListener = null
             }
         }
+    }
+
+    private fun showCustomerCancelledRideBanner(
+        rideRef: com.google.firebase.firestore.DocumentReference
+    ) {
+        // Remove every passenger marker so a stale pending/active marker cannot remain visible.
+        customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
+        customerMarkers.clear()
+        activeRouteLine?.let { mapView?.overlays?.remove(it) }
+        activeRouteLine = null
+        activeCustomerPhone = ""
+        if (::activeCallAction.isInitialized) {
+            (activeCallAction.parent as? View)?.visibility = View.GONE
+        }
+
+        activeRideContainer.removeAllViews()
+        activeRideContainer.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val banner = TextView(this).apply {
+            text = "⚠ YOLCULUK\\nİPTAL EDİLDİ"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(dp(12), dp(17), dp(12), dp(17))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(190, 35, 45))
+                cornerRadius = dp(15).toFloat()
+            }
+        }
+        activeRideContainer.addView(banner, LinearLayout.LayoutParams(-1, -2))
+        firebaseStatus.text = "YOLCULUK İPTAL EDİLDİ — müşteri konumu ve rota temizlendi."
+        activeRideId = null
+        mapView?.invalidate()
     }
 
     private fun renderActiveRide(
