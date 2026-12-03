@@ -9,7 +9,7 @@
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="Mezitli Şoför Taksi">
+        android:label="Mersin Taksi Driver" android:icon="@drawable/ic_taxi">
 
         <activity
             android:name=".MainActivity"
