@@ -1014,6 +1014,14 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             val status = snapshot.getString("status")
+            if (status == "cancelled" && snapshot.getString("cancelledBy") == "customer") {
+                firebaseStatus.text = "⚠ MÜŞTERİ YOLCULUĞU İPTAL ETTİ"
+                AlertDialog.Builder(this)
+                    .setTitle("⚠ YOLCULUK İPTAL EDİLDİ")
+                    .setMessage("Müşteri yolculuğu iptal etti. Bu çağrı artık aktif değil.")
+                    .setPositiveButton("TAMAM", null)
+                    .show()
+            }
             renderActiveRide(snapshot, rideRef)
             if (status == "completed" || status == "cancelled") {
                 activeRideId = null
