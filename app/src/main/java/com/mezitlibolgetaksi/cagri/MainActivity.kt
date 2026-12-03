@@ -47,6 +47,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.views.overlay.Overlay
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -135,7 +137,19 @@ class MainActivity : Activity() {
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
+        mapView?.overlays?.add(0, object : Overlay() {
+            private val shade = Paint().apply { color = Color.argb(105, 10, 16, 24) }
+            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+                if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
+            }
+        })
         mapView?.overlays?.add(myLocationOverlay)
+        mapView?.overlays?.add(CopyrightOverlay(this).apply {
+            setCopyrightNotice("© OpenStreetMap contributors")
+            setTextColor(Color.DKGRAY)
+            setAlignBottom(true)
+            setAlignRight(false)
+        })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
         val topBar = LinearLayout(this).apply {
@@ -301,8 +315,8 @@ class MainActivity : Activity() {
 
 
     private fun applyMapTheme() {
-        val hosts = if (nightMapMode) arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/") else arrayOf("https://a.basemaps.cartocdn.com/light_all/", "https://b.basemaps.cartocdn.com/light_all/", "https://c.basemaps.cartocdn.com/light_all/", "https://d.basemaps.cartocdn.com/light_all/")
-        mapView?.setTileSource(XYTileSource(if (nightMapMode) "CartoDark" else "CartoLight", 1, 20, 256, ".png", hosts))
+        // CARTO now requires an API key; use public OpenStreetMap tiles.
+        mapView?.setTileSource(XYTileSource("OpenStreetMap", 0, 19, 256, ".png", arrayOf("https://tile.openstreetmap.org/")))
         mapView?.invalidate()
     }
 
