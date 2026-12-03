@@ -1,6 +1,9 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.app.AlertDialog
@@ -36,6 +39,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ScrollView
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
 import org.osmdroid.config.Configuration
@@ -84,6 +89,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createRideNotificationChannel()
         CallHistory.initialize(this)
 
         window.addFlags(
@@ -697,13 +703,51 @@ class MainActivity : Activity() {
         locationListener = null
     }
 
-    private fun playNewRideNotification() {
+    private fun createRideNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val channel = NotificationChannel(
+                RIDE_CHANNEL_ID,
+                "Yeni müşteri çağrıları",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Yeni taksi yolculuğu çağrıları için sesli uyarı"
+                enableVibration(true)
+                setSound(soundUri, audioAttributes)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun playNewRideNotification(rideId: String) {
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         try {
-            val notificationUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            if (notificationUri != null) {
+            val notification = NotificationCompat.Builder(this, RIDE_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Yeni müşteri çağrısı")
+                .setContentText("Mezitli Bölge Taksi — yeni yolculuk isteği geldi.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .build()
+            NotificationManagerCompat.from(this).notify(rideId.hashCode(), notification)
+        } catch (_: SecurityException) {
+            runOnUiThread { firebaseStatus.text = "Sesli bildirim için telefon bildirim izni gerekli." }
+        } catch (_: Exception) {
+            runOnUiThread { firebaseStatus.text = "Bildirim gönderilemedi. Telefon ayarlarını kontrol et." }
+        }
+        try {
+            if (soundUri != null) {
                 notificationRingtone?.stop()
-                notificationRingtone = RingtoneManager.getRingtone(this, notificationUri)
+                notificationRingtone = RingtoneManager.getRingtone(this, soundUri)
                 notificationRingtone?.play()
             }
         } catch (_: Exception) { }
@@ -724,7 +768,7 @@ class MainActivity : Activity() {
                     pendingSnapshotInitialized = true
                 } else {
                     val newRides = documents.filter { knownPendingRideIds.add(it.id) }
-                    if (newRides.isNotEmpty()) playNewRideNotification()
+                    if (newRides.isNotEmpty()) playNewRideNotification(newRides.first().id)
                 }
                 ridesContainer.removeAllViews()
                 if (documents.isEmpty()) {
@@ -1302,6 +1346,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val RIDE_CHANNEL_ID = "new_ride_alerts_v2"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }
