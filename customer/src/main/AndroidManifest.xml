@@ -6,7 +6,8 @@
 
     <application
         android:allowBackup="true"
-        android:label="MersinDri Rider"
+        android:label="Mersin Yolcu"
+        android:icon="@drawable/ic_mersin_yolcu"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
