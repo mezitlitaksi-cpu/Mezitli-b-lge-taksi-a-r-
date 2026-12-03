@@ -1145,7 +1145,7 @@ class MainActivity : Activity() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val banner = TextView(this).apply {
-            text = "⚠ YOLCULUK\\nİPTAL EDİLDİ"
+            text = "⚠ YOLCULUK\nİPTAL EDİLDİ"
             textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
