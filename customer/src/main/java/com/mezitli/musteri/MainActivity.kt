@@ -227,7 +227,7 @@ class MainActivity : Activity() {
             text = "⌖"
             textSize = 27f
             gravity = Gravity.CENTER
-            setTextColor(ink)
+            setTextColor(Color.rgb(24, 31, 38))
             background = rounded(surface, 18)
             elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
@@ -541,7 +541,7 @@ class MainActivity : Activity() {
                             }
                         }
                         if (candidates.isEmpty()) {
-                            val empty = label("Yakınlarda eşleşen yer bulunamadı. Daha ayrıntılı yazabilir veya haritadan seçebilirsin.", 12f, secondary, false)
+                            val empty = label("Yakınlarda eşleşen yer bulunamadı. Daha ayrıntılı yazabilir veya haritadan seçebilirsin.", 12f, Color.rgb(113, 124, 133), false)
                             empty.setPadding(dp(10), dp(10), dp(10), dp(10))
                             destinationSuggestions.addView(empty)
                         } else {
