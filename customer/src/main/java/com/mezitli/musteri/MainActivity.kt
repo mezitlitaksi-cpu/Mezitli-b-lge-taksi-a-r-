@@ -24,6 +24,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.math.ceil
+import org.json.JSONArray
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -44,6 +49,12 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(165, 174, 186)
     private lateinit var locationLabel: TextView
     private lateinit var destination: EditText
+    private lateinit var customerPhone: EditText
+    private lateinit var fareLabel: TextView
+    private var estimatedFare: Int? = null
+    private var estimatedDistanceKm: Double? = null
+    private var estimatedDestination: String? = null
+    private var destinationCoordinates: Pair<Double, Double>? = null
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
@@ -186,7 +197,42 @@ class MainActivity : Activity() {
         destinationCard.addView(destination)
         sheet.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
 
-        sheet.addView(space(11))
+        sheet.addView(space(8))
+        val phoneCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(8), dp(13), dp(6))
+            background = rounded(field, 14)
+        }
+        phoneCard.addView(label("●  TELEFON NUMARAN", 10f, gold, true))
+        customerPhone = EditText(this).apply {
+            hint = "Sürücünün seni arayabilmesi için"
+            setHintTextColor(Color.rgb(142, 151, 163))
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            background = null
+            setPadding(dp(17), dp(4), 0, dp(2))
+        }
+        phoneCard.addView(customerPhone)
+        sheet.addView(phoneCard, LinearLayout.LayoutParams(-1, -2))
+
+        fareLabel = label("Tahmini ücret: Henüz hesaplanmadı", 13f, gold, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(5))
+        }
+        sheet.addView(fareLabel)
+        val calculateFareButton = Button(this).apply {
+            text = "ÜCRETİ HESAPLA"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(54, 75, 99), 12)
+            setOnClickListener { calculateFare(this) }
+        }
+        sheet.addView(calculateFareButton, LinearLayout.LayoutParams(-1, dp(40)))
+
+        sheet.addView(space(8))
         val call = Button(this).apply {
             text = "TAKSİ ÇAĞIR   ›"
             textSize = 15f
@@ -208,9 +254,14 @@ class MainActivity : Activity() {
         }
         sheet.addView(rideStatusLabel)
 
-        val sheetParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        val sheetScroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            addView(sheet)
+        }
+        val sheetParams = FrameLayout.LayoutParams(-1, dp(440), Gravity.BOTTOM)
         sheetParams.setMargins(dp(12), 0, dp(12), dp(12))
-        root.addView(sheet, sheetParams)
+        root.addView(sheetScroll, sheetParams)
 
         setContentView(root)
     }
@@ -228,11 +279,86 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun calculateFare(button: Button) {
+        val address = destination.text.toString().trim()
+        val pickup = pickupLocation
+        if (address.isBlank()) {
+            destination.error = "Önce varış adresini yaz"
+            return
+        }
+        if (pickup == null) {
+            rideStatusLabel.text = "Önce alış konumunu belirle."
+            getMyLocation()
+            return
+        }
+        button.isEnabled = false
+        fareLabel.text = "Rota ve ücret hesaplanıyor..."
+        Thread {
+            try {
+                val encoded = URLEncoder.encode(address, "UTF-8")
+                val geo = (URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=1").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val geoText = try { geo.inputStream.bufferedReader().use { it.readText() } } finally { geo.disconnect() }
+                val places = JSONArray(geoText)
+                if (places.length() == 0) throw IllegalStateException("Varış adresi bulunamadı.")
+                val place = places.getJSONObject(0)
+                val destLat = place.getString("lat").toDouble()
+                val destLon = place.getString("lon").toDouble()
+                val routeUrl = "https://router.project-osrm.org/route/v1/driving/${pickup.longitude},${pickup.latitude};$destLon,$destLat?overview=false"
+                val routeConn = (URL(routeUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val routeText = try { routeConn.inputStream.bufferedReader().use { it.readText() } } finally { routeConn.disconnect() }
+                val route = org.json.JSONObject(routeText)
+                val routes = route.optJSONArray("routes")
+                if (route.optString("code") != "Ok" || routes == null || routes.length() == 0) {
+                    throw IllegalStateException("Araç güzergâhı bulunamadı.")
+                }
+                val km = routes.getJSONObject(0).getDouble("distance") / 1000.0
+                // Kullanıcının onayladığı tarife: 3 km'ye kadar 230 TL; daha uzun mesafede açılış + km.
+                val fare = if (km <= 3.0) 230 else 50 + ceil(km).toInt() * 60
+                runOnUiThread {
+                    estimatedDistanceKm = km
+                    estimatedFare = fare
+                    estimatedDestination = address
+                    destinationCoordinates = Pair(destLat, destLon)
+                    fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
+                    button.isEnabled = true
+                    rideStatusLabel.text = "Ücret hesaplandı. Taksi çağırabilirsin."
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    estimatedFare = null
+                    estimatedDistanceKm = null
+                    destinationCoordinates = null
+                    fareLabel.text = "Ücret hesaplanamadı. Adresi kontrol et."
+                    rideStatusLabel.text = e.localizedMessage ?: "Rota servisine ulaşılamadı."
+                    button.isEnabled = true
+                }
+            }
+        }.start()
+    }
+
     private fun requestTaxi() {
         val address = destination.text.toString().trim()
         if (address.isEmpty()) {
             destination.error = "Lütfen gideceğin yeri yaz"
             destination.requestFocus()
+            return
+        }
+        val phone = customerPhone.text.toString().trim()
+        if (phone.filter { it.isDigit() }.length < 10) {
+            customerPhone.error = "Geçerli telefon numaranı yaz"
+            customerPhone.requestFocus()
+            return
+        }
+        if (estimatedFare == null || estimatedDestination != address || destinationCoordinates == null) {
+            rideStatusLabel.text = "Önce bu varış adresi için ücret hesapla."
             return
         }
         val pickup = pickupLocation
@@ -256,6 +382,13 @@ class MainActivity : Activity() {
             "customerId" to user.uid,
             "pickup" to mapOf("latitude" to pickup.latitude, "longitude" to pickup.longitude),
             "destination" to address,
+            "destinationLocation" to mapOf(
+                "latitude" to destinationCoordinates!!.first,
+                "longitude" to destinationCoordinates!!.second
+            ),
+            "customerPhone" to phone,
+            "distanceKm" to estimatedDistanceKm!!,
+            "estimatedFare" to estimatedFare!!,
             "status" to "pending",
             "driverId" to null,
             "createdAt" to FieldValue.serverTimestamp()
