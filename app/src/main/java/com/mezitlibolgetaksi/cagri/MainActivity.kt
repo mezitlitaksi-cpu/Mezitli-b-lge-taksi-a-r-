@@ -83,6 +83,7 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private val alertedRideIds = mutableSetOf<String>()
     private val customerMarkers = mutableMapOf<String, Marker>()
@@ -896,6 +897,35 @@ class MainActivity : Activity() {
         getSystemService(NotificationManager::class.java).notify(rideId.hashCode(), notification)
     }
 
+    private fun showCustomerCancellationNotification(rideId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+
+        val openApp = PendingIntent.getActivity(
+            this,
+            rideId.hashCode() xor 0x43414E,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, RIDE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("⚠ YOLCU YOLCULUĞU İPTAL ETTİ")
+            .setContentText("Aktif taksi çağrısı müşteri tarafından iptal edildi.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("DİKKAT: Müşteri yolculuğu iptal etti. Bu çağrı artık aktif değil."))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .build()
+        getSystemService(NotificationManager::class.java)
+            .notify(rideId.hashCode() xor 0x43414E, notification)
+    }
+
     private fun startIncomingRideRingtone() {
         if (incomingRideRingtone?.isPlaying == true) return
         try {
@@ -1036,11 +1066,16 @@ class MainActivity : Activity() {
             val status = snapshot.getString("status")
             if (status == "cancelled" && snapshot.getString("cancelledBy") == "customer") {
                 firebaseStatus.text = "⚠ MÜŞTERİ YOLCULUĞU İPTAL ETTİ"
-                AlertDialog.Builder(this)
-                    .setTitle("⚠ YOLCULUK İPTAL EDİLDİ")
-                    .setMessage("Müşteri yolculuğu iptal etti. Bu çağrı artık aktif değil.")
-                    .setPositiveButton("TAMAM", null)
-                    .show()
+                if (lastCustomerCancellationNotifiedId != rideRef.id) {
+                    lastCustomerCancellationNotifiedId = rideRef.id
+                    showCustomerCancellationNotification(rideRef.id)
+                    AlertDialog.Builder(this)
+                        .setTitle("⚠ YOLCULUK İPTAL EDİLDİ")
+                        .setMessage("Müşteri yolculuğu iptal etti. Bu çağrı artık aktif değil.")
+                        .setCancelable(false)
+                        .setPositiveButton("TAMAM", null)
+                        .show()
+                }
             }
             renderActiveRide(snapshot, rideRef)
             if (status == "completed" || status == "cancelled") {
