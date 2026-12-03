@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var estimatedFare: Int? = null
     private var estimatedDistanceKm: Double? = null
     private var estimatedDestination: String? = null
+    private var fareCalculationInProgress = false
     private var destinationCoordinates: Pair<Double, Double>? = null
     private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
@@ -297,7 +298,7 @@ class MainActivity : Activity() {
         }
         destinationRow.addView(label("●", 15f, Color.rgb(235, 137, 65), true))
         destination = EditText(this).apply {
-            hint = "Varış adresini yaz"
+            hint = "Haritadan varış noktası seç"
             setHintTextColor(Color.rgb(142, 151, 158))
             setTextColor(ink)
             textSize = 14f
@@ -308,14 +309,14 @@ class MainActivity : Activity() {
         destination.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (!settingDestinationProgrammatically && destinationCoordinates != null) {
+                if (!settingDestinationProgrammatically) {
                     destinationCoordinates = null
                     destinationMarker?.let { mapView.overlays.remove(it) }
                     destinationMarker = null
                     estimatedFare = null
                     estimatedDistanceKm = null
                     estimatedDestination = null
-                    fareLabel.text = "Ücret ve mesafe için rotanı hesapla"
+                    fareLabel.text = "Alış ve varış noktalarını seçince ücret otomatik hesaplanır"
                     mapView.invalidate()
                 }
             }
@@ -351,24 +352,10 @@ class MainActivity : Activity() {
             topMargin = dp(8)
         })
 
-        val fareRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        fareLabel = label("Ücret ve mesafe için rotanı hesapla", 11f, secondary, true)
-        fareRow.addView(fareLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        val calculate = TextView(this).apply {
-            text = "ÜCRETİ HESAPLA"
-            textSize = 9f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(accent)
-            setPadding(dp(9), dp(8), dp(9), dp(8))
-            setOnClickListener { calculateFare(Button(this@MainActivity)) }
-        }
-        fareRow.addView(calculate)
-        dock.addView(fareRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(7)
-            bottomMargin = dp(5)
+        fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
+        dock.addView(fareLabel, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(9)
+            bottomMargin = dp(7)
         })
 
         val call = Button(this).apply {
@@ -452,6 +439,7 @@ class MainActivity : Activity() {
         mapView.overlays.add(marker)
         mapView.controller.animateTo(point)
         mapView.invalidate()
+        if (pickupLocation != null && destinationCoordinates != null) calculateFare()
         Thread {
             try {
                 val query = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.latitude}&lon=${point.longitude}"
@@ -524,46 +512,22 @@ class MainActivity : Activity() {
             }
     }
 
-    private fun calculateFare(button: Button) {
-        val address = destination.text.toString().trim()
-        val pickup = pickupLocation
-        if (address.isBlank()) {
-            destination.error = "Önce varış adresini yaz"
-            return
-        }
-        if (pickup == null) {
-            rideStatusLabel.text = "Önce alış konumunu belirle."
-            getMyLocation()
-            return
-        }
-        button.isEnabled = false
-        fareLabel.text = "Rota ve ücret hesaplanıyor..."
+    private fun calculateFare() {
+        val pickup = pickupLocation ?: return
+        val pinnedDestination = destinationCoordinates ?: return
+        if (fareCalculationInProgress || currentRideId != null) return
+
+        fareCalculationInProgress = true
+        fareLabel.text = "Yol mesafesi ve ücret hesaplanıyor..."
+        val startLat = pickup.latitude
+        val startLon = pickup.longitude
+        val endLat = pinnedDestination.first
+        val endLon = pinnedDestination.second
+
         Thread {
             try {
-                // Use the exact map pin when selected; otherwise geocode the typed address.
-                val pinnedDestination = destinationCoordinates
-                val destLat: Double
-                val destLon: Double
-                if (pinnedDestination != null) {
-                    destLat = pinnedDestination.first
-                    destLon = pinnedDestination.second
-                } else {
-                    val localSearch = "$address, Mersin, Türkiye"
-                    val encoded = URLEncoder.encode(localSearch, "UTF-8")
-                    val geoUrl = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=5&countrycodes=tr&viewbox=34.25,36.95,34.85,36.55"
-                    val geo = (URL(geoUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 12000
-                        setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
-                    }
-                    val geoText = try { geo.inputStream.bufferedReader().use { it.readText() } } finally { geo.disconnect() }
-                    val places = JSONArray(geoText)
-                    if (places.length() == 0) throw IllegalStateException("Varış adresi bulunamadı.")
-                    val place = places.getJSONObject(0)
-                    destLat = place.getString("lat").toDouble()
-                    destLon = place.getString("lon").toDouble()
-                }
-                val routeUrl = "https://router.project-osrm.org/route/v1/driving/${pickup.longitude},${pickup.latitude};$destLon,$destLat?overview=false"
+                // OSRM returns the actual driving-road distance, not straight-line distance.
+                val routeUrl = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=false"
                 val routeConn = (URL(routeUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 15000
@@ -576,26 +540,35 @@ class MainActivity : Activity() {
                     throw IllegalStateException("Araç güzergâhı bulunamadı.")
                 }
                 val km = routes.getJSONObject(0).getDouble("distance") / 1000.0
-                // Kullanıcının onayladığı tarife: 3 km'ye kadar 230 TL; daha uzun mesafede açılış + km.
-                val fare = if (km <= 3.0) 230 else 50 + ceil(km).toInt() * 60
+                // Current tariff: up to 3 km is a fixed 230 TL; above 3 km is 50 TL + 60 TL/km.
+                val fare = if (km <= 3.0) 230 else ceil(50.0 + km * 60.0).toInt()
+
                 runOnUiThread {
+                    fareCalculationInProgress = false
+                    val currentPickup = pickupLocation
+                    val currentDestination = destinationCoordinates
+                    val sameRoute = currentPickup != null && currentDestination != null &&
+                        currentPickup.latitude == startLat && currentPickup.longitude == startLon &&
+                        currentDestination.first == endLat && currentDestination.second == endLon
+                    if (!sameRoute) {
+                        if (currentPickup != null && currentDestination != null) calculateFare()
+                        return@runOnUiThread
+                    }
                     estimatedDistanceKm = km
                     estimatedFare = fare
-                    estimatedDestination = address
-                    destinationCoordinates = Pair(destLat, destLon)
-                    drawRoadRoute(pickup.latitude, pickup.longitude, destLat, destLon)
+                    estimatedDestination = destination.text.toString().trim()
+                    drawRoadRoute(startLat, startLon, endLat, endLon)
                     fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
-                    button.isEnabled = true
-                    rideStatusLabel.text = "Ücret hesaplandı. Taksi çağırabilirsin."
+                    rideStatusLabel.text = "Ücret otomatik hesaplandı. Taksi çağırabilirsin."
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    fareCalculationInProgress = false
                     estimatedFare = null
                     estimatedDistanceKm = null
-                    destinationCoordinates = null
-                    fareLabel.text = "Ücret hesaplanamadı. Adresi kontrol et."
+                    estimatedDestination = null
+                    fareLabel.text = "Ücret hesaplanamadı. Harita noktalarını tekrar seç."
                     rideStatusLabel.text = e.localizedMessage ?: "Rota servisine ulaşılamadı."
-                    button.isEnabled = true
                 }
             }
         }.start()
@@ -614,8 +587,8 @@ class MainActivity : Activity() {
             customerPhone.requestFocus()
             return
         }
-        if (estimatedFare == null || estimatedDestination != address || destinationCoordinates == null) {
-            rideStatusLabel.text = "Önce bu varış adresi için ücret hesapla."
+        if (estimatedFare == null || destinationCoordinates == null || estimatedDistanceKm == null) {
+            rideStatusLabel.text = "Alış ve varış noktalarını haritadan seç; ücret otomatik hesaplansın."
             return
         }
         val pickup = pickupLocation
