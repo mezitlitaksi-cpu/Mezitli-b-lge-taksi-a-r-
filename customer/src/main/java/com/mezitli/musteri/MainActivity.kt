@@ -179,7 +179,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, 0, 0)
         }
-        brandText.addView(label("Mezitli Bölge Taksi", 15f, ink, true))
+        brandText.addView(label("Mersin Yolcu", 15f, ink, true))
         brandText.addView(label("MERSİN  •  7/24", 9f, secondary, true).apply {
             letterSpacing = .10f
             setPadding(0, dp(2), 0, 0)
