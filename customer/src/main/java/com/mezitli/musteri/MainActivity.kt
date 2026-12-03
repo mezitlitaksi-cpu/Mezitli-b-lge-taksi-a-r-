@@ -301,7 +301,7 @@ class MainActivity : Activity() {
 
     private fun updateDriverMarker(location: Map<*, *>?) {
         val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
-        val longitude = (location["longitude"] as? Number)?.toDouble() ?: return
+        val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
 
         val point = GeoPoint(latitude, longitude)
