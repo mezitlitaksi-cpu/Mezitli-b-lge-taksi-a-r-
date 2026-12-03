@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Mezitli Bölge Taksi"
+        android:label="MersinDri Rider"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
