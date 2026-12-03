@@ -612,7 +612,7 @@ class MainActivity : Activity() {
     }
 
     private fun createMapPin(color: Int): Bitmap {
-        val size = dp(42)
+        val size = dp(56)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
@@ -911,7 +911,7 @@ class MainActivity : Activity() {
 
     // High-contrast blue navigation arrow, clearly visible on the light OSM map.
     private fun createBlueDirectionArrow(): Bitmap {
-        val size = dp(48)
+        val size = dp(60)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = size / 48f
