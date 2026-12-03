@@ -2,6 +2,15 @@ package com.mezitlibolgetaksi.musteri
 
 import android.Manifest
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -75,6 +84,7 @@ class MainActivity : Activity() {
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
+    private var lastDriverCancellationNotifiedId: String? = null
     private var driverMarker: Marker? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
@@ -109,6 +119,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
         buildScreen()
+        ensureCustomerCancellationChannel()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 304)
+        }
         ensureCustomerSession()
     }
 
@@ -800,7 +815,20 @@ class MainActivity : Activity() {
                             rideListener?.remove()
                         }
                         "cancelled" -> {
-                            rideStatusLabel.text = "Yolculuk iptal edildi."
+                            val cancelledBy = snapshot.getString("cancelledBy")
+                            if (cancelledBy == "driver" && lastDriverCancellationNotifiedId != snapshot.id) {
+                                lastDriverCancellationNotifiedId = snapshot.id
+                                rideStatusLabel.text = "⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ"
+                                showDriverCancellationNotification(snapshot.id)
+                                android.app.AlertDialog.Builder(this)
+                                    .setTitle("⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ")
+                                    .setMessage("Sürücü yolculuğu iptal etti. Yeni bir taksi çağırabilirsin.")
+                                    .setCancelable(false)
+                                    .setPositiveButton("TAMAM", null)
+                                    .show()
+                            } else {
+                                rideStatusLabel.text = "Yolculuk iptal edildi."
+                            }
                             cancelRideButton.visibility = View.GONE
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
@@ -819,6 +847,55 @@ class MainActivity : Activity() {
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
             }
+    }
+
+    private fun ensureCustomerCancellationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val audio = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val channel = NotificationChannel(
+            "driver_cancellation_alerts",
+            "Sürücü iptal bildirimleri",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Sürücü yolculuğu iptal ettiğinde sesli ve titreşimli uyarı"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
+            setSound(sound, audio)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    private fun showDriverCancellationNotification(rideId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+        val openApp = PendingIntent.getActivity(
+            this,
+            rideId.hashCode() xor 0x445256,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, "driver_cancellation_alerts")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ")
+            .setContentText("Sürücü yolculuğu iptal etti. Yeni taksi çağırabilirsin.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("DİKKAT: Sürücü yolculuğu iptal etti. Yolculuk sona erdi; yeni taksi çağrısı oluşturabilirsin."))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .build()
+        getSystemService(NotificationManager::class.java)
+            .notify(rideId.hashCode() xor 0x445256, notification)
     }
 
     private fun confirmCustomerCancellation() {
