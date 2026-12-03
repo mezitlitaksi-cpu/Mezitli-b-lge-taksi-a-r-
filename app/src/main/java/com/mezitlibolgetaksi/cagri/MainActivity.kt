@@ -84,7 +84,7 @@ class MainActivity : Activity() {
     private var registeredFcmToken: String? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
-    private val sari = Color.rgb(238, 184, 75)
+    private val sari = Color.rgb(0, 190, 177)
     private val mavi = Color.rgb(25, 118, 255)
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
@@ -111,11 +111,11 @@ class MainActivity : Activity() {
                 cornerRadius = dp(radius).toFloat()
                 if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
             }
-        val navy = Color.rgb(12, 18, 28)
-        val panelColor = Color.rgb(20, 29, 42)
+        val navy = Color.rgb(12, 27, 38)
+        val panelColor = Color.rgb(20, 42, 53)
         val white = Color.WHITE
         val muted = Color.rgb(164, 176, 193)
-        val accent = Color.rgb(255, 190, 54)
+        val accent = Color.rgb(0, 190, 177)
 
         Configuration.getInstance().userAgentValue = packageName
         mapView = MapView(this).apply {
@@ -141,10 +141,10 @@ class MainActivity : Activity() {
             elevation = dp(10).toFloat()
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("MERSİN TAKSİ DRIVER", 17f, white, true))
-        brand.addView(text("CANLI SÜRÜŞ  •  MERSİN", 10f, muted, true))
+        brand.addView(text("Mersin Taksi Driver", 18f, white, true))
+        brand.addView(text("SÜRÜŞ MERKEZİ  •  MERSİN", 10f, muted, true))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val live = text("●  GPS AKTİF", 11f, Color.rgb(130, 239, 176), true).apply {
+        val live = text("●  CANLI KONUM", 11f, Color.rgb(130, 239, 176), true).apply {
             setPadding(dp(11), dp(9), dp(11), dp(9))
             background = rounded(Color.rgb(25, 66, 54), 18)
         }
@@ -209,7 +209,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             bottomMargin = dp(13)
         })
-        panel.addView(text("SÜRÜCÜ DURUMU", 12f, muted, true))
+        panel.addView(text("SÜRÜŞ KONTROL MERKEZİ", 12f, muted, true))
         firebaseStatus = text("Bağlantı hazırlanıyor...", 12f, muted).apply {
             setPadding(0, dp(5), 0, dp(12))
         }
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(Color.rgb(28, 40, 56), 17, Color.rgb(65, 82, 103))
         }
-        rideCard.addView(text("YENİ YOLCULUK TALEPLERİ", 11f, accent, true))
+        rideCard.addView(text("YENİ YOLCULUKLAR", 11f, accent, true))
         ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rideCard.addView(ridesContainer)
         panel.addView(rideCard, LinearLayout.LayoutParams(-1, -2).apply {
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
             addView(panel)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(360), Gravity.BOTTOM)
+        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(390), Gravity.BOTTOM)
             .apply { setMargins(dp(9), 0, dp(9), dp(7)) })
 
         setContentView(root)
