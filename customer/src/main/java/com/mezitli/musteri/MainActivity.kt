@@ -37,6 +37,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.ktx.Firebase
+import com.google.firebase.remoteconfig.ktx.remoteConfig
+import com.google.firebase.remoteconfig.ktx.remoteConfigSettings
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 16, 22)
@@ -56,7 +59,8 @@ class MainActivity : Activity() {
     private var latestDriverLatitude: Double? = null
     private var latestDriverLongitude: Double? = null
     private lateinit var driverActions: LinearLayout
-    private val businessPhone = "+905458150592"
+    private lateinit var phoneButton: Button
+    private var businessPhone: String = ""
 
     override fun onResume() {
         super.onResume()
@@ -85,6 +89,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
         buildScreen()
+        loadBusinessPhone()
         ensureCustomerSession()
     }
 
@@ -213,9 +218,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
-        val phoneButton = Button(this).apply {
+        phoneButton = Button(this).apply {
             text = "TELEFONLA ARA"
             isAllCaps = false
+            isEnabled = false
             setOnClickListener { openBusinessDialer() }
         }
         val navigationButton = Button(this).apply {
@@ -352,7 +358,24 @@ class MainActivity : Activity() {
         mapView.invalidate()
     }
 
+    private fun loadBusinessPhone() {
+        val remoteConfig = Firebase.remoteConfig
+        val settings = remoteConfigSettings { minimumFetchIntervalInSeconds = 3600 }
+        remoteConfig.setConfigSettingsAsync(settings)
+        remoteConfig.setDefaultsAsync(mapOf("business_phone" to ""))
+        remoteConfig.fetchAndActivate().addOnCompleteListener(this) { task ->
+            if (task.isSuccessful) {
+                businessPhone = remoteConfig.getString("business_phone").trim()
+                phoneButton.isEnabled = businessPhone.isNotBlank()
+            }
+        }
+    }
+
     private fun openBusinessDialer() {
+        if (businessPhone.isBlank()) {
+            Toast.makeText(this, "İşletme telefonu henüz ayarlanmamış.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$businessPhone"))
         try {
             startActivity(intent)
