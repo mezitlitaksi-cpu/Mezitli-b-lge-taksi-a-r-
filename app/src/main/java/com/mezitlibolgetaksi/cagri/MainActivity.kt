@@ -987,6 +987,7 @@ class MainActivity : Activity() {
             mapView?.invalidate()
         }
         val distanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
+        val fare = (snapshot.get("estimatedFare") as? Number)?.toInt()
         val title = TextView(this).apply {
             text = "AKTİF YOLCULUK"
             textSize = 12f
