@@ -1066,11 +1066,24 @@ class MainActivity : Activity() {
                     val accept = Button(this).apply {
                         text = "ÇAĞRIYI KABUL ET"
                         isAllCaps = false
-                        setTextColor(Color.rgb(24, 25, 27))
-                        background = arkaPlan(sari, 14)
+                        textSize = 15f
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        background = arkaPlan(Color.rgb(0, 157, 145), 14)
                         setOnClickListener { acceptRide(ride.reference) }
                     }
-                    ridesContainer.addView(accept, genislik(MATCH, dp(50), dp(10)))
+                    ridesContainer.addView(accept, genislik(MATCH, dp(50), dp(6)))
+
+                    val reject = Button(this).apply {
+                        text = "ÇAĞRIYI REDDET"
+                        isAllCaps = false
+                        textSize = 15f
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        background = arkaPlan(Color.rgb(210, 45, 55), 14)
+                        setOnClickListener { rejectRide(ride.reference) }
+                    }
+                    ridesContainer.addView(reject, genislik(MATCH, dp(50), dp(10)))
                 }
                 mapView?.invalidate()
             }
@@ -1393,6 +1406,34 @@ class MainActivity : Activity() {
         }.addOnFailureListener { error ->
             firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage ?: "Firebase iznini kontrol edin"}"
         }
+    }
+
+    private fun rejectRide(rideRef: com.google.firebase.firestore.DocumentReference) {
+        val uid = driverUid ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Müşteri çağrısını reddet")
+            .setMessage("Bu çağrıyı reddetmek istiyor musun? Müşteriye çağrının kabul edilmediği bildirilecek.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("ÇAĞRIYI REDDET") { _, _ ->
+                rideRef.update(
+                    mapOf(
+                        "status" to "cancelled",
+                        "cancelledBy" to "driver",
+                        "driverId" to uid,
+                        "cancelledAt" to FieldValue.serverTimestamp(),
+                        "rejectedAt" to FieldValue.serverTimestamp()
+                    )
+                ).addOnSuccessListener {
+                    getSystemService(NotificationManager::class.java).cancel(rideRef.id.hashCode())
+                    customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
+                    mapView?.invalidate()
+                    firebaseStatus.text = "Çağrı reddedildi. Müşteriye bildirim gönderildi."
+                    if (pendingRideIds.size <= 1) stopIncomingRideRingtone()
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Çağrı reddedilemedi: ${error.localizedMessage}"
+                }
+            }
+            .show()
     }
 
     private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
