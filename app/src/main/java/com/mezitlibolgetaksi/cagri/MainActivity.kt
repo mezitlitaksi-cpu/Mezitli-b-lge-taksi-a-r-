@@ -975,7 +975,14 @@ class MainActivity : Activity() {
     private fun observeActiveRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         activeRideListener?.remove()
         activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
-            if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
+            if (error != null) {
+                firebaseStatus.text = "Yolculuk durumu alınamadı: ${error.localizedMessage}"
+                return@addSnapshotListener
+            }
+            if (snapshot == null || !snapshot.exists()) {
+                firebaseStatus.text = "Aktif yolculuk kaydı bulunamadı."
+                return@addSnapshotListener
+            }
             val status = snapshot.getString("status")
             renderActiveRide(snapshot, rideRef)
             if (status == "completed" || status == "cancelled") {
@@ -1119,28 +1126,45 @@ class MainActivity : Activity() {
         pickupLongitude: Double?
     ) {
         if (pickupLatitude == null || pickupLongitude == null) {
-            firebaseStatus.text = "Müşterinin alış konumu bulunamadı."
+            firebaseStatus.text = "Müşterinin alış konumu bulunamadı. Çağrı bilgilerini kontrol edin."
             return
         }
-        val current = lastDriverLocation
-        if (current == null) {
-            firebaseStatus.text = "GPS konumu bekleniyor. Birkaç saniye sonra tekrar deneyin."
+
+        // Prefer the freshest device location instead of a potentially stale GPS fix.
+        val freshLocation = try {
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
+            val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
+            listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
+        } catch (_: SecurityException) {
+            lastDriverLocation
+        } catch (_: Exception) {
+            lastDriverLocation
+        }
+
+        if (freshLocation == null) {
+            firebaseStatus.text = "GPS konumu henüz alınmadı. Konum iznini ve GPS'i açıp tekrar deneyin."
             if (hasLocationPermission()) startDriverLocationUpdates()
             return
         }
+
         val distance = FloatArray(1)
         Location.distanceBetween(
-            current.latitude, current.longitude,
+            freshLocation.latitude, freshLocation.longitude,
             pickupLatitude, pickupLongitude, distance
         )
         if (distance[0] > 100f) {
-            firebaseStatus.text = "Alış noktasına henüz ulaşmadın. Kalan mesafe: ${distance[0].toInt()} m"
+            firebaseStatus.text = "Alış noktasına 100 metre içinde değilsin. Kalan mesafe: ${distance[0].toInt()} m"
             return
         }
+
+        firebaseStatus.text = "Varış bildirimi gönderiliyor..."
         rideRef.update(
             mapOf("status" to "arrived", "driverArrivedAt" to FieldValue.serverTimestamp())
-        ).addOnFailureListener { error ->
-            firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage}"
+        ).addOnSuccessListener {
+            firebaseStatus.text = "Müşteriye ulaştın. Yolculuğu başlat düğmesi açılıyor."
+        }.addOnFailureListener { error ->
+            firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage ?: "Firebase iznini kontrol edin"}"
         }
     }
 
