@@ -47,6 +47,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
@@ -79,6 +80,7 @@ class MainActivity : Activity() {
     private var activeRideId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private val alertedRideIds = mutableSetOf<String>()
+    private val customerMarkers = mutableMapOf<String, Marker>()
     private var registeredFcmToken: String? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
@@ -247,26 +249,7 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
-        val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
-        }
-        fun footerItem(label: String, action: () -> Unit) = TextView(this).apply {
-            text = label
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(muted)
-            setPadding(dp(8), dp(10), dp(8), dp(8))
-            setOnClickListener { action() }
-        }
-        footer.addView(footerItem("⌂  ANA SAYFA") { centerOnDriverLocation() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        footer.addView(footerItem("◷  GEÇMİŞ") { sonAramalariGoster() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        footer.addView(footerItem("⚙  AYARLAR") { ayarlariGoster() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        panel.addView(footer)
+        // Sade Uber tarzı ana ekranda alt gezinme menüsü gösterilmez.
 
         // Eski çağrı ekranı alanları, geriye dönük durum güncellemeleri için tutulur;
         // yeni sürücü ana ekranında gösterilmez.
@@ -287,7 +270,7 @@ class MainActivity : Activity() {
             addView(panel)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(330), Gravity.BOTTOM)
+        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM)
             .apply { setMargins(dp(9), 0, dp(9), dp(7)) })
 
         setContentView(root)
@@ -848,8 +831,11 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
+                customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
+                customerMarkers.clear()
                 val documents = snapshot?.documents.orEmpty()
                 if (documents.isEmpty()) {
+                    mapView?.invalidate()
                     stopIncomingRideRingtone()
                     ridesContainer.addView(TextView(this).apply {
                         text = "Şu anda bekleyen müşteri çağrısı yok."
@@ -868,6 +854,18 @@ class MainActivity : Activity() {
                     val lat = pickup?.get("latitude")
                     val lon = pickup?.get("longitude")
                     val destination = ride.getString("destination") ?: "Belirtilmedi"
+                    val pickupLat = (lat as? Number)?.toDouble()
+                    val pickupLon = (lon as? Number)?.toDouble()
+                    if (pickupLat != null && pickupLon != null) {
+                        val marker = Marker(mapView).apply {
+                            position = GeoPoint(pickupLat, pickupLon)
+                            title = "Yeni müşteri çağrısı"
+                            snippet = "Varış: $destination"
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        }
+                        customerMarkers[ride.id] = marker
+                        mapView?.overlays?.add(marker)
+                    }
                     val info = TextView(this).apply {
                         text = "Yeni müşteri çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
                         textSize = 14f
@@ -884,6 +882,7 @@ class MainActivity : Activity() {
                     }
                     ridesContainer.addView(accept, genislik(MATCH, dp(50), dp(10)))
                 }
+                mapView?.invalidate()
             }
     }
 
