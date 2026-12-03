@@ -86,6 +86,8 @@ class MainActivity : Activity() {
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private val alertedRideIds = mutableSetOf<String>()
+    private val pendingRideIds = mutableSetOf<String>()
+    private var hasLoadedPendingRideSnapshot = false
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeRouteLine: Polyline? = null
     private var registeredFcmToken: String? = null
@@ -992,9 +994,31 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
+                val documents = snapshot?.documents.orEmpty()
+                val currentPendingIds = documents.map { it.id }.toSet()
+                if (hasLoadedPendingRideSnapshot) {
+                    val removedPendingIds = pendingRideIds - currentPendingIds
+                    removedPendingIds.forEach { removedId ->
+                        FirebaseFirestore.getInstance().collection("rideRequests")
+                            .document(removedId).get()
+                            .addOnSuccessListener { removedRide ->
+                                if (removedRide.exists() &&
+                                    removedRide.getString("status") == "cancelled" &&
+                                    (removedRide.getString("cancelledBy").isNullOrBlank() ||
+                                     removedRide.getString("cancelledBy") == "customer")) {
+                                    handleCustomerCancelledPendingRide(
+                                        FirebaseFirestore.getInstance().collection("rideRequests").document(removedId)
+                                    )
+                                }
+                            }
+                    }
+                } else {
+                    hasLoadedPendingRideSnapshot = true
+                }
+                pendingRideIds.clear()
+                pendingRideIds.addAll(currentPendingIds)
                 customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
                 customerMarkers.clear()
-                val documents = snapshot?.documents.orEmpty()
                 if (documents.isEmpty()) {
                     mapView?.invalidate()
                     stopIncomingRideRingtone()
@@ -1050,6 +1074,23 @@ class MainActivity : Activity() {
                 }
                 mapView?.invalidate()
             }
+    }
+
+    private fun handleCustomerCancelledPendingRide(
+        rideRef: com.google.firebase.firestore.DocumentReference
+    ) {
+        getSystemService(NotificationManager::class.java).cancel(rideRef.id.hashCode())
+        if (lastCustomerCancellationNotifiedId == rideRef.id) return
+        lastCustomerCancellationNotifiedId = rideRef.id
+        stopIncomingRideRingtone()
+        showCustomerCancellationNotification(rideRef.id)
+        AlertDialog.Builder(this)
+            .setTitle("⚠ YOLCULUK İPTAL EDİLDİ")
+            .setMessage("Müşteri çağrıyı iptal etti. Bekleyen çağrı kaldırıldı; müşteri konumu artık gösterilmiyor.")
+            .setCancelable(false)
+            .setPositiveButton("TAMAM", null)
+            .show()
+        showCustomerCancelledRideBanner(rideRef)
     }
 
     private fun observeActiveRide(rideRef: com.google.firebase.firestore.DocumentReference) {
