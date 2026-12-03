@@ -416,7 +416,7 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(8), dp(22), dp(4))
         }
         val emailInput = EditText(this).apply {
-            hint = "Sürücü e-posta adresi"
+            hint = "Sürücü Gmail / e-posta adresi"
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
@@ -430,15 +430,15 @@ class MainActivity : Activity() {
         form.addView(emailInput)
         form.addView(passwordInput)
 
-        val builder = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Sürücü girişi")
-            .setMessage(message ?: "Yönetici tarafından onaylanan e-posta hesabınla giriş yap.")
+            .setMessage(message ?: "Kayıtlı sürücü hesabınla giriş yap veya yeni sürücü kaydı oluştur.")
             .setView(form)
-            .setNegativeButton("KAPAT", null)
+            .setNegativeButton("YENİ SÜRÜCÜ KAYDI", null)
             .setNeutralButton("ŞİFREMİ UNUTTUM", null)
             .setPositiveButton("GİRİŞ YAP", null)
+            .create()
 
-        val dialog = builder.create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val email = emailInput.text.toString().trim()
@@ -463,7 +463,7 @@ class MainActivity : Activity() {
                     .addOnFailureListener { error ->
                         firebaseStatus.text = "Giriş yapılamadı: ${error.localizedMessage}"
                         dialog.dismiss()
-                        showDriverLogin("Giriş başarısız. E-posta ve şifreni kontrol et.")
+                        showDriverLogin("Giriş başarısız. E-posta ve şifreni kontrol et veya yeni kayıt oluştur.")
                     }
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -480,6 +480,103 @@ class MainActivity : Activity() {
                         firebaseStatus.text = "Şifre yenileme gönderilemedi: ${error.localizedMessage}"
                     }
             }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                dialog.dismiss()
+                showDriverRegistration()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showDriverRegistration() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+        val nameInput = EditText(this).apply {
+            hint = "Ad soyad"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val emailInput = EditText(this).apply {
+            hint = "Kendi Gmail / e-posta adresin"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val passwordInput = EditText(this).apply {
+            hint = "Şifre (en az 6 karakter)"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(nameInput)
+        form.addView(emailInput)
+        form.addView(passwordInput)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Yeni sürücü kaydı")
+            .setMessage("Kendi e-posta adresinle hesap oluştur. Hesabın yönetici onayına gönderilecek.")
+            .setView(form)
+            .setNegativeButton("GERİ", null)
+            .setPositiveButton("KAYIT OL", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = nameInput.text.toString().trim()
+                val email = emailInput.text.toString().trim()
+                val password = passwordInput.text.toString()
+                if (name.isBlank() || email.isBlank() || password.isBlank()) {
+                    firebaseStatus.text = "Ad soyad, e-posta ve şifre alanlarını doldur."
+                    return@setOnClickListener
+                }
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                    firebaseStatus.text = "Geçerli bir e-posta adresi yaz."
+                    return@setOnClickListener
+                }
+                if (password.length < 6) {
+                    firebaseStatus.text = "Şifre en az 6 karakter olmalı."
+                    return@setOnClickListener
+                }
+
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                firebaseStatus.text = "Sürücü hesabı oluşturuluyor..."
+                FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
+                    .addOnSuccessListener { result ->
+                        val user = result.user
+                        if (user == null) {
+                            firebaseStatus.text = "Hesap oluşturuldu ancak kullanıcı bilgisi alınamadı. Giriş ekranından tekrar dene."
+                            dialog.dismiss()
+                            return@addOnSuccessListener
+                        }
+                        val driverData = hashMapOf<String, Any>(
+                            "displayName" to name,
+                            "email" to email,
+                            "approvalStatus" to "pending",
+                            "isOnline" to false,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                        FirebaseFirestore.getInstance()
+                            .collection("drivers").document(user.uid)
+                            .set(driverData)
+                            .addOnSuccessListener {
+                                dialog.dismiss()
+                                firebaseStatus.text = "Kayıt tamamlandı. Yönetici onayı bekleniyor."
+                                continueWithDriverAccount(user.uid)
+                            }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Hesap açıldı ancak sürücü profili kaydedilemedi: ${error.localizedMessage}. Giriş yaparak tekrar dene."
+                                dialog.dismiss()
+                                continueWithDriverAccount(user.uid)
+                            }
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Kayıt oluşturulamadı: ${error.localizedMessage}"
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                    }
+            }
         }
         dialog.show()
     }
@@ -490,8 +587,30 @@ class MainActivity : Activity() {
         driverRef.get()
             .addOnSuccessListener { snapshot ->
                 if (!snapshot.exists()) {
-                    firebaseStatus.text = "Bu e-posta hesabına ait sürücü profili bulunamadı. Yöneticiyle iletişime geç."
-                    onlineButton.isEnabled = false
+                    // Hesap açılmış fakat önceki denemede sürücü profili yazılamamışsa
+                    // aynı kullanıcı için güvenli varsayılan bekleyen profilini oluştur.
+                    val user = FirebaseAuth.getInstance().currentUser
+                    val email = user?.email
+                    if (email.isNullOrBlank()) {
+                        firebaseStatus.text = "E-posta bilgisi bulunamadı. Yeniden giriş yap."
+                        onlineButton.isEnabled = false
+                        return@addOnSuccessListener
+                    }
+                    val name = user.displayName?.takeIf { it.isNotBlank() }
+                        ?: email.substringBefore("@")
+                    val pendingProfile = hashMapOf<String, Any>(
+                        "displayName" to name,
+                        "email" to email,
+                        "approvalStatus" to "pending",
+                        "isOnline" to false,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                    driverRef.set(pendingProfile)
+                        .addOnSuccessListener { observeDriverProfile(driverRef) }
+                        .addOnFailureListener { error ->
+                            firebaseStatus.text = "Sürücü profili oluşturulamadı: ${error.localizedMessage}"
+                            onlineButton.isEnabled = false
+                        }
                     return@addOnSuccessListener
                 }
                 observeDriverProfile(driverRef)
