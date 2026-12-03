@@ -391,13 +391,13 @@ class MainActivity : Activity() {
         }
         val emailInput = EditText(this).apply {
             hint = "Sürücü e-posta adresi"
-            singleLine = true
+            isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         }
         val passwordInput = EditText(this).apply {
             hint = "Şifre"
-            singleLine = true
+            isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
