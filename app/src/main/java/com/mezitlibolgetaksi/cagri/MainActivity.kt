@@ -690,8 +690,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createMapPin(color: Int): Bitmap {
+        val size = (56 * resources.displayMetrics.density).toInt().coerceAtLeast(56)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+        val cx = size / 2f
+        canvas.drawCircle(cx, size * .38f, size * .28f, paint)
+        val path = Path().apply {
+            moveTo(cx - size * .19f, size * .52f)
+            lineTo(cx, size * .98f)
+            lineTo(cx + size * .19f, size * .52f)
+            close()
+        }
+        canvas.drawPath(path, paint)
+        val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; style = Paint.Style.FILL }
+        canvas.drawCircle(cx, size * .38f, size * .09f, inner)
+        return bitmap
+    }
+
     private fun createBlueDirectionArrow(): Bitmap {
-        val size = (48 * resources.displayMetrics.density).toInt().coerceAtLeast(48)
+        val size = (60 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = size / 48f
@@ -974,6 +993,7 @@ class MainActivity : Activity() {
                             title = "Yeni müşteri çağrısı"
                             snippet = "Varış: $destination"
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
                         }
                         customerMarkers[ride.id] = marker
                         mapView?.overlays?.add(marker)
@@ -1075,6 +1095,7 @@ class MainActivity : Activity() {
             val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView).apply {
                 title = "Yolcunun alış konumu"
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
             }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
             pickupMarker.position = GeoPoint(lat, lon)
             mapView?.invalidate()
