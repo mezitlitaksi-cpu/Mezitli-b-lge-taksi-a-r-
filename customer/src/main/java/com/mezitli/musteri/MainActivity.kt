@@ -271,7 +271,8 @@ class MainActivity : Activity() {
                         return@addSnapshotListener
                     }
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
-                    when (snapshot.getString("status")) {
+                    val rideStatus = snapshot.getString("status")
+                    when (rideStatus) {
                         "pending" -> rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                         "accepted" -> rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                         "arrived" -> rideStatusLabel.text = "Sürücün geldi."
@@ -291,7 +292,9 @@ class MainActivity : Activity() {
                             rideListener?.remove()
                         }
                     }
-                    updateDriverMarker(snapshot.get("driverLocation") as? Map<*, *>)
+                    if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
+                        updateDriverMarker(snapshot.get("driverLocation") as? Map<*, *>)
+                    }
                 }
             }
             .addOnFailureListener { error ->
