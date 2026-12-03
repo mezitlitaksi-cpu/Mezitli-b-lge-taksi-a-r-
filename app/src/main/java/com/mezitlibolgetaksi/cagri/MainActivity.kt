@@ -40,6 +40,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
@@ -67,6 +68,8 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    private lateinit var activeRideControls: LinearLayout
+    private var pickupMarker: Marker? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -222,6 +225,14 @@ class MainActivity : Activity() {
         ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rideCard.addView(ridesContainer)
         panel.addView(rideCard, genislik(MATCH, 0, dp(10)))
+
+        activeRideControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = arkaPlan(Color.rgb(31, 39, 49), 14)
+            visibility = View.GONE
+        }
+        panel.addView(activeRideControls, genislik(MATCH, 0, dp(10)))
 
         val callCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -725,11 +736,97 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun renderActiveRideControls(rideRef: com.google.firebase.firestore.DocumentReference, snapshot: com.google.firebase.firestore.DocumentSnapshot) {
+        val status = snapshot.getString("status") ?: return
+        val pickup = snapshot.get("pickup") as? Map<*, *>
+        val lat = (pickup?.get("latitude") as? Number)?.toDouble()
+        val lon = (pickup?.get("longitude") as? Number)?.toDouble()
+        if (lat != null && lon != null) {
+            val marker = pickupMarker ?: Marker(mapView).also {
+                it.title = "Müşteri alış noktası"
+                it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                mapView?.overlays?.add(it)
+                pickupMarker = it
+            }
+            marker.position = GeoPoint(lat, lon)
+            mapView?.invalidate()
+        }
+        activeRideControls.removeAllViews()
+        if (status == "completed" || status == "cancelled") {
+            activeRideControls.visibility = View.GONE
+            pickupMarker?.let { mapView?.overlays?.remove(it) }
+            pickupMarker = null
+            return
+        }
+        activeRideControls.visibility = View.VISIBLE
+        activeRideControls.addView(TextView(this).apply {
+            text = when (status) {
+                "accepted" -> "MÜŞTERİYE GİDİLİYOR"
+                "arrived" -> "MÜŞTERİ BEKLENİYOR"
+                "inProgress" -> "YOLCULUK DEVAM EDİYOR"
+                else -> "AKTİF YOLCULUK"
+            }
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(7))
+        })
+        fun actionButton(caption: String, nextStatus: String, color: Int, action: (() -> Unit)? = null) {
+            val button = Button(this).apply {
+                text = caption
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                background = arkaPlan(color, 12)
+                setOnClickListener {
+                    if (action != null) action()
+                    else rideRef.update(mapOf("status" to nextStatus, "statusUpdatedAt" to FieldValue.serverTimestamp()))
+                        .addOnSuccessListener { firebaseStatus.text = "Yolculuk durumu güncellendi." }
+                        .addOnFailureListener { firebaseStatus.text = "Durum güncellenemedi. Bağlantıyı kontrol et." }
+                }
+            }
+            activeRideControls.addView(button, genislik(MATCH, dp(48), dp(6)))
+        }
+        when (status) {
+            "accepted" -> actionButton("MÜŞTERİYE ULAŞTIM", "arrived", yesil) {
+                if (!hasLocationPermission()) {
+                    firebaseStatus.text = "Alış noktasını doğrulamak için konum izni gerekli."
+                    ensureLocationPermission()
+                    return@actionButton
+                }
+                if (lat == null || lon == null) {
+                    firebaseStatus.text = "Müşterinin alış koordinatı bulunamadı."
+                    return@actionButton
+                }
+                val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                val current = try {
+                    manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                } catch (_: SecurityException) { null }
+                if (current == null) {
+                    firebaseStatus.text = "GPS konumu alınamadı. Tekrar dene."
+                    return@actionButton
+                }
+                val target = Location("pickup").apply { latitude = lat; longitude = lon }
+                val distance = current.distanceTo(target)
+                if (distance > 30f) {
+                    firebaseStatus.text = "Alış noktasında değilsin. Kalan mesafe: " + distance.toInt() + " m."
+                    return@actionButton
+                }
+                rideRef.update(mapOf("status" to "arrived", "statusUpdatedAt" to FieldValue.serverTimestamp()))
+                    .addOnFailureListener { firebaseStatus.text = "Durum güncellenemedi. Tekrar dene." }
+            }
+            "arrived" -> actionButton("YOLCULUĞU BAŞLAT", "inProgress", mavi)
+            "inProgress" -> actionButton("YOLCULUĞU BİTİR", "completed", yesil)
+        }
+    }
+
     private fun observeActiveRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         activeRideListener?.remove()
         activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val status = snapshot.getString("status")
+            renderActiveRideControls(rideRef, snapshot)
             if (status == "completed" || status == "cancelled") {
                 activeRideId = null
                 activeRideListener?.remove()
