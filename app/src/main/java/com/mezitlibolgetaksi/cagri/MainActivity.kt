@@ -886,6 +886,8 @@ class MainActivity : Activity() {
                     return@actionButton
                 }
 
+                // Dokunma anında hemen görünür geri bildirim ver; GPS sonucu beklerken düğme tepkisiz görünmesin.
+                firebaseStatus.text = "Konumun kontrol ediliyor. Lütfen bekle..."
                 // Eski GPS kaydını kullanmak yerine mümkünse anlık konum al.
                 val manager = getSystemService(LOCATION_SERVICE) as LocationManager
                 fun submitArrival(current: Location?) {
