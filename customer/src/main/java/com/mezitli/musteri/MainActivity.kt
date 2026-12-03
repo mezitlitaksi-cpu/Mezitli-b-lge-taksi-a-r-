@@ -3,6 +3,8 @@ package com.mezitlibolgetaksi.musteri
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Bitmap
@@ -51,6 +53,10 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
     private var driverMarker: Marker? = null
+    private var latestDriverLatitude: Double? = null
+    private var latestDriverLongitude: Double? = null
+    private lateinit var driverActions: LinearLayout
+    private val businessPhone = "+905458150592"
 
     override fun onResume() {
         super.onResume()
@@ -202,6 +208,25 @@ class MainActivity : Activity() {
         }
         sheet.addView(call, LinearLayout.LayoutParams(-1, dp(52)))
 
+        driverActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        val phoneButton = Button(this).apply {
+            text = "TELEFONLA ARA"
+            isAllCaps = false
+            setOnClickListener { openBusinessDialer() }
+        }
+        val navigationButton = Button(this).apply {
+            text = "SÜRÜCÜYE NAVİGASYON"
+            isAllCaps = false
+            setOnClickListener { navigateToDriver() }
+        }
+        driverActions.addView(phoneButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        driverActions.addView(navigationButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        sheet.addView(driverActions)
+
         rideStatusLabel = label("Bağlantı hazırlanıyor...", 12f, muted, false).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
@@ -282,6 +307,9 @@ class MainActivity : Activity() {
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
+                            latestDriverLatitude = null
+                            latestDriverLongitude = null
+                            driverActions.visibility = View.GONE
                             rideListener?.remove()
                         }
                         "cancelled" -> {
@@ -293,7 +321,10 @@ class MainActivity : Activity() {
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
+                        driverActions.visibility = View.VISIBLE
                         updateDriverMarker(snapshot.get("driverLocation") as? Map<*, *>)
+                    } else {
+                        driverActions.visibility = View.GONE
                     }
                 }
             }
@@ -307,6 +338,8 @@ class MainActivity : Activity() {
         val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
 
+        latestDriverLatitude = latitude
+        latestDriverLongitude = longitude
         val point = GeoPoint(latitude, longitude)
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
@@ -317,6 +350,36 @@ class MainActivity : Activity() {
         }
         marker.position = point
         mapView.invalidate()
+    }
+
+    private fun openBusinessDialer() {
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$businessPhone"))
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Telefon uygulaması açılamadı.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun navigateToDriver() {
+        val latitude = latestDriverLatitude
+        val longitude = latestDriverLongitude
+        if (latitude == null || longitude == null) {
+            Toast.makeText(this, "Sürücünün konumu henüz alınmadı.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val navigationIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$latitude,$longitude"))
+            .setPackage("com.google.android.apps.maps")
+        try {
+            startActivity(navigationIntent)
+        } catch (_: Exception) {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude"))
+            try {
+                startActivity(browserIntent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Navigasyon açılamadı.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // High-contrast blue navigation arrow, clearly visible on the light OSM map.
