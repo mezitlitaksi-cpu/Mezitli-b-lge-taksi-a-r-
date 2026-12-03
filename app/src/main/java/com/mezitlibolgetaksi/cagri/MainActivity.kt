@@ -1,6 +1,8 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.os.Bundle
@@ -70,6 +72,9 @@ class MainActivity : Activity() {
     private var activeRideId: String? = null
     private lateinit var activeRideControls: LinearLayout
     private var pickupMarker: Marker? = null
+    private val knownPendingRideIds = mutableSetOf<String>()
+    private var pendingSnapshotInitialized = false
+    private var notificationRingtone: Ringtone? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -692,6 +697,18 @@ class MainActivity : Activity() {
         locationListener = null
     }
 
+    private fun playNewRideNotification() {
+        try {
+            val notificationUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            if (notificationUri != null) {
+                notificationRingtone?.stop()
+                notificationRingtone = RingtoneManager.getRingtone(this, notificationUri)
+                notificationRingtone?.play()
+            }
+        } catch (_: Exception) { }
+    }
+
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
@@ -701,8 +718,15 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
-                ridesContainer.removeAllViews()
                 val documents = snapshot?.documents.orEmpty()
+                if (!pendingSnapshotInitialized) {
+                    knownPendingRideIds.addAll(documents.map { it.id })
+                    pendingSnapshotInitialized = true
+                } else {
+                    val newRides = documents.filter { knownPendingRideIds.add(it.id) }
+                    if (newRides.isNotEmpty()) playNewRideNotification()
+                }
+                ridesContainer.removeAllViews()
                 if (documents.isEmpty()) {
                     ridesContainer.addView(TextView(this).apply {
                         text = "Şu anda bekleyen müşteri çağrısı yok."
