@@ -196,7 +196,7 @@ class MainActivity : Activity() {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
             isAllCaps = false
-            setTextColor(ink)
+            setTextColor(Color.rgb(24, 31, 38))
             background = rounded(Color.rgb(239, 244, 244), 13)
             setOnClickListener {
                 nightMapMode = !nightMapMode
@@ -262,7 +262,7 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(231, 247, 245), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(label("Nereye gitmek istersin?", 12f, secondary, false).apply {
+        dock.addView(label("Nereye gitmek istersin?", 12f, Color.rgb(113, 124, 133), false).apply {
             setPadding(0, dp(7), 0, dp(11))
         })
 
@@ -598,7 +598,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         if (generation == addressSearchGeneration) {
                             destinationSuggestions.removeAllViews()
-                            val failed = label("Yer önerileri alınamadı. Haritadan seçebilirsin.", 11f, secondary, false)
+                            val failed = label("Yer önerileri alınamadı. Haritadan seçebilirsin.", 11f, Color.rgb(113, 124, 133), false)
                             failed.setPadding(dp(10), dp(9), dp(10), dp(9))
                             destinationSuggestions.addView(failed)
                             destinationSuggestions.visibility = View.VISIBLE
