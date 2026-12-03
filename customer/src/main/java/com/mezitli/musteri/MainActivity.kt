@@ -30,6 +30,7 @@ import java.net.URLEncoder
 import kotlin.math.ceil
 import org.json.JSONArray
 import org.osmdroid.config.Configuration
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.CopyrightOverlay
@@ -37,6 +38,7 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
@@ -66,6 +68,9 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
     private var driverMarker: Marker? = null
+    private var pickupMarker: Marker? = null
+    private var destinationMarker: Marker? = null
+    private var mapSelectionMode = "destination"
     private var routeLine: Polyline? = null
     private var nightMapMode = false
 
@@ -132,6 +137,16 @@ class MainActivity : Activity() {
             }
         })
         mapView.overlays.add(locationOverlay)
+        mapView.overlays.add(MapEventsOverlay(this, object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
+                placeMapSelection(point)
+                return true
+            }
+            override fun longPressHelper(point: GeoPoint): Boolean {
+                placeMapSelection(point)
+                return true
+            }
+        }))
         mapView.overlays.add(CopyrightOverlay(this).apply {
             setCopyrightNotice("© OpenStreetMap contributors")
             setTextColor(Color.DKGRAY)
@@ -258,7 +273,13 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(5), 0, dp(5))
         }
         pickupRow.addView(locationLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        pickupRow.addView(label("DEĞİŞTİR", 9f, accent, true))
+        pickupRow.addView(label("HARİTADAN SEÇ", 9f, accent, true).apply {
+            setOnClickListener {
+                mapSelectionMode = "pickup"
+                rideStatusLabel.text = "Alış noktası için haritaya dokun."
+                locationLabel.text = "Haritadan alış noktası seçiliyor..."
+            }
+        })
         routeBox.addView(pickupRow)
 
         val separator = View(this).apply { setBackgroundColor(Color.rgb(225, 231, 233)) }
@@ -281,6 +302,10 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(9), 0, dp(9))
         }
         destinationRow.addView(destination, LinearLayout.LayoutParams(0, -2, 1f))
+        destinationRow.setOnClickListener {
+            mapSelectionMode = "destination"
+            rideStatusLabel.text = "Varış noktası için haritaya dokun."
+        }
         routeBox.addView(destinationRow)
         dock.addView(routeBox)
 
@@ -364,6 +389,96 @@ class MainActivity : Activity() {
             setMargins(0, 0, 0, 0)
         })
         setContentView(root)
+    }
+
+    private fun placeMapSelection(point: GeoPoint) {
+        if (currentRideId != null) {
+            rideStatusLabel.text = "Aktif yolculukta adres değiştirilemez."
+            return
+        }
+        val isPickup = mapSelectionMode == "pickup"
+        val marker = Marker(mapView).apply {
+            position = point
+            title = if (isPickup) "Alış noktası" else "Varış noktası"
+            snippet = "Adres alınıyor..."
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            icon = BitmapDrawable(resources, createMapPin(if (isPickup) Color.rgb(0, 157, 145) else Color.rgb(235, 137, 65)))
+        }
+        if (isPickup) {
+            pickupMarker?.let { mapView.overlays.remove(it) }
+            pickupMarker = marker
+            val location = Location("map-selection").apply {
+                latitude = point.latitude
+                longitude = point.longitude
+                accuracy = 25f
+                time = System.currentTimeMillis()
+            }
+            pickupLocation = location
+            locationLabel.text = String.format(Locale.getDefault(), "Haritadan seçildi • %.5f, %.5f", point.latitude, point.longitude)
+            mapSelectionMode = "destination"
+            rideStatusLabel.text = "Alış noktası seçildi. Şimdi varış için haritaya dokun."
+        } else {
+            destinationMarker?.let { mapView.overlays.remove(it) }
+            destinationMarker = marker
+            destinationCoordinates = Pair(point.latitude, point.longitude)
+            destination.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+            estimatedFare = null
+            estimatedDistanceKm = null
+            fareLabel.text = "Ücret ve mesafe için rotanı hesapla"
+            rideStatusLabel.text = "Varış noktası seçildi. Adres adı alınıyor..."
+        }
+        mapView.overlays.add(marker)
+        mapView.controller.animateTo(point)
+        mapView.invalidate()
+        Thread {
+            try {
+                val query = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.latitude}&lon=${point.longitude}"
+                val connection = (URL(query).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+                val address = org.json.JSONObject(body).optString("display_name").substringBefore(", Mersin").ifBlank {
+                    org.json.JSONObject(body).optString("display_name")
+                }
+                runOnUiThread {
+                    marker.snippet = address
+                    if (isPickup && pickupMarker === marker) {
+                        locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
+                    } else if (!isPickup && destinationMarker === marker) {
+                        destination.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        rideStatusLabel.text = "Varış adresi haritadan seçildi. Ücreti hesaplayabilirsin."
+                    }
+                    mapView.invalidate()
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!isPickup && destinationMarker === marker) {
+                        rideStatusLabel.text = "Konum seçildi. Adres adı alınamadı; koordinatla devam edebilirsin."
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun createMapPin(color: Int): Bitmap {
+        val size = dp(42)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+        val cx = size / 2f
+        canvas.drawCircle(cx, size * .38f, size * .28f, paint)
+        val path = Path().apply {
+            moveTo(cx - size * .19f, size * .52f)
+            lineTo(cx, size * .98f)
+            lineTo(cx + size * .19f, size * .52f)
+            close()
+        }
+        canvas.drawPath(path, paint)
+        val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; style = Paint.Style.FILL }
+        canvas.drawCircle(cx, size * .38f, size * .09f, inner)
+        return bitmap
     }
 
     private fun applyMapTheme() {
