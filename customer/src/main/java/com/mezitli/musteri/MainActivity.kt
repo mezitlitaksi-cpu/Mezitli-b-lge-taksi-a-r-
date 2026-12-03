@@ -360,13 +360,30 @@ class MainActivity : Activity() {
 
     private fun loadBusinessPhone() {
         val remoteConfig = Firebase.remoteConfig
-        val settings = remoteConfigSettings { minimumFetchIntervalInSeconds = 3600 }
-        remoteConfig.setConfigSettingsAsync(settings)
-        remoteConfig.setDefaultsAsync(mapOf("business_phone" to ""))
-        remoteConfig.fetchAndActivate().addOnCompleteListener(this) { task ->
-            if (task.isSuccessful) {
-                businessPhone = remoteConfig.getString("business_phone").trim()
-                phoneButton.isEnabled = businessPhone.isNotBlank()
+        // İlk yayınlanan işletme numarasını hemen alabilmek için kurulum sırasında önbelleği bekletme.
+        val settings = remoteConfigSettings { minimumFetchIntervalInSeconds = 0 }
+        remoteConfig.setConfigSettingsAsync(settings).addOnCompleteListener(this) { settingsTask ->
+            if (!settingsTask.isSuccessful) {
+                rideStatusLabel.text = "Telefon ayarı yüklenemedi: Firebase ayarlarını kontrol et."
+                return@addOnCompleteListener
+            }
+            remoteConfig.setDefaultsAsync(mapOf("business_phone" to "")).addOnCompleteListener(this) { defaultsTask ->
+                if (!defaultsTask.isSuccessful) {
+                    rideStatusLabel.text = "Telefon ayarı hazırlanamadı."
+                    return@addOnCompleteListener
+                }
+                remoteConfig.fetchAndActivate().addOnCompleteListener(this) { task ->
+                    if (task.isSuccessful) {
+                        businessPhone = remoteConfig.getString("business_phone").trim()
+                        phoneButton.isEnabled = businessPhone.isNotBlank()
+                        if (businessPhone.isBlank()) {
+                            rideStatusLabel.text = "İşletme telefonu Firebase'de boş. business_phone değerini kontrol et."
+                        }
+                    } else {
+                        phoneButton.isEnabled = false
+                        rideStatusLabel.text = "İşletme telefonu alınamadı: ${task.exception?.localizedMessage ?: "Bağlantıyı kontrol et"}"
+                    }
+                }
             }
         }
     }
