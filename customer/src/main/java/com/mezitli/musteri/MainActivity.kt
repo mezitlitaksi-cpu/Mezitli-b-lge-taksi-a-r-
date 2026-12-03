@@ -295,8 +295,12 @@ class MainActivity : Activity() {
         fareLabel.text = "Rota ve ücret hesaplanıyor..."
         Thread {
             try {
-                val encoded = URLEncoder.encode(address, "UTF-8")
-                val geo = (URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=1").openConnection() as HttpURLConnection).apply {
+                // Keep destination searches focused on the Mezitli / central Mersin service area.
+                // viewbox biases local results without changing any fare, route, or ride workflow.
+                val localSearch = "$address, Mersin, Türkiye"
+                val encoded = URLEncoder.encode(localSearch, "UTF-8")
+                val geoUrl = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=5&countrycodes=tr&viewbox=34.25,36.95,34.85,36.55"
+                val geo = (URL(geoUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 12000
                     setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
