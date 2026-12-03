@@ -53,6 +53,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
 
@@ -78,6 +79,7 @@ class MainActivity : Activity() {
     private var activeRideId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private val alertedRideIds = mutableSetOf<String>()
+    private var registeredFcmToken: String? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(238, 184, 75)
@@ -517,6 +519,7 @@ class MainActivity : Activity() {
                 pendingRidesListener?.remove()
                 ridesContainer.removeAllViews()
             } else {
+                registerDriverFcmToken(driverRef)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
@@ -531,6 +534,26 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun registerDriverFcmToken(driverRef: com.google.firebase.firestore.DocumentReference) {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (token.isBlank() || token == registeredFcmToken) return@addOnSuccessListener
+                driverRef.update(
+                    mapOf(
+                        "fcmTokens" to FieldValue.arrayUnion(token),
+                        "fcmTokenUpdatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).addOnSuccessListener {
+                    registeredFcmToken = token
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Bildirim kaydı yapılamadı: ${error.localizedMessage}"
+                }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Bildirim anahtarı alınamadı: ${error.localizedMessage}"
+            }
     }
 
     private fun toggleDriverOnline() {

@@ -41,7 +41,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (driverApproved(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["isOnline", "location", "locationUpdatedAt"])
+            .hasOnly(["isOnline", "location", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
           && request.resource.data.isOnline is bool);
       allow delete: if isAdmin();
     }
@@ -53,7 +53,7 @@ service cloud.firestore {
         && request.resource.data.driverId == null
         && request.resource.data.keys().hasOnly([
           "customerId", "pickup", "destination", "customerPhone",
-          "distanceKm", "estimatedFare", "status", "driverId", "createdAt"
+          "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt"
         ]);
       allow read: if signedIn() && (
         resource.data.customerId == request.auth.uid

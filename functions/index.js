@@ -1,0 +1,73 @@
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
+
+initializeApp();
+
+exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
+  { document: "rideRequests/{rideId}" },
+  async (event) => {
+    const ride = event.data?.data();
+    if (!ride || ride.status !== "pending") return;
+
+    const db = getFirestore();
+    const driversSnapshot = await db.collection("drivers")
+      .where("isOnline", "==", true)
+      .get();
+
+    const rideId = event.params.rideId;
+    const destination = String(ride.destination || "Belirtilmedi");
+    const fare = Number(ride.estimatedFare || 0);
+    const distanceKm = Number(ride.distanceKm || 0);
+    const sends = [];
+
+    for (const driverDoc of driversSnapshot.docs) {
+      const driver = driverDoc.data();
+      if (driver.approvalStatus !== "approved") continue;
+      const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
+      for (let i = 0; i < tokens.length; i += 500) {
+        const batch = tokens.slice(i, i + 500);
+        sends.push(getMessaging().sendEachForMulticast({
+          tokens: batch,
+          notification: {
+            title: "Yeni taksi çağrısı",
+            body: destination + " • " + distanceKm.toFixed(1) + " km • " + fare + " TL"
+          },
+          data: {
+            rideId: String(rideId),
+            destination,
+            estimatedFare: String(fare),
+            distanceKm: String(distanceKm),
+            title: "Yeni taksi çağrısı",
+            body: "Yeni müşteri çağrısı: " + destination
+          },
+          android: {
+            priority: "high",
+            notification: {
+              channelId: "mezitli_new_ride_alerts",
+              sound: "default",
+              priority: "max",
+              visibility: "public"
+            }
+          }
+        }).then(async (response) => {
+          const invalid = [];
+          response.responses.forEach((result, index) => {
+            const code = result.error?.code || "";
+            if (!result.success && (
+              code === "messaging/registration-token-not-registered" ||
+              code === "messaging/invalid-registration-token"
+            )) invalid.push(batch[index]);
+          });
+          if (invalid.length) {
+            await driverDoc.ref.update({
+              fcmTokens: FieldValue.arrayRemove(...invalid)
+            });
+          }
+        }));
+      }
+    }
+    await Promise.all(sends);
+  }
+);
