@@ -1090,9 +1090,8 @@ class MainActivity : Activity() {
     private fun showCustomerCancelledRideBanner(
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
-        // Remove every passenger marker so a stale pending/active marker cannot remain visible.
-        customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
-        customerMarkers.clear()
+        // Remove this cancelled passenger marker and route, but preserve other waiting calls.
+        customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
         activeCustomerPhone = ""
@@ -1119,6 +1118,7 @@ class MainActivity : Activity() {
         activeRideContainer.addView(banner, LinearLayout.LayoutParams(-1, -2))
         firebaseStatus.text = "YOLCULUK İPTAL EDİLDİ — müşteri konumu ve rota temizlendi."
         activeRideId = null
+        lastDriverLocation?.let { mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude)) }
         mapView?.invalidate()
     }
 
