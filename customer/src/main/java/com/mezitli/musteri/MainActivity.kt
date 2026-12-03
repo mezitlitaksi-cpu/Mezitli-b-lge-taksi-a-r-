@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
+    private lateinit var cancelRideButton: Button
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
@@ -254,6 +255,19 @@ class MainActivity : Activity() {
         }
         sheet.addView(rideStatusLabel)
 
+        cancelRideButton = Button(this).apply {
+            text = "YOLCULUĞU İPTAL ET"
+            textSize = 13f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(170, 48, 53), 12)
+            visibility = View.GONE
+            setOnClickListener { confirmCustomerCancellation() }
+        }
+        sheet.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            topMargin = dp(8)
+        })
+
         val sheetScroll = android.widget.ScrollView(this).apply {
             isFillViewport = false
             clipToPadding = false
@@ -410,19 +424,33 @@ class MainActivity : Activity() {
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val rideStatus = snapshot.getString("status")
                     when (rideStatus) {
-                        "pending" -> rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
-                        "accepted" -> rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
-                        "arrived" -> rideStatusLabel.text = "Sürücün geldi."
-                        "inProgress" -> rideStatusLabel.text = "Yolculuğun başladı."
+                        "pending" -> {
+                            rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
+                            cancelRideButton.visibility = View.VISIBLE
+                        }
+                        "accepted" -> {
+                            rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
+                            cancelRideButton.visibility = View.VISIBLE
+                        }
+                        "arrived" -> {
+                            rideStatusLabel.text = "Sürücün geldi."
+                            cancelRideButton.visibility = View.VISIBLE
+                        }
+                        "inProgress" -> {
+                            rideStatusLabel.text = "Yolculuğun başladı."
+                            cancelRideButton.visibility = View.VISIBLE
+                        }
                         "completed" -> {
                             rideStatusLabel.text = "Yolculuk tamamlandı."
+                            cancelRideButton.visibility = View.GONE
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
                             rideListener?.remove()
                         }
                         "cancelled" -> {
-                            rideStatusLabel.text = "Çağrı iptal edildi."
+                            rideStatusLabel.text = "Yolculuk iptal edildi."
+                            cancelRideButton.visibility = View.GONE
                             currentRideId = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
@@ -437,6 +465,35 @@ class MainActivity : Activity() {
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
             }
+    }
+
+    private fun confirmCustomerCancellation() {
+        val rideId = currentRideId ?: return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Yolculuğu iptal et")
+            .setMessage("Taksi çağrısını veya devam eden yolculuğu iptal etmek istiyor musun?")
+            .setNegativeButton("GERİ DÖN", null)
+            .setPositiveButton("EVET, İPTAL ET") { _, _ ->
+                cancelRideButton.isEnabled = false
+                rideStatusLabel.text = "Yolculuk iptal ediliyor..."
+                FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+                    .update(
+                        mapOf(
+                            "status" to "cancelled",
+                            "cancelledAt" to FieldValue.serverTimestamp(),
+                            "cancelledBy" to "customer"
+                        )
+                    )
+                    .addOnSuccessListener {
+                        rideStatusLabel.text = "Yolculuk iptal edildi."
+                        cancelRideButton.visibility = View.GONE
+                    }
+                    .addOnFailureListener { error ->
+                        cancelRideButton.isEnabled = true
+                        rideStatusLabel.text = "İptal edilemedi: " + (error.localizedMessage ?: "Tekrar deneyin")
+                    }
+            }
+            .show()
     }
 
     private fun updateDriverMarker(location: Map<*, *>?) {
