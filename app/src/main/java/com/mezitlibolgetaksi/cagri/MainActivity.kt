@@ -23,6 +23,8 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Typeface
@@ -44,7 +46,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -81,6 +84,7 @@ class MainActivity : Activity() {
     private var incomingRideRingtone: Ringtone? = null
     private val alertedRideIds = mutableSetOf<String>()
     private val customerMarkers = mutableMapOf<String, Marker>()
+    private var activeRouteLine: Polyline? = null
     private var registeredFcmToken: String? = null
 
     private val lacivert = Color.rgb(12, 15, 20)
@@ -120,7 +124,7 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(240, 245, 245)) }
         mapView = MapView(this).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(XYTileSource("CartoDark", 1, 20, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/", "https://d.basemaps.cartocdn.com/dark_all/")))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(15.5)
@@ -813,6 +817,41 @@ class MainActivity : Activity() {
         incomingRideRingtone = null
     }
 
+    // Draw the real road route from OSRM on the dark map.
+    private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+        Thread {
+            try {
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "MezitliTaksiDriver/1.0")
+                }
+                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+                val root = org.json.JSONObject(body)
+                val routes = root.optJSONArray("routes") ?: return@Thread
+                if (routes.length() == 0) return@Thread
+                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+                val points = ArrayList<GeoPoint>(coordinates.length())
+                for (i in 0 until coordinates.length()) {
+                    val pair = coordinates.getJSONArray(i)
+                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                }
+                runOnUiThread {
+                    activeRouteLine?.let { mapView?.overlays?.remove(it) }
+                    activeRouteLine = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.rgb(0, 205, 190)
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.isAntiAlias = true
+                    }
+                    mapView?.overlays?.add(activeRouteLine)
+                    mapView?.invalidate()
+                }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
@@ -857,6 +896,10 @@ class MainActivity : Activity() {
                         }
                         customerMarkers[ride.id] = marker
                         mapView?.overlays?.add(marker)
+                        if (customerMarkers.size == 1) {
+                            mapView?.controller?.animateTo(marker.position)
+                            mapView?.controller?.setZoom(16.5)
+                        }
                     }
                     val info = TextView(this).apply {
                         text = "Yeni müşteri çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
@@ -907,6 +950,9 @@ class MainActivity : Activity() {
         if (status == "completed" || status == "cancelled") {
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
+            activeRouteLine?.let { mapView?.overlays?.remove(it) }
+            activeRouteLine = null
+            mapView?.invalidate()
             return
         }
         activeRideContainer.visibility = View.VISIBLE
@@ -918,7 +964,15 @@ class MainActivity : Activity() {
         val destinationPoint = snapshot.get("destinationLocation") as? Map<*, *>
         val destinationLat = (destinationPoint?.get("latitude") as? Number)?.toDouble()
         val destinationLon = (destinationPoint?.get("longitude") as? Number)?.toDouble()
-        val fare = (snapshot.get("estimatedFare") as? Number)?.toInt()
+        if (lat != null && lon != null && destinationLat != null && destinationLon != null) {
+            drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
+            val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView).apply {
+                title = "Yolcunun alış konumu"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
+            pickupMarker.position = GeoPoint(lat, lon)
+            mapView?.invalidate()
+        }
         val distanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
         val title = TextView(this).apply {
             text = "AKTİF YOLCULUK"
