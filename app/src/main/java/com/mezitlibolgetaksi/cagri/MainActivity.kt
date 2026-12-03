@@ -1124,6 +1124,37 @@ class MainActivity : Activity() {
                 }
             }, genislik(MATCH, dp(50), dp(7)))
         }
+        activeRideContainer.addView(Button(this).apply {
+            text = "YOLCULUĞU İPTAL ET"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = arkaPlan(kirmizi, 13)
+            setOnClickListener { confirmDriverCancellation(rideRef) }
+        }, genislik(MATCH, dp(48), dp(2)))
+    }
+
+    private fun confirmDriverCancellation(
+        rideRef: com.google.firebase.firestore.DocumentReference
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle("Yolculuğu iptal et")
+            .setMessage("Bu yolculuğu iptal etmek istediğine emin misin? Müşteriye iptal bilgisi gönderilecek.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("EVET, İPTAL ET") { _, _ ->
+                firebaseStatus.text = "Yolculuk iptal ediliyor..."
+                rideRef.update(
+                    mapOf(
+                        "status" to "cancelled",
+                        "cancelledAt" to FieldValue.serverTimestamp(),
+                        "cancelledBy" to "driver"
+                    )
+                ).addOnSuccessListener {
+                    firebaseStatus.text = "Yolculuk iptal edildi. Müşteriye bilgi verildi."
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Yolculuk iptal edilemedi: " + (error.localizedMessage ?: "Tekrar deneyin")
+                }
+            }
+            .show()
     }
 
     private fun markDriverArrived(
