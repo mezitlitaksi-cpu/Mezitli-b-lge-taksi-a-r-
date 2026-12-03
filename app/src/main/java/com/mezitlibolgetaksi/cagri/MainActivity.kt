@@ -89,6 +89,9 @@ class MainActivity : Activity() {
     private var activeRouteLine: Polyline? = null
     private var registeredFcmToken: String? = null
     private var nightMapMode = false
+    private var activeCustomerPhone = ""
+    private lateinit var activeCallAction: TextView
+    private lateinit var activeMessageAction: TextView
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(0, 190, 177)
@@ -205,6 +208,47 @@ class MainActivity : Activity() {
         topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(116), dp(42)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
+        })
+
+        val contactActions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = rounded(Color.WHITE, 16)
+            elevation = dp(8).toFloat()
+            visibility = View.GONE
+        }
+        activeCallAction = TextView(this).apply {
+            text = "☎"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(25, 118, 255))
+            contentDescription = "Müşteriyi ara"
+            setOnClickListener {
+                if (activeCustomerPhone.isNotBlank()) {
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", activeCustomerPhone, null)))
+                }
+            }
+        }
+        activeMessageAction = TextView(this).apply {
+            text = "✉"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(0, 157, 145))
+            contentDescription = "Müşteriye mesaj gönder"
+            setOnClickListener {
+                if (activeCustomerPhone.isNotBlank()) {
+                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", activeCustomerPhone, null)))
+                }
+            }
+        }
+        contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(44), dp(44)))
+        contactActions.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(225, 231, 233))
+        }, LinearLayout.LayoutParams(dp(30), dp(1)))
+        contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(44), dp(44)))
+        root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(78), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
@@ -987,6 +1031,10 @@ class MainActivity : Activity() {
         if (status == "completed" || status == "cancelled") {
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
+            activeCustomerPhone = ""
+            if (::activeCallAction.isInitialized) {
+                (activeCallAction.parent as? View)?.visibility = View.GONE
+            }
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
             mapView?.invalidate()
@@ -1044,23 +1092,17 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, dp(8))
         })
         val phone = snapshot.getString("customerPhone").orEmpty()
+        activeCustomerPhone = phone
+        if (::activeCallAction.isInitialized) {
+            (activeCallAction.parent as? View)?.visibility =
+                if (phone.isNotBlank()) View.VISIBLE else View.GONE
+        }
         activeRideContainer.addView(TextView(this).apply {
             text = if (phone.isNotBlank()) "Müşteri telefonu: $phone" else "Müşteri telefonu kayıtlı değil"
             textSize = 14f
             setTextColor(if (phone.isNotBlank()) Color.rgb(24, 31, 38) else Color.rgb(166, 83, 20))
             setPadding(0, dp(4), 0, dp(7))
         })
-        if (phone.isNotBlank()) {
-            activeRideContainer.addView(Button(this).apply {
-                text = "MÜŞTERİYİ ARA"
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = arkaPlan(Color.rgb(39, 125, 82), 13)
-                setOnClickListener {
-                    startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))
-                }
-            }, genislik(MATCH, dp(46), dp(7)))
-        }
         if (lat != null && lon != null) {
             activeRideContainer.addView(Button(this).apply {
                 text = if (status == "inProgress" && destinationLat != null && destinationLon != null) "GİDİLECEK YERE NAVİGASYON" else "ALIŞ NOKTASINA NAVİGASYON"
