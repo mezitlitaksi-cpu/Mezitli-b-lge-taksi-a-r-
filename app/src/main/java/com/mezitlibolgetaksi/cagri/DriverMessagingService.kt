@@ -31,9 +31,26 @@ class DriverMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.notification?.title ?: message.data["title"] ?: "Yeni taksi çağrısı"
-        val body = message.notification?.body ?: message.data["body"] ?: "Yeni müşteri çağrısı var."
-        showRideNotification(title, body, message.data["rideId"])
+        val rideId = message.data["rideId"] ?: return
+        val title = message.data["title"] ?: "Yeni taksi çağrısı"
+        val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
+
+        // FCM teslimatı gecikebilir. Bildirimi göstermeden hemen önce çağrının
+        // hâlâ beklemede olduğunu Firestore'dan doğrula.
+        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .get()
+            .addOnSuccessListener { ride ->
+                val manager = getSystemService(NotificationManager::class.java)
+                if (ride.exists() && ride.getString("status") == "pending") {
+                    showRideNotification(title, body, rideId)
+                } else {
+                    manager.cancel(rideId.hashCode())
+                }
+            }
+            .addOnFailureListener {
+                // Durum doğrulanamıyorsa eski/iptal edilmiş çağrı için bildirim gösterme.
+                getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+            }
     }
 
     private fun showRideNotification(title: String, body: String, rideId: String?) {
