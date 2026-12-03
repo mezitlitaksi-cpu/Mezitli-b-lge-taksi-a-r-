@@ -809,7 +809,7 @@ class MainActivity : Activity() {
                 }
                 val target = Location("pickup").apply { latitude = lat; longitude = lon }
                 val distance = current.distanceTo(target)
-                if (distance > 30f) {
+                if (distance > 100f) {
                     firebaseStatus.text = "Alış noktasında değilsin. Kalan mesafe: " + distance.toInt() + " m."
                     return@actionButton
                 }
