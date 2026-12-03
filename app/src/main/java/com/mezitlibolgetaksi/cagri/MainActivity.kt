@@ -94,11 +94,8 @@ class MainActivity : Activity() {
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
 
-        window.statusBarColor = Color.rgb(247, 250, 251)
-        window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        val d = resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(this).apply {
                 text = value
@@ -106,18 +103,22 @@ class MainActivity : Activity() {
                 setTextColor(color)
                 if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-        fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
-            GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = dp(radius).toFloat()
-                if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
-            }
-        val ink = Color.rgb(24, 39, 51)
-        val muted = Color.rgb(111, 128, 139)
-        val teal = Color.rgb(0, 166, 153)
-        val pale = Color.rgb(239, 247, 247)
+        fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+        val accent = Color.rgb(0, 157, 145)
+        val ink = Color.rgb(24, 31, 38)
+        val secondary = Color.rgb(113, 124, 133)
         val white = Color.WHITE
+        val pale = Color.rgb(231, 247, 245)
+        window.statusBarColor = white
+        window.navigationBarColor = white
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         Configuration.getInstance().userAgentValue = packageName
+
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(240, 245, 245)) }
         mapView = MapView(this).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -129,124 +130,123 @@ class MainActivity : Activity() {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
         mapView?.overlays?.add(myLocationOverlay)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(245, 248, 249)) }
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(13), dp(15), dp(13))
-            background = rounded(white, 22)
-            elevation = dp(9).toFloat()
+            setPadding(dp(13), dp(10), dp(12), dp(10))
+            background = rounded(white, 20)
+            elevation = dp(8).toFloat()
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("MERSİN TAKSİ", 17f, ink, true))
-        brand.addView(text("SÜRÜCÜ PLATFORMU", 9f, muted, true).apply {
-            letterSpacing = .13f
-            setPadding(0, dp(3), 0, 0)
+        val brandMark = TextView(this).apply {
+            text = "M"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(white)
+            background = rounded(accent, 14)
+        }
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, dp(7), 0)
+        }
+        brand.addView(text("Mezitli Bölge Taksi", 14f, ink, true))
+        brand.addView(text("SÜRÜCÜ UYGULAMASI", 8f, secondary, true).apply {
+            letterSpacing = .09f
+            setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        topBar.addView(text("S", 16f, teal, true).apply {
-            gravity = Gravity.CENTER
-            background = rounded(pale, 24)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        onlineButton = Button(this).apply {
+            text = "BAĞLANIYOR"
+            textSize = 10f
+            isAllCaps = false
+            isEnabled = false
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(white)
+            background = rounded(accent, 13)
+            setOnClickListener { toggleDriverOnline() }
+        }
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(116), dp(42)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(14), dp(12), dp(14), 0)
+            setMargins(dp(11), dp(10), dp(11), 0)
         })
-        root.addView(text("MERSİN  •  CANLI HARİTA", 10f, ink, true).apply {
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(white, 18)
-            elevation = dp(5).toFloat()
-        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(82)
+
+        firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(white, 13)
+            elevation = dp(4).toFloat()
+        }
+        root.addView(firebaseStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(76)
         })
+
         val locate = TextView(this).apply {
             text = "⌖"
             textSize = 26f
             gravity = Gravity.CENTER
             setTextColor(ink)
-            background = rounded(white, 28)
-            elevation = dp(8).toFloat()
+            background = rounded(white, 17)
+            elevation = dp(7).toFloat()
             setOnClickListener { centerOnDriverLocation() }
             contentDescription = "Konumuma git"
         }
-        root.addView(locate, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.END or Gravity.BOTTOM)
-            .apply { setMargins(0, 0, dp(18), dp(440)) })
+        root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
+            setMargins(0, 0, dp(16), dp(310))
+        })
 
-        val panel = LinearLayout(this).apply {
+        val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(19), dp(17), dp(19), dp(18))
+            setPadding(dp(17), dp(13), dp(17), dp(15))
             background = GradientDrawable().apply {
                 setColor(white)
-                cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(),
-                    dp(28).toFloat(), 0f, 0f, 0f, 0f)
+                cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
+                    dp(25).toFloat(), 0f, 0f, 0f, 0f)
             }
             elevation = dp(18).toFloat()
         }
-        val handle = View(this).apply { background = rounded(Color.rgb(218, 227, 229), 5) }
-        panel.addView(handle, LinearLayout.LayoutParams(dp(40), dp(4)).apply {
-            gravity = Gravity.CENTER
-            bottomMargin = dp(15)
-        })
-        panel.addView(text("Merhaba, sürücü", 21f, ink, true))
-        panel.addView(text("Çalışma durumunu yönet ve yeni yolculukları takip et.", 12f, muted).apply {
-            setPadding(0, dp(4), 0, dp(14))
-        })
-        val statusCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(13), dp(15), dp(13))
-            background = rounded(Color.rgb(246, 249, 250), 18)
-        }
-        statusCard.addView(text("SÜRÜŞ DURUMUN", 10f, muted, true))
-        firebaseStatus = text("Bağlantı hazırlanıyor...", 12f, ink).apply {
-            setPadding(0, dp(5), 0, dp(10))
-        }
-        statusCard.addView(firebaseStatus)
-        onlineButton = Button(this).apply {
-            text = "BAĞLANIYOR..."
-            isAllCaps = false
-            isEnabled = false
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(white)
-            background = rounded(teal, 15)
-        }
-        statusCard.addView(onlineButton, LinearLayout.LayoutParams(-1, dp(54)))
-        onlineButton.setOnClickListener { toggleDriverOnline() }
-        panel.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(12)
-        })
-        val requestCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(14), dp(15), dp(13))
-            background = rounded(white, 18, Color.rgb(229, 237, 239))
-        }
-        val requestHeader = LinearLayout(this).apply {
+        val dockHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        requestHeader.addView(text("YENİ YOLCULUKLAR", 11f, ink, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        requestHeader.addView(text("CANLI TALEPLER", 9f, teal, true).apply {
-            setPadding(dp(9), dp(6), dp(9), dp(6))
-            background = rounded(pale, 14)
+        val handle = View(this).apply { background = rounded(Color.rgb(215, 223, 225), 4) }
+        dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+            rightMargin = dp(10)
         })
-        requestCard.addView(requestHeader)
+        dockHeader.addView(text("Yolculuk talepleri", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(text("CANLI", 9f, accent, true).apply {
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+            background = rounded(pale, 10)
+        })
+        dock.addView(dockHeader)
+        dock.addView(text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
+            setPadding(0, dp(5), 0, dp(12))
+        })
+
+        val requestsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(11), dp(13), dp(10))
+            background = rounded(Color.rgb(246, 249, 249), 16)
+        }
+        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, secondary, true))
         ridesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(7), 0, 0)
         }
-        requestCard.addView(ridesContainer)
-        panel.addView(requestCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(11)
+        requestsCard.addView(ridesContainer)
+        dock.addView(requestsCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(9)
         })
+
         activeRideContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(14), dp(15), dp(13))
-            background = rounded(Color.rgb(235, 248, 246), 18)
+            setPadding(dp(13), dp(11), dp(13), dp(10))
+            background = rounded(Color.rgb(231, 247, 245), 16)
             visibility = View.GONE
         }
-        panel.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
+        dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
+
         numara = text("", 1f, ink)
         musteri = text("", 1f, ink)
         durum = text("", 1f, ink)
@@ -257,18 +257,18 @@ class MainActivity : Activity() {
         durum.visibility = View.GONE
         musteriAra.visibility = View.GONE
         mesajGonder.visibility = View.GONE
-        val scroll = ScrollView(this).apply {
+
+        val dockScroll = ScrollView(this).apply {
             isFillViewport = false
             clipToPadding = false
-            addView(panel)
+            addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, dp(420), Gravity.BOTTOM)
-            .apply { setMargins(dp(9), 0, dp(9), dp(7)) })
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM))
         setContentView(root)
+
         startFirebaseDriver()
         ensureLocationPermission()
-
         CallState.onChanged = { runOnUiThread { ekraniGuncelle() } }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
