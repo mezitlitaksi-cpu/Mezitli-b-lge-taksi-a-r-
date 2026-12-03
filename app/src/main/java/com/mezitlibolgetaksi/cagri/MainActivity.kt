@@ -966,7 +966,35 @@ class MainActivity : Activity() {
                 ).addOnSuccessListener {
                     activeRideId = rideRef.id
                     observeActiveRide(rideRef)
-                    firebaseStatus.text = "Çağrı kabul edildi. Müşteri bilgilendirildi."
+                    if (hasLocationPermission()) {
+                        // Kabul anında da son bilinen sürücü konumunu yolculuğa yaz.
+                        startDriverLocationUpdates()
+                        try {
+                            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                            val current = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                            if (current != null) {
+                                rideRef.update(
+                                    mapOf(
+                                        "driverLocation" to mapOf(
+                                            "latitude" to current.latitude,
+                                            "longitude" to current.longitude
+                                        ),
+                                        "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
+                                    )
+                                ).addOnFailureListener { locationError ->
+                                    firebaseStatus.text = "Çağrı kabul edildi; konum müşteriye gönderilemedi: ${locationError.localizedMessage}"
+                                }
+                            } else {
+                                firebaseStatus.text = "Çağrı kabul edildi. Sürücü konumu GPS'ten bekleniyor..."
+                            }
+                        } catch (locationError: Exception) {
+                            firebaseStatus.text = "Çağrı kabul edildi. Konum alınamadı: ${locationError.localizedMessage}"
+                        }
+                    } else {
+                        firebaseStatus.text = "Çağrı kabul edildi. Müşteriye konum göndermek için konum izni gerekli."
+                        ensureLocationPermission()
+                    }
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
                 }
