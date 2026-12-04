@@ -79,6 +79,7 @@ class MainActivity : Activity() {
     private var lastDriverLocation: Location? = null
     private var driverDocListener: ListenerRegistration? = null
     private var pendingRidesListener: ListenerRegistration? = null
+    private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
@@ -620,6 +621,7 @@ class MainActivity : Activity() {
                     stopDriverLocationUpdates()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
+                    pendingRideListeningStartedAtMillis = null
                     ridesContainer.removeAllViews()
                 }
             }
@@ -986,6 +988,8 @@ class MainActivity : Activity() {
 
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
+        // Only show calls created after this driver session became online.
+        pendingRideListeningStartedAtMillis = System.currentTimeMillis()
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
             .addSnapshotListener { snapshot, error ->
@@ -994,7 +998,11 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
-                val documents = snapshot?.documents.orEmpty()
+                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: System.currentTimeMillis()
+                val documents = snapshot?.documents.orEmpty().filter { ride ->
+                    val createdAt = ride.getTimestamp("createdAt")
+                    createdAt != null && createdAt.toDate().time >= listeningStartedAt
+                }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
                     val removedPendingIds = pendingRideIds - currentPendingIds
