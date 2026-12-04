@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
     private var lastDriverCancellationNotifiedId: String? = null
+    private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
@@ -872,7 +873,11 @@ class MainActivity : Activity() {
                         }
                         "arrived" -> {
                             driverInfoCard.visibility = View.VISIBLE
-                            rideStatusLabel.text = "Sürücün geldi."
+                            if (lastDriverArrivalNotifiedId != snapshot.id) {
+                                lastDriverArrivalNotifiedId = snapshot.id
+                                showDriverArrivedNotification(snapshot.id)
+                            }
+                            rideStatusLabel.text = "Taksin geldi! Seni bekliyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "inProgress" -> {
@@ -958,7 +963,48 @@ class MainActivity : Activity() {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
 
-        manager.createNotificationChannels(listOf(rejectedChannel, cancelledChannel))
+        val arrivedChannel = NotificationChannel(
+            "driver_arrived_custom_v1",
+            "Taksi adrese ulaştı",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Taksi müşteri alış adresine ulaştığında sesli uyarı"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 300, 150, 300)
+            setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, audio)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        manager.createNotificationChannels(listOf(rejectedChannel, cancelledChannel, arrivedChannel))
+    }
+
+    private fun showDriverArrivedNotification(rideId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+
+        val openApp = PendingIntent.getActivity(
+            this,
+            rideId.hashCode() xor 0x415252,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val message = "Taksin alış adresine ulaştı. Sürücün seni bekliyor."
+        val notification = NotificationCompat.Builder(this, "driver_arrived_custom_v1")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("TAKSİN GELDİ")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        getSystemService(NotificationManager::class.java)
+            .notify(rideId.hashCode() xor 0x415252, notification)
     }
 
     private fun showDriverCancellationNotification(rideId: String, rejected: Boolean) {
