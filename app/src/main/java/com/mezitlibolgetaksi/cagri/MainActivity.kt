@@ -231,17 +231,17 @@ class MainActivity : Activity() {
         })
         incomingRideFlashView = TextView(this).apply {
             text = "●  YENİ YOLCU ÇAĞRISI  ●"
-            textSize = 15f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(Color.rgb(190, 25, 35), 14)
-            elevation = dp(10).toFloat()
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = rounded(Color.rgb(190, 25, 35), 18)
+            elevation = dp(14).toFloat()
             visibility = View.GONE
         }
-        root.addView(incomingRideFlashView, FrameLayout.LayoutParams(-1, dp(46), Gravity.TOP).apply {
-            setMargins(dp(18), dp(76), dp(18), 0)
+        root.addView(incomingRideFlashView, FrameLayout.LayoutParams(-1, dp(70), Gravity.TOP).apply {
+            setMargins(dp(14), dp(158), dp(14), 0)
         })
 
         val contactActions = LinearLayout(this).apply {
@@ -1026,19 +1026,25 @@ class MainActivity : Activity() {
         }
         startIncomingRideFlash()
         try {
-            // Uygulamaya özel, tok ve aralıklı elektronik çağrı sesi.
+            // Daha yüksek algılanan ses seviyeli, kısa ve şık üç notalı çağrı melodisi.
             val sampleRate = 44100
-            val sampleCount = sampleRate * 1200 / 1000
+            val sampleCount = sampleRate * 1800 / 1000
             val samples = ShortArray(sampleCount)
+            val notes = doubleArrayOf(523.25, 659.25, 783.99, 659.25, 987.77, 783.99)
+            val noteDuration = 0.30
             for (i in samples.indices) {
                 val t = i.toDouble() / sampleRate
-                val pulse = if ((t % 0.60) < 0.43) 1.0 else 0.0
-                val fadeIn = (t / 0.035).coerceIn(0.0, 1.0)
-                val fadeOut = ((1.20 - t) / 0.045).coerceIn(0.0, 1.0)
-                val wave = kotlin.math.sin(2.0 * Math.PI * 146.0 * t) * 0.55 +
-                    kotlin.math.sin(2.0 * Math.PI * 220.0 * t) * 0.30 +
-                    kotlin.math.sin(2.0 * Math.PI * 293.0 * t) * 0.15
-                val value = (wave * pulse * fadeIn * fadeOut * 19000.0).toInt()
+                val cycleTime = t % 1.80
+                val noteIndex = (cycleTime / noteDuration).toInt().coerceIn(0, notes.lastIndex)
+                val localTime = cycleTime - noteIndex * noteDuration
+                val noteFadeIn = (localTime / 0.018).coerceIn(0.0, 1.0)
+                val noteFadeOut = ((noteDuration - localTime) / 0.055).coerceIn(0.0, 1.0)
+                val envelope = noteFadeIn * noteFadeOut
+                val frequency = notes[noteIndex]
+                val fundamental = kotlin.math.sin(2.0 * Math.PI * frequency * t)
+                val harmonic = kotlin.math.sin(2.0 * Math.PI * frequency * 2.0 * t) * 0.22
+                val shimmer = kotlin.math.sin(2.0 * Math.PI * frequency * 3.0 * t) * 0.07
+                val value = ((fundamental + harmonic + shimmer) * envelope * 26500.0).toInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 samples[i] = value.toShort()
             }
