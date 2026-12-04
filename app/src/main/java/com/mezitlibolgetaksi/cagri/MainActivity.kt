@@ -157,7 +157,9 @@ class MainActivity : Activity() {
             setAlignBottom(true)
             setAlignRight(false)
         })
-        root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(mapView, FrameLayout.LayoutParams(-1, -1).apply {
+            topMargin = dp(72)
+        })
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
