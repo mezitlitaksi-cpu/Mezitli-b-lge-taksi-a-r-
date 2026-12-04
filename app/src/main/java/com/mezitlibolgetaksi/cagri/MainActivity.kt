@@ -96,6 +96,8 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
+    private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private var incomingRideAudioTrack: AudioTrack? = null
@@ -1495,20 +1497,20 @@ class MainActivity : Activity() {
     }
 
     // Sürücü alış noktasına 100 metre yaklaştığında "ULAŞTI" aşamasını görünür yap.
+    // Bu işaret yerel tutulur; Firestore kuralları sürücünün bu ek alanı yazmasına izin vermez.
     private fun checkPickupArrivalProximity(rideId: String, location: Location) {
+        if (locallyArrivalReadyRideId == rideId) return
         val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
         rideRef.get().addOnSuccessListener { snapshot ->
-            if (!snapshot.exists() || snapshot.getString("status") != "accepted" ||
-                snapshot.getBoolean("driverNearPickup") == true) return@addOnSuccessListener
+            if (!snapshot.exists() || snapshot.getString("status") != "accepted") return@addOnSuccessListener
             val pickup = snapshot.get("pickup") as? Map<*, *> ?: return@addOnSuccessListener
             val pickupLat = (pickup["latitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
             val pickupLon = (pickup["longitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
             val distance = FloatArray(1)
             Location.distanceBetween(location.latitude, location.longitude, pickupLat, pickupLon, distance)
-            if (distance[0] <= 100f) {
-                rideRef.update(
-                    mapOf("driverNearPickup" to true, "driverNearPickupAt" to FieldValue.serverTimestamp())
-                )
+            if (distance[0] <= 100f && locallyArrivalReadyRideId != rideId) {
+                locallyArrivalReadyRideId = rideId
+                renderActiveRide(snapshot, rideRef)
             }
         }
     }
@@ -1660,7 +1662,7 @@ class MainActivity : Activity() {
 
         when (status) {
             "accepted" -> {
-                if (snapshot.getBoolean("driverNearPickup") == true) {
+                if (snapshot.getBoolean("driverNearPickup") == true || locallyArrivalReadyRideId == rideRef.id) {
                     addSwipeAction(activeRideContainer, "ULAŞTI", Color.rgb(0, 157, 145), completionThreshold = 60) {
                         markDriverArrived(rideRef, lat, lon)
                     }
