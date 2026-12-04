@@ -718,6 +718,15 @@ class MainActivity : Activity() {
 
     private fun listenForCompletedRideSummary(uid: String) {
         completedRidesSummaryListener?.remove()
+        // İlk kurulumdan önceki yolculuklar başlangıç toplamına dahil edilmez.
+        // Başlangıç zamanı cihazda saklanır; sonraki açılışlarda değişmez.
+        val summaryPrefs = getSharedPreferences("driver_ride_summary", MODE_PRIVATE)
+        val baselineKey = "start_at_$uid"
+        val summaryStartAt = summaryPrefs.getLong(baselineKey, 0L).let { saved ->
+            if (saved > 0L) saved else System.currentTimeMillis().also { startAt ->
+                summaryPrefs.edit().putLong(baselineKey, startAt).apply()
+            }
+        }
         completedRidesSummaryListener = FirebaseFirestore.getInstance()
             .collection("rideRequests")
             .whereEqualTo("driverId", uid)
@@ -726,8 +735,9 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Yolculuk toplamları alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
-                val completed = snapshot?.documents.orEmpty().filter {
-                    it.getString("status") == "completed"
+                val completed = snapshot?.documents.orEmpty().filter { ride ->
+                    val completedAt = ride.getDate("completedAt")?.time ?: 0L
+                    ride.getString("status") == "completed" && completedAt >= summaryStartAt
                 }
                 val totalFare = completed.sumOf {
                     (it.get("estimatedFare") as? Number)?.toLong() ?: 0L
