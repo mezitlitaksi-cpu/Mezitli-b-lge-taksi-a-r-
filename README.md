@@ -1,1 +1,0 @@
-# Mezitli-b-lge-taksi-a-r-
