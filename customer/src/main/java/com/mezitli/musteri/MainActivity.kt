@@ -196,19 +196,9 @@ class MainActivity : Activity() {
             background = rounded(surface, 20)
             elevation = dp(8).toFloat()
         }
-        val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = false
-            setPadding(0, 0, 0, 0)
-            background = rounded(surface, 16)
-            clipToOutline = true
-            contentDescription = "Sürücü profil fotoğrafı"
-        }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(54), dp(54)))
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, 0, 0)
+            setPadding(0, 0, 0, 0)
         }
         brandText.addView(label("Mersin Yolcu", 15f, ink, true))
         brandText.addView(label("MERSİN  •  7/24", 9f, secondary, true).apply {
@@ -873,12 +863,12 @@ class MainActivity : Activity() {
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "accepted" -> {
-                            driverInfoCard.visibility = View.VISIBLE
+                            driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "arrived" -> {
-                            driverInfoCard.visibility = View.VISIBLE
+                            driverInfoCard.visibility = View.GONE
                             if (lastDriverArrivalNotifiedId != snapshot.id) {
                                 lastDriverArrivalNotifiedId = snapshot.id
                                 showDriverArrivedNotification(snapshot.id)
