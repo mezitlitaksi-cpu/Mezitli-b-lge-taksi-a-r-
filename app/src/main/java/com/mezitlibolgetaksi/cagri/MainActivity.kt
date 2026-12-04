@@ -1728,9 +1728,8 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     background = arkaPlan(Color.WHITE, 26)
                     setPadding(dp(22), dp(22), dp(22), dp(18))
-
                     addView(TextView(this@MainActivity).apply {
-                        text = "✓  YOLCULUK SONLANDIRILDI"
+                        text = "YOLCULUK SONLANDIRILDI"
                         textSize = 15f
                         gravity = Gravity.CENTER
                         letterSpacing = 0.035f
@@ -1738,21 +1737,18 @@ class MainActivity : Activity() {
                         setTextColor(turquoise)
                         setPadding(0, 0, 0, dp(18))
                     }, LinearLayout.LayoutParams(MATCH, -2))
-
                     addView(View(this@MainActivity).apply {
                         setBackgroundColor(Color.rgb(220, 242, 241))
                     }, LinearLayout.LayoutParams(MATCH, dp(2)))
-
                     addView(TextView(this@MainActivity).apply {
-                        text = "Müşteriden Alınacak Ücret"
-                        textSize = 17f
+                        text = "MÜŞTERİDEN ALINACAK ÜCRET"
+                        textSize = 13f
                         gravity = Gravity.CENTER
-                        letterSpacing = 0.01f
-                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        setTextColor(Color.rgb(29, 48, 58))
-                        setPadding(0, dp(20), 0, dp(8))
+                        letterSpacing = 0.06f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.rgb(54, 135, 127))
+                        setPadding(0, dp(22), 0, dp(8))
                     }, LinearLayout.LayoutParams(MATCH, -2))
-
                     addView(TextView(this@MainActivity).apply {
                         text = fareText
                         textSize = 42f
@@ -1761,13 +1757,11 @@ class MainActivity : Activity() {
                         setTextColor(Color.rgb(10, 31, 43))
                         setPadding(0, dp(4), 0, dp(10))
                     }, LinearLayout.LayoutParams(MATCH, -2))
-
                     addView(View(this@MainActivity).apply {
                         background = arkaPlan(turquoise, 4)
                     }, LinearLayout.LayoutParams(dp(112), dp(4)).apply {
                         gravity = Gravity.CENTER
                     })
-
                     addView(TextView(this@MainActivity).apply {
                         text = "Ücreti kontrol ettikten sonra onaylayabilirsin."
                         textSize = 12f
