@@ -1841,47 +1841,41 @@ class MainActivity : Activity() {
 
     private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         val uid = driverUid ?: return
-        AlertDialog.Builder(this)
-            .setTitle("Müşteri çağrısını kabul et")
-            .setMessage("Bu yolculuğu kabul etmek istiyor musun?")
-            .setNegativeButton("VAZGEÇ", null)
-            .setPositiveButton("KABUL ET") { _, _ ->
-                rideRef.update(
-                    mapOf(
-                        "driverId" to uid,
-                        "status" to "accepted",
-                        "acceptedAt" to FieldValue.serverTimestamp()
-                    )
-                ).addOnSuccessListener {
-                    stopIncomingRideRingtone()
-                    activeRideId = rideRef.id
-                    observeActiveRide(rideRef)
+        firebaseStatus.text = "Yolculuk kabul ediliyor..."
+        rideRef.update(
+            mapOf(
+                "driverId" to uid,
+                "status" to "accepted",
+                "acceptedAt" to FieldValue.serverTimestamp(),
+                "driverNearPickup" to false
+            )
+        ).addOnSuccessListener {
+            stopIncomingRideRingtone()
+            activeRideId = rideRef.id
+            observeActiveRide(rideRef)
 
-                    // Start/continue GPS updates after the ride is assigned, then publish
-                    // the freshest available fix immediately instead of waiting for a later tick.
-                    startDriverLocationUpdates()
-                    val currentFix = try {
-                        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-                        val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
-                        val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
-                        listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
-                    } catch (_: SecurityException) {
-                        lastDriverLocation
-                    } catch (_: Exception) {
-                        lastDriverLocation
-                    }
-                    if (currentFix != null) {
-                        lastDriverLocation = currentFix
-                        sendDriverLocationToRide(rideRef.id, currentFix)
-                        firebaseStatus.text = "Çağrı kabul edildi. Canlı konum müşteriye gönderiliyor."
-                    } else {
-                        firebaseStatus.text = "Çağrı kabul edildi. GPS konumu bekleniyor; konum alınır alınmaz müşteriye gönderilecek."
-                    }
-                }.addOnFailureListener { error ->
-                    firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
-                }
+            // Kabul sonrası ilk aktif aşama alış konumuna navigasyondur.
+            startDriverLocationUpdates()
+            val currentFix = try {
+                val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
+                val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
+                listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
+            } catch (_: SecurityException) {
+                lastDriverLocation
+            } catch (_: Exception) {
+                lastDriverLocation
             }
-            .show()
+            if (currentFix != null) {
+                lastDriverLocation = currentFix
+                sendDriverLocationToRide(rideRef.id, currentFix)
+                firebaseStatus.text = "Yolculuk kabul edildi. Alış konumuna git aşaması açıldı."
+            } else {
+                firebaseStatus.text = "Yolculuk kabul edildi. Alış konumu için GPS bekleniyor."
+            }
+        }.addOnFailureListener { error ->
+            firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
+        }
     }
 
     private inner class HaritaPaneli : View(this@MainActivity) {
