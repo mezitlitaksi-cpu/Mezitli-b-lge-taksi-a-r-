@@ -842,38 +842,23 @@ class MainActivity : Activity() {
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                profileRef.get()
-                    .addOnSuccessListener { existingProfile ->
-                        val saveTask = if (existingProfile.exists()) {
-                            profileRef.update(
-                                mapOf(
-                                    "displayName" to enteredName,
-                                    "phoneNumber" to enteredPhone
-                                )
-                            )
-                        } else {
-                            profileRef.set(
-                                mapOf(
-                                    "displayName" to enteredName,
-                                    "phoneNumber" to enteredPhone,
-                                    "createdAt" to FieldValue.serverTimestamp()
-                                )
-                            )
-                        }
-                        saveTask
-                            .addOnSuccessListener {
-                                customerName = enteredName
-                                rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
-                                dialog.dismiss()
-                            }
-                            .addOnFailureListener { error ->
-                                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                                phoneInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
-                            }
+                // Tek bir merge yazımı: profil yoksa oluşturur, varsa yalnızca bu iki alanı günceller.
+                profileRef.set(
+                    mapOf(
+                        "displayName" to enteredName,
+                        "phoneNumber" to enteredPhone
+                    ),
+                    com.google.firebase.firestore.SetOptions.merge()
+                )
+                    .addOnSuccessListener {
+                        customerName = enteredName
+                        rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
+                        dialog.dismiss()
                     }
                     .addOnFailureListener { error ->
+                        android.util.Log.e("PassengerRegistration", "users/$uid write failed", error)
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        nameInput.error = "Profil kontrol edilemedi: ${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
+                        phoneInput.error = "Kayıt izni reddedildi: ${error.localizedMessage ?: "Tekrar deneyin"}"
                     }
             }
         }
