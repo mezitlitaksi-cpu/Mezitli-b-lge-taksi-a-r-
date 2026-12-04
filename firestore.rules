@@ -19,14 +19,21 @@ service cloud.firestore {
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(["displayName", "createdAt"])
+        && request.resource.data.keys().hasOnly(["displayName", "phoneNumber", "createdAt"])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
-        && request.resource.data.displayName.size() <= 60;
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.phoneNumber.matches("^05[0-9]{9}$");
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["displayName"]);
+          .hasOnly(["displayName", "phoneNumber"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.phoneNumber.matches("^05[0-9]{9}$");
       allow delete: if isAdmin();
     }
 
