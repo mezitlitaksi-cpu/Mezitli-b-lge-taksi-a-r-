@@ -1,4 +1,5 @@
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { onValueDeleted } = require("firebase-functions/v2/database");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -112,5 +113,23 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
       }
     }
     await Promise.all(sends);
+  }
+);
+
+
+// Realtime Database onDisconnect removes this driver's presence record.
+// This server-side trigger then marks the Firestore driver profile offline.
+exports.markDriverOfflineAfterDisconnect = onValueDeleted(
+  {
+    ref: "/presence/{uid}",
+    instance: "mersin-bc8c1-default-rtdb",
+    region: "us-central1"
+  },
+  async (event) => {
+    const uid = event.params.uid;
+    if (!uid) return;
+    await getFirestore().collection("drivers").doc(uid).update({
+      isOnline: false
+    });
   }
 );
