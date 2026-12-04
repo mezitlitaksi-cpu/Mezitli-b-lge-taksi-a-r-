@@ -33,7 +33,13 @@ class DriverMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val rideId = message.data["rideId"] ?: return
         if (message.data["action"] == "cancelRide") {
+            // Remove the original incoming-call alert, then show a distinct cancellation alert.
             getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+            showRideNotification(
+                "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
+                "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
+                rideId
+            )
             return
         }
         val title = message.data["title"] ?: "Yeni taksi çağrısı"
