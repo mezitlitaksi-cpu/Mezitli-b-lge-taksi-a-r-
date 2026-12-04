@@ -1518,6 +1518,7 @@ class MainActivity : Activity() {
         container: LinearLayout,
         label: String,
         color: Int,
+        completionThreshold: Int = 75,
         onComplete: () -> Unit
     ) {
         val panel = LinearLayout(this).apply {
@@ -1555,7 +1556,7 @@ class MainActivity : Activity() {
             override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
             override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
-                if ((seekBar?.progress ?: 0) >= 75) {
+                if ((seekBar?.progress ?: 0) >= completionThreshold) {
                     // Kaydırma eşiği telefon ekranlarında daha kolay tamamlanır.
                     seekBar?.isEnabled = false
                     onComplete()
@@ -1660,7 +1661,7 @@ class MainActivity : Activity() {
         when (status) {
             "accepted" -> {
                 if (snapshot.getBoolean("driverNearPickup") == true) {
-                    addSwipeAction(activeRideContainer, "ULAŞTI", Color.rgb(0, 157, 145)) {
+                    addSwipeAction(activeRideContainer, "ULAŞTI", Color.rgb(0, 157, 145), completionThreshold = 60) {
                         markDriverArrived(rideRef, lat, lon)
                     }
                 } else {
