@@ -287,7 +287,7 @@ class MainActivity : Activity() {
         })
         contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(108), dp(14), 0)
+            setMargins(0, dp(120), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
