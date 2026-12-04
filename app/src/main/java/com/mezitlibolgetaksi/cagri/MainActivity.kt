@@ -1721,55 +1721,65 @@ class MainActivity : Activity() {
                 }
             }
             "inProgress" -> addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
-                val turquoise = Color.rgb(0, 159, 149)
+                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = arkaPlan(Color.WHITE, 22)
-                    setPadding(dp(22), dp(24), dp(22), dp(18))
+                    background = arkaPlan(Color.WHITE, 26)
+                    setPadding(dp(22), dp(22), dp(22), dp(18))
+
                     addView(TextView(this@MainActivity).apply {
-                        text = "YOLCULUK TAMAMLANDI"
-                        textSize = 18f
+                        text = "✓  YOLCULUK SONLANDIRILDI"
+                        textSize = 15f
                         gravity = Gravity.CENTER
-                        letterSpacing = 0.04f
+                        letterSpacing = 0.035f
                         typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        setTextColor(Color.rgb(35, 49, 56))
+                        setTextColor(turquoise)
+                        setPadding(0, 0, 0, dp(18))
                     }, LinearLayout.LayoutParams(MATCH, -2))
+
+                    addView(View(this@MainActivity).apply {
+                        setBackgroundColor(Color.rgb(220, 242, 241))
+                    }, LinearLayout.LayoutParams(MATCH, dp(2)))
+
                     addView(TextView(this@MainActivity).apply {
-                        text = "YOLCUDAN ALINACAK ÜCRET"
-                        textSize = 13f
+                        text = "Müşteriden Alınacak Ücret"
+                        textSize = 17f
                         gravity = Gravity.CENTER
-                        letterSpacing = 0.06f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(Color.rgb(54, 135, 127))
-                        setPadding(0, dp(22), 0, dp(8))
+                        letterSpacing = 0.01f
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        setTextColor(Color.rgb(29, 48, 58))
+                        setPadding(0, dp(20), 0, dp(8))
                     }, LinearLayout.LayoutParams(MATCH, -2))
-                    val farePanel = LinearLayout(this@MainActivity).apply {
+
+                    addView(TextView(this@MainActivity).apply {
+                        text = fareText
+                        textSize = 42f
                         gravity = Gravity.CENTER
-                        background = arkaPlan(Color.rgb(233, 248, 246), 18)
-                        setPadding(dp(12), dp(16), dp(12), dp(16))
-                        addView(TextView(this@MainActivity).apply {
-                            text = fareText
-                            textSize = 34f
-                            gravity = Gravity.CENTER
-                            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                            setTextColor(turquoise)
-                        }, LinearLayout.LayoutParams(MATCH, -2))
-                    }
-                    addView(farePanel, LinearLayout.LayoutParams(MATCH, -2))
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(Color.rgb(10, 31, 43))
+                        setPadding(0, dp(4), 0, dp(10))
+                    }, LinearLayout.LayoutParams(MATCH, -2))
+
+                    addView(View(this@MainActivity).apply {
+                        background = arkaPlan(turquoise, 4)
+                    }, LinearLayout.LayoutParams(dp(112), dp(4)).apply {
+                        gravity = Gravity.CENTER
+                    })
+
                     addView(TextView(this@MainActivity).apply {
                         text = "Ücreti kontrol ettikten sonra onaylayabilirsin."
                         textSize = 12f
                         gravity = Gravity.CENTER
                         setTextColor(Color.rgb(110, 122, 128))
-                        setPadding(0, dp(13), 0, 0)
+                        setPadding(0, dp(15), 0, dp(2))
                     }, LinearLayout.LayoutParams(MATCH, -2))
                 }
                 val confirmationDialog = AlertDialog.Builder(this@MainActivity)
                     .setView(confirmationContent)
                     .setNegativeButton("VAZGEÇ", null)
-                    .setPositiveButton("ONAYLA") { _, _ ->
+                    .setPositiveButton("✓  ONAYLA") { _, _ ->
                         firebaseStatus.text = "Yolculuk sonlandırılıyor..."
                         rideRef.update(
                             mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
@@ -1781,12 +1791,13 @@ class MainActivity : Activity() {
                     }
                     .create()
                 confirmationDialog.setOnShowListener {
+                    confirmationDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
                     confirmationDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
                         setTextColor(Color.WHITE)
-                        textSize = 14f
-                        typeface = Typeface.DEFAULT_BOLD
-                        background = arkaPlan(turquoise, 12)
-                        setPadding(dp(18), dp(10), dp(18), dp(10))
+                        textSize = 15f
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        background = arkaPlan(turquoise, 18)
+                        setPadding(dp(20), dp(12), dp(20), dp(12))
                     }
                     confirmationDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
                         setTextColor(Color.rgb(100, 112, 118))
