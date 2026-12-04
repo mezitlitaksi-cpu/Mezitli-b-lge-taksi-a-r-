@@ -19,8 +19,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(["displayName", "email", "createdAt"])
-        && request.resource.data.email == request.auth.token.email;
+        && request.resource.data.keys().hasOnly(["displayName", "createdAt"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60;
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -52,7 +54,7 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && request.resource.data.driverId == null
         && request.resource.data.keys().hasOnly([
-          "customerId", "pickup", "destination",
+          "customerId", "customerName", "pickup", "destination",
           "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt"
         ]);
       allow read: if signedIn() && (
