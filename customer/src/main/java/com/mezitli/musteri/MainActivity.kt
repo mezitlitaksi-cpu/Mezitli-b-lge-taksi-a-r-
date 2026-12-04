@@ -6,8 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -851,23 +851,37 @@ class MainActivity : Activity() {
 
     private fun ensureCustomerCancellationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audio = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val channel = NotificationChannel(
-            "driver_cancellation_alerts",
-            "Sürücü iptal bildirimleri",
+        val manager = getSystemService(NotificationManager::class.java)
+
+        val rejectedChannel = NotificationChannel(
+            "driver_rejected_custom_v1",
+            "Sürücü çağrıyı reddetti",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Sürücü yolculuğu iptal ettiğinde sesli ve titreşimli uyarı"
+            description = "Sürücü çağrıyı kabul edemediğinde özel kısa uyarı sesi"
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
-            setSound(sound, audio)
+            vibrationPattern = longArrayOf(0, 250, 120, 250)
+            setSound(Uri.parse("android.resource://$packageName/${R.raw.driver_rejected}"), audio)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+
+        val cancelledChannel = NotificationChannel(
+            "driver_cancelled_custom_v1",
+            "Sürücü yolculuğu iptal etti",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Sürücü yolculuğu iptal ettiğinde özel uyarı sesi"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 350, 150, 350, 150, 350)
+            setSound(Uri.parse("android.resource://$packageName/${R.raw.driver_cancelled}"), audio)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        manager.createNotificationChannels(listOf(rejectedChannel, cancelledChannel))
     }
 
     private fun showDriverCancellationNotification(rideId: String, rejected: Boolean) {
@@ -888,7 +902,8 @@ class MainActivity : Activity() {
         } else {
             "Sürücü yolculuğu iptal etti. Yeni taksi çağırabilirsin."
         }
-        val notification = NotificationCompat.Builder(this, "driver_cancellation_alerts")
+        val channelId = if (rejected) "driver_rejected_custom_v1" else "driver_cancelled_custom_v1"
+        val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
             .setContentText(message)
@@ -898,7 +913,6 @@ class MainActivity : Activity() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openApp)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
         getSystemService(NotificationManager::class.java)
             .notify(rideId.hashCode() xor 0x445256, notification)
