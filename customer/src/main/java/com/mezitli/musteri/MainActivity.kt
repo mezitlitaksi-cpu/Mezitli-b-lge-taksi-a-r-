@@ -554,18 +554,34 @@ class MainActivity : Activity() {
             destinationSuggestions.visibility = View.GONE
             return
         }
+
         val task = Runnable {
+            destinationSuggestions.removeAllViews()
+            val loading = label("Adresler aranıyor…", 12f, Color.rgb(113, 124, 133), false)
+            loading.setPadding(dp(10), dp(10), dp(10), dp(10))
+            destinationSuggestions.addView(loading)
+            destinationSuggestions.visibility = View.VISIBLE
+
             Thread {
                 try {
-                    val encoded = URLEncoder.encode(query, "UTF-8")
-                    // Primary provider: Photon. If it is unavailable or returns no matches,
-                    // use Nominatim as a second independent address-search provider.
+                    // Mezitli/Mersin context improves short street and neighbourhood searches.
+                    val hasCityContext = query.contains("mersin", ignoreCase = true)
+                    val regionalQuery = if (hasCityContext) query else "$query, Mersin, Türkiye"
+                    val encoded = URLEncoder.encode(regionalQuery, "UTF-8")
+                    val origin = pickupLocation
+                    val mapCenter = mapView.mapCenter
+                    val biasLat = origin?.latitude ?: mapCenter.latitude
+                    val biasLon = origin?.longitude ?: mapCenter.longitude
+
+                    // Photon supports geographic biasing; prefer the pickup/map area without
+                    // excluding valid addresses elsewhere in Mersin.
                     val photonFeatures = try {
-                        val url = "https://photon.komoot.io/api/?q=$encoded&limit=12&lang=tr"
+                        val url = "https://photon.komoot.io/api/?q=$encoded&limit=20&lang=tr&lat=$biasLat&lon=$biasLon&zoom=13"
                         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                             connectTimeout = 10000
                             readTimeout = 10000
                             setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
+                            setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
                         }
                         val body = try {
                             if (connection.responseCode !in 200..299) throw java.io.IOException("Photon HTTP ${connection.responseCode}")
@@ -574,15 +590,18 @@ class MainActivity : Activity() {
                         org.json.JSONObject(body).optJSONArray("features") ?: JSONArray()
                     } catch (_: Exception) { JSONArray() }
 
+                    // Nominatim is used when Photon has no usable matches. The full regional
+                    // context and Turkish language preference help resolve incomplete queries.
                     val features = if (photonFeatures.length() > 0) {
                         photonFeatures
                     } else {
-                        val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=tr&q=$encoded"
+                        val fallbackEncoded = URLEncoder.encode(regionalQuery, "UTF-8")
+                        val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=15&countrycodes=tr&accept-language=tr&q=$fallbackEncoded"
                         val connection = (URL(fallbackUrl).openConnection() as HttpURLConnection).apply {
                             connectTimeout = 12000
                             readTimeout = 12000
                             setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
-                            setRequestProperty("Accept-Language", "tr")
+                            setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
                         }
                         val body = try {
                             if (connection.responseCode !in 200..299) throw java.io.IOException("Nominatim HTTP ${connection.responseCode}")
@@ -595,12 +614,20 @@ class MainActivity : Activity() {
                             val lat = item.optDouble("lat", Double.NaN)
                             val lon = item.optDouble("lon", Double.NaN)
                             if (lat.isNaN() || lon.isNaN()) continue
-                            val properties = org.json.JSONObject().put("name", item.optString("display_name"))
+                            val address = item.optJSONObject("address")
+                            val properties = org.json.JSONObject()
+                                .put("name", item.optString("name").ifBlank { item.optString("display_name") })
+                                .put("street", address?.optString("road").orEmpty())
+                                .put("housenumber", address?.optString("house_number").orEmpty())
+                                .put("district", address?.optString("city_district").orEmpty().ifBlank { address?.optString("suburb").orEmpty() })
+                                .put("city", address?.optString("city").orEmpty().ifBlank { address?.optString("town").orEmpty() })
+                                .put("state", address?.optString("state").orEmpty())
                             val geometry = org.json.JSONObject().put("coordinates", JSONArray().put(lon).put(lat))
                             normalized.put(org.json.JSONObject().put("properties", properties).put("geometry", geometry))
                         }
                         normalized
                     }
+
                     runOnUiThread {
                         if (generation != addressSearchGeneration || destination.text.toString().trim() != query) return@runOnUiThread
                         destinationSuggestions.removeAllViews()
@@ -614,30 +641,45 @@ class MainActivity : Activity() {
                             val lon = coords.optDouble(0, Double.NaN)
                             val lat = coords.optDouble(1, Double.NaN)
                             if (lat.isNaN() || lon.isNaN()) continue
+
                             val name = properties.optString("name").trim()
                             val street = properties.optString("street").trim()
                             val house = properties.optString("housenumber").trim()
+                            val neighbourhood = properties.optString("suburb").trim()
+                                .ifBlank { properties.optString("locality").trim() }
                             val district = properties.optString("district").trim()
                             val city = properties.optString("city").trim()
-                            val labelText = listOf(name, if (street.isNotBlank()) listOf(street, house).filter { it.isNotBlank() }.joinToString(" ") else "", district, city)
-                                .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                            val state = properties.optString("state").trim()
+                            val streetLine = listOf(street, house).filter { it.isNotBlank() }.joinToString(" ")
+                            val labelText = listOf(name, streetLine, neighbourhood, district, city, state)
+                                .filter { it.isNotBlank() }
+                                .distinctBy { it.lowercase(Locale.forLanguageTag("tr-TR")) }
+                                .joinToString(", ")
                             if (labelText.isBlank()) continue
-                            if (candidates.none { it.first.equals(labelText, true) }) candidates.add(Triple(labelText, lat, lon))
-                        }
-                        val origin = pickupLocation
-                        if (origin != null) {
-                            candidates.sortBy { candidate ->
-                                val result = FloatArray(1)
-                                Location.distanceBetween(origin.latitude, origin.longitude, candidate.second, candidate.third, result)
-                                result[0]
+                            if (candidates.none { it.first.equals(labelText, true) }) {
+                                candidates.add(Triple(labelText, lat, lon))
                             }
                         }
+
+                        val sortOrigin = pickupLocation
+                        candidates.sortBy { candidate ->
+                            val result = FloatArray(1)
+                            Location.distanceBetween(
+                                sortOrigin?.latitude ?: biasLat,
+                                sortOrigin?.longitude ?: biasLon,
+                                candidate.second,
+                                candidate.third,
+                                result
+                            )
+                            result[0]
+                        }
+
                         if (candidates.isEmpty()) {
-                            val empty = label("Yakınlarda eşleşen yer bulunamadı. Daha ayrıntılı yazabilir veya haritadan seçebilirsin.", 12f, Color.rgb(113, 124, 133), false)
+                            val empty = label("Bu adres bulunamadı. Mahalle veya cadde adıyla tekrar deneyebilir ya da haritadan konum seçebilirsin.", 12f, Color.rgb(113, 124, 133), false)
                             empty.setPadding(dp(10), dp(10), dp(10), dp(10))
                             destinationSuggestions.addView(empty)
                         } else {
-                            candidates.take(10).forEachIndexed { index, candidate ->
+                            candidates.take(12).forEachIndexed { index, candidate ->
                                 val option = TextView(this).apply {
                                     text = "📍  ${candidate.first}"
                                     textSize = 12f
@@ -690,7 +732,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         if (generation == addressSearchGeneration) {
                             destinationSuggestions.removeAllViews()
-                            val failed = label("Yer önerileri alınamadı. Haritadan seçebilirsin.", 11f, Color.rgb(113, 124, 133), false)
+                            val failed = label("Adres önerileri şu anda alınamadı. Haritadan konum seçebilirsin.", 11f, Color.rgb(113, 124, 133), false)
                             failed.setPadding(dp(10), dp(9), dp(10), dp(9))
                             destinationSuggestions.addView(failed)
                             destinationSuggestions.visibility = View.VISIBLE
@@ -700,7 +742,7 @@ class MainActivity : Activity() {
             }.start()
         }
         addressSearchRunnable = task
-        addressSearchHandler.postDelayed(task, 450)
+        addressSearchHandler.postDelayed(task, 650)
     }
 
     private fun createMapPin(color: Int): Bitmap {
