@@ -1833,6 +1833,7 @@ class MainActivity : Activity() {
         }
 
         if (freshLocation == null) {
+            locallyArrivalReadyRideId = null
             firebaseStatus.text = "GPS konumu henüz alınmadı. Konum iznini ve GPS'i açıp tekrar deneyin."
             if (hasLocationPermission()) startDriverLocationUpdates()
             return
