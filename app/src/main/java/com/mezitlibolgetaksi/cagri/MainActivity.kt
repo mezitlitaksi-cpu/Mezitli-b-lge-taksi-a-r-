@@ -1663,18 +1663,11 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(24, 31, 38))
             setPadding(0, dp(7), 0, dp(8))
         })
-        val phone = snapshot.getString("customerPhone").orEmpty()
-        activeCustomerPhone = phone
+        // Yolcu telefon numarası uygulama ekranında hiçbir koşulda gösterilmez.
+        activeCustomerPhone = ""
         if (::activeCallAction.isInitialized) {
-            (activeCallAction.parent as? View)?.visibility =
-                if (phone.isNotBlank()) View.VISIBLE else View.GONE
+            (activeCallAction.parent as? View)?.visibility = View.GONE
         }
-        activeRideContainer.addView(TextView(this).apply {
-            text = if (phone.isNotBlank()) "Müşteri telefonu: $phone" else "Müşteri telefonu kayıtlı değil"
-            textSize = 14f
-            setTextColor(if (phone.isNotBlank()) Color.rgb(24, 31, 38) else Color.rgb(166, 83, 20))
-            setPadding(0, dp(4), 0, dp(7))
-        })
         // Alış noktası ve varış navigasyonu ilgili kaydırma aşamasıyla açılır.
 
         when (status) {
