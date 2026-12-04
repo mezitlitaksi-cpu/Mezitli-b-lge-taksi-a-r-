@@ -413,7 +413,62 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM))
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM)
+        root.addView(dockScroll, dockLayoutParams)
+
+        // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
+        var dockExpanded = true
+        var dockTouchStartY = 0f
+        fun setDockExpanded(expanded: Boolean) {
+            if (dockExpanded == expanded) return
+            dockExpanded = expanded
+            val startHeight = dockScroll.layoutParams.height
+            val targetHeight = dp(if (expanded) 270 else 68)
+            ValueAnimator.ofInt(startHeight, targetHeight).apply {
+                duration = 220L
+                addUpdateListener { animator ->
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply {
+                        height = animator.animatedValue as Int
+                    }
+                }
+                start()
+            }
+        }
+        dockHeader.contentDescription = "Paneli aşağı kaydırarak gizle, yukarı kaydırarak aç"
+        dockHeader.setOnTouchListener { _, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    dockTouchStartY = event.rawY
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val deltaY = event.rawY - dockTouchStartY
+                    if (deltaY > dp(35)) setDockExpanded(false)
+                    else if (deltaY < -dp(35)) setDockExpanded(true)
+                    else if (kotlin.math.abs(deltaY) < dp(8)) setDockExpanded(!dockExpanded)
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
+        handle.setOnTouchListener { _, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    dockTouchStartY = event.rawY
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val deltaY = event.rawY - dockTouchStartY
+                    if (deltaY > dp(20)) setDockExpanded(false)
+                    else if (deltaY < -dp(20)) setDockExpanded(true)
+                    else setDockExpanded(!dockExpanded)
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
             !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
