@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
-            controller.setZoom(15.5)
+            controller.setZoom(17.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         applyMapTheme()
@@ -791,7 +791,7 @@ class MainActivity : Activity() {
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             if (last != null) {
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
-                mapView?.controller?.setZoom(17.0)
+                mapView?.controller?.setZoom(17.5)
             } else {
                 firebaseStatus.text = "Konum aranıyor. GPS ve konum hizmetlerini açın."
             }
