@@ -773,34 +773,54 @@ class MainActivity : Activity() {
         FirebaseFirestore.getInstance().collection("users").document(uid).get()
             .addOnSuccessListener { profile ->
                 val savedName = profile.getString("displayName")?.trim().orEmpty()
-                if (savedName.isNotBlank()) {
+                val savedPhone = profile.getString("phoneNumber")?.trim().orEmpty()
+                if (savedName.isNotBlank() && savedPhone.matches(Regex("^05\\d{9}$"))) {
                     customerName = savedName
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
-                } else showPassengerRegistration(uid)
+                } else {
+                    showPassengerRegistration(uid, savedName, savedPhone)
+                }
             }
             .addOnFailureListener {
                 rideStatusLabel.text = "Yolcu kaydı alınamadı. İnternet bağlantını kontrol et."
             }
     }
 
-    private fun showPassengerRegistration(uid: String) {
+    private fun showPassengerRegistration(
+        uid: String,
+        previousName: String = "",
+        previousPhone: String = ""
+    ) {
         val nameInput = EditText(this).apply {
             hint = "Adın ve soyadın"
+            setText(previousName)
             textSize = 16f
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val phoneInput = EditText(this).apply {
+            hint = "05XXXXXXXXX"
+            setText(previousPhone)
+            textSize = 16f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(11))
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(4))
             addView(TextView(this@MainActivity).apply {
-                text = "Sürücü seni isminle tanısın. Telefon numaran gizli kalır."
+                text = "Adını ve telefon numaranı gir. Telefon numaran yolcu profilinde gizli tutulur."
                 textSize = 13f
                 setTextColor(Color.rgb(90, 103, 110))
                 setPadding(0, 0, 0, dp(10))
             })
             addView(nameInput, LinearLayout.LayoutParams(-1, dp(52)))
+            addView(phoneInput, LinearLayout.LayoutParams(-1, dp(52)).apply {
+                topMargin = dp(10)
+            })
         }
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("Yolcu kaydı")
@@ -811,21 +831,31 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val enteredName = nameInput.text.toString().trim().replace(Regex("\\s+"), " ")
+                val enteredPhone = phoneInput.text.toString().filter { it.isDigit() }
                 if (enteredName.length !in 2..60 || enteredName.split(" ").size < 2) {
                     nameInput.error = "Lütfen adını ve soyadını yaz"
                     return@setOnClickListener
                 }
+                if (!enteredPhone.matches(Regex("^05\\d{9}$"))) {
+                    phoneInput.error = "Telefon numarası 05XXXXXXXXX biçiminde olmalı"
+                    return@setOnClickListener
+                }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                // A previously created but incomplete profile must be updated without rewriting createdAt.
                 profileRef.get()
                     .addOnSuccessListener { existingProfile ->
                         val saveTask = if (existingProfile.exists()) {
-                            profileRef.update("displayName", enteredName)
+                            profileRef.update(
+                                mapOf(
+                                    "displayName" to enteredName,
+                                    "phoneNumber" to enteredPhone
+                                )
+                            )
                         } else {
                             profileRef.set(
                                 mapOf(
                                     "displayName" to enteredName,
+                                    "phoneNumber" to enteredPhone,
                                     "createdAt" to FieldValue.serverTimestamp()
                                 )
                             )
@@ -838,18 +868,17 @@ class MainActivity : Activity() {
                             }
                             .addOnFailureListener { error ->
                                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                                nameInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
+                                phoneInput.error = "Kayıt hatası: \${error.localizedMessage ?: "Tekrar deneyin"}"
                             }
                     }
                     .addOnFailureListener { error ->
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        nameInput.error = "Profil kontrol edilemedi: ${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
+                        nameInput.error = "Profil kontrol edilemedi: \${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
                     }
             }
         }
         dialog.show()
     }
-
     private fun calculateFare() {
         val pickup = pickupLocation ?: return
         val pinnedDestination = destinationCoordinates ?: return
