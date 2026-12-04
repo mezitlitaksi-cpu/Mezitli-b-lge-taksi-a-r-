@@ -516,14 +516,49 @@ class MainActivity : Activity() {
             Thread {
                 try {
                     val encoded = URLEncoder.encode(query, "UTF-8")
-                    val url = "https://photon.komoot.io/api/?q=$encoded&limit=12&lang=tr"
-                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 10000
-                        readTimeout = 10000
-                        setRequestProperty("User-Agent", "MersinYolcu/1.0")
+                    // Primary provider: Photon. If it is unavailable or returns no matches,
+                    // use Nominatim as a second independent address-search provider.
+                    val photonFeatures = try {
+                        val url = "https://photon.komoot.io/api/?q=$encoded&limit=12&lang=tr"
+                        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 10000
+                            readTimeout = 10000
+                            setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
+                        }
+                        val body = try {
+                            if (connection.responseCode !in 200..299) throw java.io.IOException("Photon HTTP ${connection.responseCode}")
+                            connection.inputStream.bufferedReader().use { it.readText() }
+                        } finally { connection.disconnect() }
+                        org.json.JSONObject(body).optJSONArray("features") ?: JSONArray()
+                    } catch (_: Exception) { JSONArray() }
+
+                    val features = if (photonFeatures.length() > 0) {
+                        photonFeatures
+                    } else {
+                        val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=tr&q=$encoded"
+                        val connection = (URL(fallbackUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 12000
+                            readTimeout = 12000
+                            setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
+                            setRequestProperty("Accept-Language", "tr")
+                        }
+                        val body = try {
+                            if (connection.responseCode !in 200..299) throw java.io.IOException("Nominatim HTTP ${connection.responseCode}")
+                            connection.inputStream.bufferedReader().use { it.readText() }
+                        } finally { connection.disconnect() }
+                        val results = JSONArray(body)
+                        val normalized = JSONArray()
+                        for (i in 0 until results.length()) {
+                            val item = results.optJSONObject(i) ?: continue
+                            val lat = item.optDouble("lat", Double.NaN)
+                            val lon = item.optDouble("lon", Double.NaN)
+                            if (lat.isNaN() || lon.isNaN()) continue
+                            val properties = org.json.JSONObject().put("name", item.optString("display_name"))
+                            val geometry = org.json.JSONObject().put("coordinates", JSONArray().put(lon).put(lat))
+                            normalized.put(org.json.JSONObject().put("properties", properties).put("geometry", geometry))
+                        }
+                        normalized
                     }
-                    val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
-                    val features = org.json.JSONObject(body).optJSONArray("features") ?: JSONArray()
                     runOnUiThread {
                         if (generation != addressSearchGeneration || destination.text.toString().trim() != query) return@runOnUiThread
                         destinationSuggestions.removeAllViews()
