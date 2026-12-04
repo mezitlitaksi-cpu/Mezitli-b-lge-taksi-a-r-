@@ -905,6 +905,9 @@ class MainActivity : Activity() {
                             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
                             driverApproachRouteLine = null
                             approachRouteRequestId++
+                            lastApproachRouteStartLat = null
+                            lastApproachRouteStartLon = null
+                            lastApproachRouteRequestAt = 0L
                             rideListener?.remove()
                         }
                         "cancelled" -> {
@@ -1186,6 +1189,9 @@ class MainActivity : Activity() {
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
             driverApproachRouteLine = null
             approachRouteRequestId++
+            lastApproachRouteStartLat = null
+            lastApproachRouteStartLon = null
+            lastApproachRouteRequestAt = 0L
         }
 
         // Center the map on the driver's first received position so the marker is visible.
