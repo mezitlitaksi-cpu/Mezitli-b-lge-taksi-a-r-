@@ -1691,48 +1691,15 @@ class MainActivity : Activity() {
                 }
             }
             "inProgress" -> addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
-                val confirmationContent = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(24), dp(22), dp(24), dp(18))
-                    addView(TextView(this@MainActivity).apply {
-                        text = "Yolculuk tamamlanıyor"
-                        textSize = 19f
-                        gravity = Gravity.CENTER
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(Color.rgb(30, 40, 48))
-                    }, LinearLayout.LayoutParams(MATCH, -2))
-                    addView(TextView(this@MainActivity).apply {
-                        text = "Yolcudan alınacak ücret"
-                        textSize = 16f
-                        gravity = Gravity.CENTER
-                        setTextColor(Color.rgb(85, 95, 105))
-                        setPadding(0, dp(14), 0, dp(5))
-                    }, LinearLayout.LayoutParams(MATCH, -2))
-                    addView(TextView(this@MainActivity).apply {
-                        text = fareText
-                        textSize = 30f
-                        gravity = Gravity.CENTER
-                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(yesil)
-                        setPadding(0, dp(3), 0, dp(8))
-                    }, LinearLayout.LayoutParams(MATCH, -2))
+                firebaseStatus.text = "Yolculuk sonlandırılıyor..."
+                rideRef.update(
+                    mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                ).addOnSuccessListener {
+                    firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: " +
+                        (if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "hesaplanamadı")
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
                 }
-                AlertDialog.Builder(this@MainActivity)
-                    .setView(confirmationContent)
-                    .setNegativeButton("VAZGEÇ", null)
-                    .setPositiveButton("ONAY") { _, _ ->
-                        firebaseStatus.text = "Yolculuk tamamlanıyor..."
-                        rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
-                        ).addOnSuccessListener {
-                            firebaseStatus.text = "Yolculuk başarıyla tamamlandı."
-                        }.addOnFailureListener { error ->
-                            firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
-                        }
-                    }
-                    .show()
             }
         }
         activeRideContainer.addView(Button(this).apply {
