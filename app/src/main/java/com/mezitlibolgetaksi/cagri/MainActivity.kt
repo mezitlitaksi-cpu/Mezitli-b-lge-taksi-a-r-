@@ -39,6 +39,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.ScrollView
 import androidx.core.app.ActivityCompat
@@ -222,11 +223,16 @@ class MainActivity : Activity() {
             elevation = dp(8).toFloat()
             visibility = View.GONE
         }
-        activeCallAction = TextView(this).apply {
-            text = "☎"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(25, 118, 255))
+        activeCallAction = ImageView(this).apply {
+            setImageResource(android.R.drawable.sym_action_call)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(35, 125, 235))
+            }
+            elevation = dp(4).toFloat()
             contentDescription = "Müşteriyi ara"
             setOnClickListener {
                 if (activeCustomerPhone.isNotBlank()) {
@@ -234,11 +240,16 @@ class MainActivity : Activity() {
                 }
             }
         }
-        activeMessageAction = TextView(this).apply {
-            text = "✉"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(0, 157, 145))
+        activeMessageAction = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_dialog_email)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(0, 157, 145))
+            }
+            elevation = dp(4).toFloat()
             contentDescription = "Müşteriye mesaj gönder"
             setOnClickListener {
                 if (activeCustomerPhone.isNotBlank()) {
@@ -246,11 +257,10 @@ class MainActivity : Activity() {
                 }
             }
         }
-        contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(44), dp(44)))
-        contactActions.addView(View(this).apply {
-            setBackgroundColor(Color.rgb(225, 231, 233))
-        }, LinearLayout.LayoutParams(dp(30), dp(1)))
-        contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(44), dp(44)))
+        contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            bottomMargin = dp(7)
+        })
+        contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(92), dp(14), 0)
         })
