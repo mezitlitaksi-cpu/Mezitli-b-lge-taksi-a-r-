@@ -1068,6 +1068,7 @@ class MainActivity : Activity() {
                 )
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, location)
+                    checkPickupArrivalProximity(rideId, location)
                 }
             }
         }
@@ -1403,16 +1404,9 @@ class MainActivity : Activity() {
                         setPadding(0, dp(12), 0, dp(8))
                     }
                     ridesContainer.addView(info)
-                    val accept = Button(this).apply {
-                        text = "ÇAĞRIYI KABUL ET"
-                        isAllCaps = false
-                        textSize = 15f
-                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        setTextColor(Color.WHITE)
-                        background = arkaPlan(Color.rgb(0, 157, 145), 14)
-                        setOnClickListener { acceptRide(ride.reference) }
+                    addSwipeAction(ridesContainer, "YOLCULUĞU KABUL ET", Color.rgb(0, 157, 145)) {
+                        acceptRide(ride.reference)
                     }
-                    ridesContainer.addView(accept, genislik(MATCH, dp(50), dp(6)))
 
                     val reject = Button(this).apply {
                         text = "ÇAĞRIYI REDDET"
@@ -1500,6 +1494,79 @@ class MainActivity : Activity() {
         mapView?.invalidate()
     }
 
+    // Sürücü alış noktasına 100 metre yaklaştığında "ULAŞTI" aşamasını görünür yap.
+    private fun checkPickupArrivalProximity(rideId: String, location: Location) {
+        val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+        rideRef.get().addOnSuccessListener { snapshot ->
+            if (!snapshot.exists() || snapshot.getString("status") != "accepted" ||
+                snapshot.getBoolean("driverNearPickup") == true) return@addOnSuccessListener
+            val pickup = snapshot.get("pickup") as? Map<*, *> ?: return@addOnSuccessListener
+            val pickupLat = (pickup["latitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
+            val pickupLon = (pickup["longitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
+            val distance = FloatArray(1)
+            Location.distanceBetween(location.latitude, location.longitude, pickupLat, pickupLon, distance)
+            if (distance[0] <= 100f) {
+                rideRef.update(
+                    mapOf("driverNearPickup" to true, "driverNearPickupAt" to FieldValue.serverTimestamp())
+                )
+            }
+        }
+    }
+
+    // Tüm aşamalarda kullanılan tek tip, büyük ve sağa kaydırmalı düğme.
+    private fun addSwipeAction(
+        container: LinearLayout,
+        label: String,
+        color: Int,
+        onComplete: () -> Unit
+    ) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(17).toFloat()
+            }
+            elevation = dp(3).toFloat()
+        }
+        panel.addView(TextView(this).apply {
+            text = "$label   •   SAĞA KAYDIR"
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(2), 0, dp(3))
+        }, LinearLayout.LayoutParams(MATCH, dp(27)))
+        val slider = android.widget.SeekBar(this).apply {
+            max = 100
+            progress = 0
+            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb())
+            thumbOffset = dp(28)
+            minHeight = dp(58)
+            splitTrack = false
+            progressDrawable = GradientDrawable().apply {
+                setColor(Color.argb(55, 255, 255, 255))
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(28), 0, dp(28), 0)
+            contentDescription = "$label işlemini tamamlamak için sağa kaydır"
+        }
+        slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
+                if ((seekBar?.progress ?: 0) >= 95) {
+                    seekBar?.isEnabled = false
+                    onComplete()
+                } else {
+                    seekBar?.progress = 0
+                }
+            }
+        })
+        panel.addView(slider, LinearLayout.LayoutParams(MATCH, dp(58)))
+        container.addView(panel, genislik(MATCH, dp(96), dp(8)))
+    }
+
     private fun renderActiveRide(
         snapshot: com.google.firebase.firestore.DocumentSnapshot,
         rideRef: com.google.firebase.firestore.DocumentReference
@@ -1582,143 +1649,91 @@ class MainActivity : Activity() {
             setTextColor(if (phone.isNotBlank()) Color.rgb(24, 31, 38) else Color.rgb(166, 83, 20))
             setPadding(0, dp(4), 0, dp(7))
         })
-        if (lat != null && lon != null) {
-            activeRideContainer.addView(Button(this).apply {
-                text = if (status == "inProgress" && destinationLat != null && destinationLon != null) "GİDİLECEK YERE NAVİGASYON" else "ALIŞ NOKTASINA NAVİGASYON"
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = arkaPlan(mavi, 13)
-                setOnClickListener {
-                    val targetLat = if (status == "inProgress") destinationLat ?: lat else lat
-                    val targetLon = if (status == "inProgress") destinationLon ?: lon else lon
-                    val navigation = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$targetLat,$targetLon"))
-                    try {
-                        startActivity(navigation)
-                    } catch (_: Exception) {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$targetLat,$targetLon?q=$targetLat,$targetLon")))
-                    }
-                }
-            }, genislik(MATCH, dp(46), dp(7)))
-        }
+        // Alış noktası ve varış navigasyonu ilgili kaydırma aşamasıyla açılır.
+
         when (status) {
             "accepted" -> {
-                val arrivalSliderPanel = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12), dp(5), dp(12), dp(5))
-                    background = arkaPlan(yesil, 13)
-                }
-                arrivalSliderPanel.addView(TextView(this).apply {
-                    text = "ULAŞTIM     KALIN OKU SAĞA KAYDIR"
-                    gravity = Gravity.CENTER
-                    textSize = 13f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.WHITE)
-                    setPadding(0, dp(3), 0, dp(1))
-                }, LinearLayout.LayoutParams(MATCH, dp(28)))
-                val arrivalSlider = android.widget.SeekBar(this).apply {
-                    max = 100
-                    progress = 0
-                    thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb())
-                    thumbOffset = dp(28)
-                    minHeight = dp(58)
-                    splitTrack = false
-                    setPadding(dp(28), 0, dp(28), 0)
-                    contentDescription = "Kalın sağ ok düğmesini sağa kaydırarak ulaştığını bildir"
-                }
-                arrivalSlider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
-                    override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
-                        if ((seekBar?.progress ?: 0) >= 100) {
-                            markDriverArrived(rideRef, lat, lon)
-                        }
-                        seekBar?.progress = 0
+                if (snapshot.getBoolean("driverNearPickup") == true) {
+                    addSwipeAction(activeRideContainer, "ULAŞTI", Color.rgb(0, 157, 145)) {
+                        markDriverArrived(rideRef, lat, lon)
                     }
-                })
-                arrivalSliderPanel.addView(arrivalSlider, LinearLayout.LayoutParams(MATCH, dp(58)))
-                activeRideContainer.addView(arrivalSliderPanel, genislik(MATCH, dp(92), dp(7)))
-            }
-            "arrived" -> activeRideContainer.addView(Button(this).apply {
-                text = "YOLCULUĞU BAŞLAT"
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = arkaPlan(mavi, 13)
-                setOnClickListener {
-                    if (destinationLat == null || destinationLon == null) {
-                        firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
-                        return@setOnClickListener
-                    }
-                    rideRef.update(
-                        mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
-                    ).addOnSuccessListener {
-                        val routeIntent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("google.navigation:q=$destinationLat,$destinationLon")
-                        )
-                        try {
-                            startActivity(routeIntent)
-                        } catch (_: Exception) {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$destinationLat,$destinationLon?q=$destinationLat,$destinationLon")))
-                        }
-                    }.addOnFailureListener { error ->
-                        firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
-                    }
-                }
-            }, genislik(MATCH, dp(50), dp(7)))
-            "inProgress" -> activeRideContainer.addView(Button(this).apply {
-                text = "YOLCULUĞU TAMAMLA"
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = arkaPlan(yesil, 13)
-                setOnClickListener {
-                    val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
-                    val confirmationContent = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        setPadding(dp(24), dp(22), dp(24), dp(18))
-                        addView(TextView(this@MainActivity).apply {
-                            text = "Yolculuk tamamlanıyor"
-                            textSize = 19f
-                            gravity = Gravity.CENTER
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(Color.rgb(30, 40, 48))
-                        }, LinearLayout.LayoutParams(MATCH, -2))
-                        addView(TextView(this@MainActivity).apply {
-                            text = "Yolcudan alınacak ücret"
-                            textSize = 16f
-                            gravity = Gravity.CENTER
-                            setTextColor(Color.rgb(85, 95, 105))
-                            setPadding(0, dp(14), 0, dp(5))
-                        }, LinearLayout.LayoutParams(MATCH, -2))
-                        addView(TextView(this@MainActivity).apply {
-                            text = fareText
-                            textSize = 30f
-                            gravity = Gravity.CENTER
-                            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                            setTextColor(yesil)
-                            setPadding(0, dp(3), 0, dp(8))
-                        }, LinearLayout.LayoutParams(MATCH, -2))
-                    }
-                    val confirmationDialog = AlertDialog.Builder(this@MainActivity)
-                        .setView(confirmationContent)
-                        .setNegativeButton("VAZGEÇ", null)
-                        .setPositiveButton("ONAY") { _, _ ->
-                            firebaseStatus.text = "Yolculuk tamamlanıyor..."
-                            rideRef.update(
-                                mapOf(
-                                    "status" to "completed",
-                                    "completedAt" to FieldValue.serverTimestamp()
-                                )
-                            ).addOnSuccessListener {
-                                firebaseStatus.text = "Yolculuk başarıyla tamamlandı."
-                            }.addOnFailureListener { error ->
-                                firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
+                } else {
+                    addSwipeAction(activeRideContainer, "ALIŞ KONUMUNA GİT", Color.rgb(25, 118, 255)) {
+                        if (lat == null || lon == null) {
+                            firebaseStatus.text = "Müşterinin alış konumu bulunamadı."
+                        } else {
+                            val navigation = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lon"))
+                            try {
+                                startActivity(navigation)
+                            } catch (_: Exception) {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
                             }
                         }
-                        .create()
-                    confirmationDialog.show()
+                    }
                 }
-            }, genislik(MATCH, dp(50), dp(7)))
+            }
+            "arrived" -> addSwipeAction(activeRideContainer, "YOLCULUĞU BAŞLAT", Color.rgb(25, 118, 255)) {
+                if (destinationLat == null || destinationLon == null) {
+                    firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
+                    return@addSwipeAction
+                }
+                rideRef.update(
+                    mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
+                ).addOnSuccessListener {
+                    val routeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$destinationLat,$destinationLon"))
+                    try {
+                        startActivity(routeIntent)
+                    } catch (_: Exception) {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$destinationLat,$destinationLon?q=$destinationLat,$destinationLon")))
+                    }
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
+                }
+            }
+            "inProgress" -> addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
+                val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val confirmationContent = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(24), dp(22), dp(24), dp(18))
+                    addView(TextView(this@MainActivity).apply {
+                        text = "Yolculuk tamamlanıyor"
+                        textSize = 19f
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.rgb(30, 40, 48))
+                    }, LinearLayout.LayoutParams(MATCH, -2))
+                    addView(TextView(this@MainActivity).apply {
+                        text = "Yolcudan alınacak ücret"
+                        textSize = 16f
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.rgb(85, 95, 105))
+                        setPadding(0, dp(14), 0, dp(5))
+                    }, LinearLayout.LayoutParams(MATCH, -2))
+                    addView(TextView(this@MainActivity).apply {
+                        text = fareText
+                        textSize = 30f
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(yesil)
+                        setPadding(0, dp(3), 0, dp(8))
+                    }, LinearLayout.LayoutParams(MATCH, -2))
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setView(confirmationContent)
+                    .setNegativeButton("VAZGEÇ", null)
+                    .setPositiveButton("ONAY") { _, _ ->
+                        firebaseStatus.text = "Yolculuk tamamlanıyor..."
+                        rideRef.update(
+                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                        ).addOnSuccessListener {
+                            firebaseStatus.text = "Yolculuk başarıyla tamamlandı."
+                        }.addOnFailureListener { error ->
+                            firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
+                        }
+                    }
+                    .show()
+            }
         }
         activeRideContainer.addView(Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
