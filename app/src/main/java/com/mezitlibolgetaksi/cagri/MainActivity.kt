@@ -23,6 +23,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -388,6 +389,22 @@ class MainActivity : Activity() {
         }
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM))
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
+            !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
+            getSharedPreferences("floating_bubble", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+            AlertDialog.Builder(this)
+                .setTitle("Sürücü baloncuğu")
+                .setMessage("Sürücü uygulamasını diğer uygulamaların üzerinde küçük bir baloncuk olarak göstermek için izin verin.")
+                .setNegativeButton("ŞİMDİ DEĞİL", null)
+                .setPositiveButton("İZİN VER") { _, _ ->
+                    try {
+                        startActivityForResult(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 704)
+                    } catch (_: Exception) { }
+                }
+                .show()
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            startFloatingBubbleService()
+        }
 
         startFirebaseDriver()
         ensureLocationPermission()
@@ -2105,8 +2122,17 @@ class MainActivity : Activity() {
         mesajGonder.isEnabled = telefon.isNotBlank()
     }
 
+    private fun startFloatingBubbleService() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            val service = Intent(this, DriverBubbleService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
+            else startService(service)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        startFloatingBubbleService()
         mapView?.onResume()
         if (hasLocationPermission()) {
             myLocationOverlay?.enableMyLocation()
