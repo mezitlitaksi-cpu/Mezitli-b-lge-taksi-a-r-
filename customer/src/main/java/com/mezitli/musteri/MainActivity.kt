@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
+    private var customerName: String = ""
     private var lastDriverCancellationNotifiedId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
@@ -753,15 +754,81 @@ class MainActivity : Activity() {
 
     private fun ensureCustomerSession() {
         val auth = FirebaseAuth.getInstance()
-        if (auth.currentUser != null) {
-            rideStatusLabel.text = "Bağlantı hazır • Taksi çağırabilirsin"
+        val existing = auth.currentUser
+        if (existing != null) {
+            loadPassengerProfile(existing.uid)
             return
         }
         auth.signInAnonymously()
-            .addOnSuccessListener { rideStatusLabel.text = "Güvenli bağlantı hazır • Taksi çağırabilirsin" }
+            .addOnSuccessListener { result ->
+                val uid = result.user?.uid ?: return@addOnSuccessListener
+                loadPassengerProfile(uid)
+            }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Bağlantı kurulamadı: ${error.localizedMessage ?: "Tekrar deneyin"}"
             }
+    }
+
+    private fun loadPassengerProfile(uid: String) {
+        FirebaseFirestore.getInstance().collection("users").document(uid).get()
+            .addOnSuccessListener { profile ->
+                val savedName = profile.getString("displayName")?.trim().orEmpty()
+                if (savedName.isNotBlank()) {
+                    customerName = savedName
+                    rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
+                } else showPassengerRegistration(uid)
+            }
+            .addOnFailureListener {
+                rideStatusLabel.text = "Yolcu kaydı alınamadı. İnternet bağlantını kontrol et."
+            }
+    }
+
+    private fun showPassengerRegistration(uid: String) {
+        val nameInput = EditText(this).apply {
+            hint = "Adın ve soyadın"
+            textSize = 16f
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+            addView(TextView(this@MainActivity).apply {
+                text = "Sürücü seni isminle tanısın. Telefon numaran gizli kalır."
+                textSize = 13f
+                setTextColor(Color.rgb(90, 103, 110))
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(nameInput, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Yolcu kaydı")
+            .setView(panel)
+            .setCancelable(false)
+            .setPositiveButton("Kaydı tamamla", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val enteredName = nameInput.text.toString().trim().replace(Regex("\\s+"), " ")
+                if (enteredName.length !in 2..60 || enteredName.split(" ").size < 2) {
+                    nameInput.error = "Lütfen adını ve soyadını yaz"
+                    return@setOnClickListener
+                }
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                FirebaseFirestore.getInstance().collection("users").document(uid).set(
+                    mapOf("displayName" to enteredName, "createdAt" to FieldValue.serverTimestamp())
+                ).addOnSuccessListener {
+                    customerName = enteredName
+                    rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
+                    dialog.dismiss()
+                }.addOnFailureListener {
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                    nameInput.error = "Kayıt tamamlanamadı. Tekrar dene."
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun calculateFare() {
@@ -844,6 +911,11 @@ class MainActivity : Activity() {
             return
         }
         val user = FirebaseAuth.getInstance().currentUser
+        if (customerName.isBlank()) {
+            rideStatusLabel.text = "Önce yolcu kaydını tamamlamalısın."
+            if (user != null) loadPassengerProfile(user.uid) else ensureCustomerSession()
+            return
+        }
         if (user == null) {
             rideStatusLabel.text = "Güvenli bağlantı hazırlanıyor. Biraz sonra tekrar dene."
             ensureCustomerSession()
@@ -856,6 +928,7 @@ class MainActivity : Activity() {
         rideStatusLabel.text = "Taksi çağrısı gönderiliyor..."
         val data = hashMapOf<String, Any?>(
             "customerId" to user.uid,
+            "customerName" to customerName,
             "pickup" to mapOf("latitude" to pickup.latitude, "longitude" to pickup.longitude),
             "destination" to address,
             "destinationLocation" to mapOf(
