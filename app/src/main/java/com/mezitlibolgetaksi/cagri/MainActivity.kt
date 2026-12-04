@@ -132,9 +132,12 @@ class MainActivity : Activity() {
         fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(this).apply {
                 text = value
-                textSize = maxOf(size, 12f)
+                textSize = maxOf(size, 13f)
                 setTextColor(color)
-                if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                typeface = Typeface.create(
+                    "sans-serif",
+                    if (bold) Typeface.BOLD else Typeface.MEDIUM
+                )
             }
         fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
             setColor(color)
