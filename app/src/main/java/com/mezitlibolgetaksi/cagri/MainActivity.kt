@@ -1144,7 +1144,7 @@ class MainActivity : Activity() {
     private fun showCustomerCancelledRideBanner(
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
-        // Remove this cancelled passenger marker and route, but preserve other waiting calls.
+        // Clear the cancelled ride card, passenger marker, phone action, and route.
         customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
@@ -1152,26 +1152,10 @@ class MainActivity : Activity() {
         if (::activeCallAction.isInitialized) {
             (activeCallAction.parent as? View)?.visibility = View.GONE
         }
-
         activeRideContainer.removeAllViews()
-        activeRideContainer.visibility = View.VISIBLE
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-        val banner = TextView(this).apply {
-            text = "⚠ YOLCULUK\nİPTAL EDİLDİ"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setPadding(dp(12), dp(17), dp(12), dp(17))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(190, 35, 45))
-                cornerRadius = dp(15).toFloat()
-            }
-        }
-        activeRideContainer.addView(banner, LinearLayout.LayoutParams(-1, -2))
-        firebaseStatus.text = "YOLCULUK İPTAL EDİLDİ — müşteri konumu ve rota temizlendi."
+        activeRideContainer.visibility = View.GONE
         activeRideId = null
+        firebaseStatus.text = "Yolculuk iptal edildi. Eski yolculuk bilgileri temizlendi."
         lastDriverLocation?.let { mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude)) }
         mapView?.invalidate()
     }
