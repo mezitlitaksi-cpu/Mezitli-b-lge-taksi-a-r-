@@ -816,16 +816,35 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                FirebaseFirestore.getInstance().collection("users").document(uid).set(
-                    mapOf("displayName" to enteredName, "createdAt" to FieldValue.serverTimestamp())
-                ).addOnSuccessListener {
-                    customerName = enteredName
-                    rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
-                    dialog.dismiss()
-                }.addOnFailureListener {
-                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                    nameInput.error = "Kayıt tamamlanamadı. Tekrar dene."
-                }
+                val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
+                // A previously created but incomplete profile must be updated without rewriting createdAt.
+                profileRef.get()
+                    .addOnSuccessListener { existingProfile ->
+                        val saveTask = if (existingProfile.exists()) {
+                            profileRef.update("displayName", enteredName)
+                        } else {
+                            profileRef.set(
+                                mapOf(
+                                    "displayName" to enteredName,
+                                    "createdAt" to FieldValue.serverTimestamp()
+                                )
+                            )
+                        }
+                        saveTask
+                            .addOnSuccessListener {
+                                customerName = enteredName
+                                rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
+                                dialog.dismiss()
+                            }
+                            .addOnFailureListener { error ->
+                                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                                nameInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
+                            }
+                    }
+                    .addOnFailureListener { error ->
+                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        nameInput.error = "Profil kontrol edilemedi: ${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
+                    }
             }
         }
         dialog.show()
