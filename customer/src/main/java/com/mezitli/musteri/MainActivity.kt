@@ -319,11 +319,16 @@ class MainActivity : Activity() {
         }
         destinationRow.addView(label("●", 15f, Color.rgb(235, 137, 65), true))
         destination = EditText(this).apply {
-            hint = "Haritadan varış noktası seç"
+            hint = "Gideceğin adresi yaz veya haritadan seç"
+            contentDescription = "Varış adresi yazma alanı"
             setHintTextColor(Color.rgb(142, 151, 158))
             setTextColor(Color.rgb(24, 31, 38))
             textSize = 14f
             isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            isFocusable = true
+            isFocusableInTouchMode = true
             background = null
             setPadding(dp(10), dp(9), 0, dp(9))
         }
