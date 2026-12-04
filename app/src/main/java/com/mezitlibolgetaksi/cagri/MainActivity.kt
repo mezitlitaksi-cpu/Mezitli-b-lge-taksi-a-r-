@@ -1517,7 +1517,7 @@ class MainActivity : Activity() {
                 background = arkaPlan(yesil, 13)
                 setOnClickListener {
                     val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
-                    val confirmationContent = LinearLayout(this).apply {
+                    val confirmationContent = LinearLayout(this@MainActivity).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
                         setPadding(dp(24), dp(22), dp(24), dp(18))
@@ -1544,7 +1544,7 @@ class MainActivity : Activity() {
                             setPadding(0, dp(3), 0, dp(8))
                         }, LinearLayout.LayoutParams(MATCH, -2))
                     }
-                    val confirmationDialog = AlertDialog.Builder(this)
+                    val confirmationDialog = AlertDialog.Builder(this@MainActivity)
                         .setView(confirmationContent)
                         .setNegativeButton("VAZGEÇ", null)
                         .setPositiveButton("ONAY") { _, _ ->
