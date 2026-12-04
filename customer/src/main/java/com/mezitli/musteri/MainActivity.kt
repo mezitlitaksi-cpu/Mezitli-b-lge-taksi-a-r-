@@ -868,12 +868,12 @@ class MainActivity : Activity() {
                             }
                             .addOnFailureListener { error ->
                                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                                phoneInput.error = "Kayıt hatası: \${error.localizedMessage ?: "Tekrar deneyin"}"
+                                phoneInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
                             }
                     }
                     .addOnFailureListener { error ->
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        nameInput.error = "Profil kontrol edilemedi: \${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
+                        nameInput.error = "Profil kontrol edilemedi: ${error.localizedMessage ?: "İnternet bağlantısını kontrol edin"}"
                     }
             }
         }
