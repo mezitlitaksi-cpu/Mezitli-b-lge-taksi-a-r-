@@ -1555,9 +1555,15 @@ class MainActivity : Activity() {
             override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
             override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
-                if ((seekBar?.progress ?: 0) >= 95) {
+                if ((seekBar?.progress ?: 0) >= 75) {
+                    // Kaydırma eşiği telefon ekranlarında daha kolay tamamlanır.
                     seekBar?.isEnabled = false
                     onComplete()
+                    // İşlem sunucu tarafından reddedilirse sürücü tekrar deneyebilsin.
+                    seekBar?.postDelayed({
+                        seekBar.isEnabled = true
+                        seekBar.progress = 0
+                    }, 1800L)
                 } else {
                     seekBar?.progress = 0
                 }
@@ -1875,12 +1881,13 @@ class MainActivity : Activity() {
     private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         val uid = driverUid ?: return
         firebaseStatus.text = "Yolculuk kabul ediliyor..."
+        // Firestore güvenlik kuralları kabul sırasında yalnızca driverId,
+        // status ve acceptedAt alanlarının değişmesine izin verir.
         rideRef.update(
             mapOf(
                 "driverId" to uid,
                 "status" to "accepted",
-                "acceptedAt" to FieldValue.serverTimestamp(),
-                "driverNearPickup" to false
+                "acceptedAt" to FieldValue.serverTimestamp()
             )
         ).addOnSuccessListener {
             stopIncomingRideRingtone()
@@ -1907,7 +1914,12 @@ class MainActivity : Activity() {
                 firebaseStatus.text = "Yolculuk kabul edildi. Alış konumu için GPS bekleniyor."
             }
         }.addOnFailureListener { error ->
-            firebaseStatus.text = "Çağrı başka bir sürücü tarafından alınmış olabilir: ${error.localizedMessage}"
+            val detail = if (error is com.google.firebase.firestore.FirebaseFirestoreException) {
+                error.code.name
+            } else {
+                error.javaClass.simpleName
+            }
+            firebaseStatus.text = "Yolculuk kabul edilemedi ($detail): ${error.localizedMessage}"
         }
     }
 
