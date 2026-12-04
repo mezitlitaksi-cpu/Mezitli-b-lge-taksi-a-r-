@@ -244,7 +244,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(7), dp(12), dp(7))
-            background = GradientDrawable().apply {\n                shape = GradientDrawable.OVAL\n                setColor(Color.rgb(20, 35, 48))\n            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(20, 35, 48))
+            }
             elevation = dp(9).toFloat()
         }
         speedCard.addView(TextView(this).apply {
