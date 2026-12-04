@@ -1,0 +1,10 @@
+{
+  "rules": {
+    ".read": false,
+    "presence": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
