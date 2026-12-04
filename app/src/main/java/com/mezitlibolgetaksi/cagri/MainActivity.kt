@@ -239,43 +239,28 @@ class MainActivity : Activity() {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
 
-        // Live GPS speed badge, displayed directly on the driver's map.
+        // Küçük canlı GPS hız göstergesi.
         val speedCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setPadding(dp(7), dp(4), dp(7), dp(4))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.rgb(20, 35, 48))
             }
-            elevation = dp(9).toFloat()
+            elevation = dp(8).toFloat()
         }
-        speedCard.addView(TextView(this).apply {
-            text = "ANLIK HIZ"
-            textSize = 10f
-            letterSpacing = .12f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.rgb(190, 215, 225))
-            gravity = Gravity.CENTER
-        })
         speedValueView = TextView(this).apply {
-            text = "0"
-            textSize = 25f
+            text = "0 km/sa"
+            textSize = 14f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             includeFontPadding = false
         }
         speedCard.addView(speedValueView)
-        speedCard.addView(TextView(this).apply {
-            text = "km/sa"
-            textSize = 10f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.rgb(190, 215, 225))
-            gravity = Gravity.CENTER
-        })
-        root.addView(speedCard, FrameLayout.LayoutParams(dp(104), dp(76), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(78), dp(12), 0)
+        root.addView(speedCard, FrameLayout.LayoutParams(dp(82), dp(46), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(125), dp(12), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -341,7 +326,7 @@ class MainActivity : Activity() {
         })
         contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(130), dp(14), 0)
+            setMargins(0, dp(190), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
