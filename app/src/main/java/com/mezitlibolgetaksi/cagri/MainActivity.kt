@@ -252,7 +252,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(30), dp(1)))
         contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(44), dp(44)))
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(78), dp(14), 0)
+            setMargins(0, dp(92), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
@@ -261,7 +261,7 @@ class MainActivity : Activity() {
             elevation = dp(4).toFloat()
         }
         root.addView(firebaseStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(76)
+            topMargin = dp(92)
         })
 
         val locate = TextView(this).apply {
