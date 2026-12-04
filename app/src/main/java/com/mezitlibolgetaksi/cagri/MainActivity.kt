@@ -1351,9 +1351,7 @@ class MainActivity : Activity() {
                     mapOf(
                         "status" to "cancelled",
                         "cancelledAt" to FieldValue.serverTimestamp(),
-                        "cancelledBy" to "driver",
-                        "driverLocation" to FieldValue.delete(),
-                        "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
+                        "cancelledBy" to "driver"
                     )
                 ).addOnSuccessListener {
                     firebaseStatus.text = "Yolculuk iptal edildi. Müşteriye bilgi verildi."
