@@ -1414,13 +1414,38 @@ class MainActivity : Activity() {
             }, genislik(MATCH, dp(46), dp(7)))
         }
         when (status) {
-            "accepted" -> activeRideContainer.addView(Button(this).apply {
-                text = "MÜŞTERİYE ULAŞTIM"
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = arkaPlan(yesil, 13)
-                setOnClickListener { markDriverArrived(rideRef, lat, lon) }
-            }, genislik(MATCH, dp(50), dp(7)))
+            "accepted" -> {
+                val arrivalSliderPanel = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(5), dp(12), dp(5))
+                    background = arkaPlan(yesil, 13)
+                }
+                arrivalSliderPanel.addView(TextView(this).apply {
+                    text = "ULAŞTIM  →  SAĞA KAYDIR"
+                    gravity = Gravity.CENTER
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(3), 0, dp(1))
+                }, LinearLayout.LayoutParams(MATCH, dp(28)))
+                val arrivalSlider = android.widget.SeekBar(this).apply {
+                    max = 100
+                    progress = 0
+                    contentDescription = "Ulaştım bildirimini göndermek için sağa kaydır"
+                }
+                arrivalSlider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
+                    override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
+                        if ((seekBar?.progress ?: 0) >= 100) {
+                            markDriverArrived(rideRef, lat, lon)
+                        }
+                        seekBar?.progress = 0
+                    }
+                })
+                arrivalSliderPanel.addView(arrivalSlider, LinearLayout.LayoutParams(MATCH, dp(42)))
+                activeRideContainer.addView(arrivalSliderPanel, genislik(MATCH, dp(76), dp(7)))
+            }
             "arrived" -> activeRideContainer.addView(Button(this).apply {
                 text = "YOLCULUĞU BAŞLAT"
                 isAllCaps = false
