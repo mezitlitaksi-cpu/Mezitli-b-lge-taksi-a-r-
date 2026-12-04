@@ -199,7 +199,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(42), dp(42)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(54), dp(54)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(7), 0)
