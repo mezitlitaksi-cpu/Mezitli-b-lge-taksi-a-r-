@@ -70,7 +70,6 @@ class MainActivity : Activity() {
     private val addressSearchHandler = Handler(Looper.getMainLooper())
     private var addressSearchRunnable: Runnable? = null
     private var addressSearchGeneration = 0
-    private lateinit var customerPhone: EditText
     private lateinit var fareLabel: TextView
     private var estimatedFare: Int? = null
     private var estimatedDistanceKm: Double? = null
@@ -370,26 +369,8 @@ class MainActivity : Activity() {
         routeBox.addView(destinationSuggestions, LinearLayout.LayoutParams(-1, -2))
         dock.addView(routeBox)
 
-        val detailsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(Color.rgb(246, 248, 249), 14)
-        }
-        detailsRow.addView(label("☎", 16f, secondary, true))
-        customerPhone = EditText(this).apply {
-            hint = "Telefon numaran"
-            setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(Color.rgb(24, 31, 38))
-            textSize = 13f
-            isSingleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_PHONE
-            background = null
-            setPadding(dp(9), dp(8), 0, dp(8))
-        }
-        detailsRow.addView(customerPhone, LinearLayout.LayoutParams(0, -2, 1f))
-        dock.addView(detailsRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(8)
+        dock.addView(label("🔒 Telefon numaran gizli tutulur. Sürücüyle iletişim bilgilerin paylaşılmaz.", 11f, secondary, false).apply {
+            setPadding(dp(3), dp(8), dp(3), dp(2))
         })
 
         fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
@@ -852,12 +833,6 @@ class MainActivity : Activity() {
             destination.requestFocus()
             return
         }
-        val phone = customerPhone.text.toString().trim()
-        if (phone.filter { it.isDigit() }.length < 10) {
-            customerPhone.error = "Geçerli telefon numaranı yaz"
-            customerPhone.requestFocus()
-            return
-        }
         if (estimatedFare == null || destinationCoordinates == null || estimatedDistanceKm == null) {
             rideStatusLabel.text = "Alış ve varış noktalarını haritadan seç; ücret otomatik hesaplansın."
             return
@@ -887,7 +862,6 @@ class MainActivity : Activity() {
                 "latitude" to destinationCoordinates!!.first,
                 "longitude" to destinationCoordinates!!.second
             ),
-            "customerPhone" to phone,
             "distanceKm" to estimatedDistanceKm!!,
             "estimatedFare" to estimatedFare!!,
             "status" to "pending",
