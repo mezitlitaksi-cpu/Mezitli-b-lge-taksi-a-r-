@@ -268,21 +268,16 @@ class MainActivity : Activity() {
             }
         }
         activeMessageAction = ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_dialog_email)
-            setColorFilter(Color.WHITE)
+            setImageBitmap(createWhatsAppIcon(dp(28)))
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(0, 157, 145))
+                setColor(Color.rgb(37, 211, 102))
             }
             elevation = dp(4).toFloat()
-            contentDescription = "Müşteriye mesaj gönder"
-            setOnClickListener {
-                if (activeCustomerPhone.isNotBlank()) {
-                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", activeCustomerPhone, null)))
-                }
-            }
+            contentDescription = "WhatsApp ile müşteriye mesaj gönder"
+            setOnClickListener { openCustomerWhatsApp() }
         }
         contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             bottomMargin = dp(7)
@@ -1913,6 +1908,58 @@ class MainActivity : Activity() {
             .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
             .setPositiveButton("KAPAT", null)
             .show()
+    }
+
+    private fun createWhatsAppIcon(size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.095f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val bubble = Path().apply {
+            moveTo(size * 0.18f, size * 0.78f)
+            lineTo(size * 0.24f, size * 0.62f)
+            cubicTo(size * 0.10f, size * 0.35f, size * 0.31f, size * 0.12f, size * 0.54f, size * 0.12f)
+            cubicTo(size * 0.79f, size * 0.12f, size * 0.91f, size * 0.34f, size * 0.88f, size * 0.56f)
+            cubicTo(size * 0.84f, size * 0.82f, size * 0.55f, size * 0.94f, size * 0.34f, size * 0.82f)
+            close()
+        }
+        canvas.drawPath(bubble, paint)
+        val handset = Path().apply {
+            moveTo(size * 0.38f, size * 0.32f)
+            cubicTo(size * 0.33f, size * 0.40f, size * 0.50f, size * 0.65f, size * 0.66f, size * 0.66f)
+            lineTo(size * 0.73f, size * 0.57f)
+            lineTo(size * 0.61f, size * 0.49f)
+            lineTo(size * 0.54f, size * 0.55f)
+            cubicTo(size * 0.48f, size * 0.52f, size * 0.44f, size * 0.46f, size * 0.43f, size * 0.40f)
+            lineTo(size * 0.47f, size * 0.35f)
+            close()
+        }
+        paint.style = Paint.Style.FILL
+        canvas.drawPath(handset, paint)
+        return bitmap
+    }
+
+    private fun openCustomerWhatsApp() {
+        val raw = activeCustomerPhone.trim()
+        if (raw.isBlank()) {
+            firebaseStatus.text = "WhatsApp için müşteri telefon numarası bulunamadı."
+            return
+        }
+        var digits = raw.filter { it.isDigit() }
+        if (digits.startsWith("00")) digits = digits.drop(2)
+        if (digits.startsWith("0")) digits = "90" + digits.drop(1)
+        else if (digits.length == 10) digits = "90$digits"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))
+            startActivity(intent)
+        } catch (_: Exception) {
+            firebaseStatus.text = "WhatsApp açılamadı. Uygulamanın yüklü olduğunu kontrol edin."
+        }
     }
 
     private fun arkaPlan(renk: Int, radius: Int): GradientDrawable {
