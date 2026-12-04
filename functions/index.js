@@ -1,4 +1,4 @@
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -38,15 +38,61 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
             title: "Yeni taksi çağrısı",
             body: "Yeni müşteri çağrısı: " + destination
           },
-          android: {
-            priority: "high",
-            notification: {
-              channelId: "mezitli_new_ride_alerts",
-              sound: "default",
-              priority: "max",
-              visibility: "public"
-            }
+          android: { priority: "high" }
+        }).then(async (response) => {
+          const invalid = [];
+          response.responses.forEach((result, index) => {
+            const code = result.error?.code || "";
+            if (!result.success && (
+              code === "messaging/registration-token-not-registered" ||
+              code === "messaging/invalid-registration-token"
+            )) invalid.push(batch[index]);
+          });
+          if (invalid.length) {
+            await driverDoc.ref.update({
+              fcmTokens: FieldValue.arrayRemove(...invalid)
+            });
           }
+        }));
+      }
+    }
+    await Promise.all(sends);
+  }
+);
+
+
+// Müşteri bekleyen çağrıyı iptal ettiğinde, daha önce bildirim gönderilmiş
+// sürücü cihazlarına data-only iptal mesajı ile bildirimi kaldırt.
+exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
+  { document: "rideRequests/{rideId}" },
+  async (event) => {
+    const before = event.data?.before?.data();
+    const after = event.data?.after?.data();
+    if (!before || !after) return;
+    if (before.status === "cancelled" ||
+        after.status !== "cancelled" ||
+        after.cancelledBy !== "customer") return;
+
+    const rideId = String(event.params.rideId);
+    const driversSnapshot = await getFirestore().collection("drivers")
+      .where("approvalStatus", "==", "approved")
+      .get();
+
+    const sends = [];
+    for (const driverDoc of driversSnapshot.docs) {
+      const driver = driverDoc.data();
+      const tokens = Array.isArray(driver.fcmTokens)
+        ? driver.fcmTokens.filter(Boolean)
+        : [];
+      for (let i = 0; i < tokens.length; i += 500) {
+        const batch = tokens.slice(i, i + 500);
+        sends.push(getMessaging().sendEachForMulticast({
+          tokens: batch,
+          data: {
+            action: "cancelRide",
+            rideId
+          },
+          android: { priority: "high" }
         }).then(async (response) => {
           const invalid = [];
           response.responses.forEach((result, index) => {
