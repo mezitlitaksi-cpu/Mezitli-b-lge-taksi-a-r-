@@ -183,7 +183,9 @@ class MainActivity : Activity() {
         }
         val brandMark = ImageView(this).apply {
             setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_XY
+            adjustViewBounds = false
+            setPadding(0, 0, 0, 0)
             background = rounded(accent, 14)
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
