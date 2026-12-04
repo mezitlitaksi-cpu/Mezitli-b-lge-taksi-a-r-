@@ -1424,9 +1424,9 @@ class MainActivity : Activity() {
                     background = arkaPlan(yesil, 13)
                 }
                 arrivalSliderPanel.addView(TextView(this).apply {
-                    text = "ULAŞTIM  →  SAĞA KAYDIR"
+                    text = "ULAŞTIM     KALIN OKU SAĞA KAYDIR"
                     gravity = Gravity.CENTER
-                    textSize = 14f
+                    textSize = 13f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.WHITE)
                     setPadding(0, dp(3), 0, dp(1))
@@ -1434,7 +1434,12 @@ class MainActivity : Activity() {
                 val arrivalSlider = android.widget.SeekBar(this).apply {
                     max = 100
                     progress = 0
-                    contentDescription = "Ulaştım bildirimini göndermek için sağa kaydır"
+                    thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb())
+                    thumbOffset = dp(28)
+                    minHeight = dp(58)
+                    splitTrack = false
+                    setPadding(dp(28), 0, dp(28), 0)
+                    contentDescription = "Kalın sağ ok düğmesini sağa kaydırarak ulaştığını bildir"
                 }
                 arrivalSlider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {}
@@ -1446,8 +1451,8 @@ class MainActivity : Activity() {
                         seekBar?.progress = 0
                     }
                 })
-                arrivalSliderPanel.addView(arrivalSlider, LinearLayout.LayoutParams(MATCH, dp(42)))
-                activeRideContainer.addView(arrivalSliderPanel, genislik(MATCH, dp(76), dp(7)))
+                arrivalSliderPanel.addView(arrivalSlider, LinearLayout.LayoutParams(MATCH, dp(58)))
+                activeRideContainer.addView(arrivalSliderPanel, genislik(MATCH, dp(92), dp(7)))
             }
             "arrived" -> activeRideContainer.addView(Button(this).apply {
                 text = "YOLCULUĞU BAŞLAT"
@@ -1526,6 +1531,34 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    private fun createArrivalSliderThumb(): Bitmap {
+        val size = dp(56)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val center = size / 2f
+        val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(0, 115, 78)
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(center, center, size * 0.47f, circle)
+        val arrow = Path().apply {
+            moveTo(size * 0.22f, center)
+            lineTo(size * 0.70f, center)
+            moveTo(size * 0.49f, size * 0.27f)
+            lineTo(size * 0.76f, center)
+            lineTo(size * 0.49f, size * 0.73f)
+        }
+        val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = dp(5).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawPath(arrow, arrowPaint)
+        return bitmap
     }
 
     private fun markDriverArrived(
