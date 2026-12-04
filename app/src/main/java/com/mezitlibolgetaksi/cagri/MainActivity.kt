@@ -1398,6 +1398,7 @@ class MainActivity : Activity() {
                     val lat = pickup?.get("latitude")
                     val lon = pickup?.get("longitude")
                     val destination = ride.getString("destination") ?: "Belirtilmedi"
+                    val customerName = ride.getString("customerName")?.takeIf { it.isNotBlank() } ?: "İsimsiz yolcu"
                     val pickupLat = (lat as? Number)?.toDouble()
                     val pickupLon = (lon as? Number)?.toDouble()
                     if (pickupLat != null && pickupLon != null) {
@@ -1416,7 +1417,7 @@ class MainActivity : Activity() {
                         }
                     }
                     val info = TextView(this).apply {
-                        text = "Yeni müşteri çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
+                        text = "$customerName\nYeni yolcu çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
                         textSize = 14f
                         setTextColor(Color.rgb(24, 31, 38))
                         setPadding(0, dp(12), 0, dp(8))
