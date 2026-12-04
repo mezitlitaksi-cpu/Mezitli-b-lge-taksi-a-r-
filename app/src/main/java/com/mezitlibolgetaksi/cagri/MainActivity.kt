@@ -1509,8 +1509,9 @@ class MainActivity : Activity() {
             val distance = FloatArray(1)
             Location.distanceBetween(location.latitude, location.longitude, pickupLat, pickupLon, distance)
             if (distance[0] <= 100f && locallyArrivalReadyRideId != rideId) {
+                // 100 metre esigine girince ULAŞTI adimini kullanici kaydirmadan otomatik tamamla.
                 locallyArrivalReadyRideId = rideId
-                renderActiveRide(snapshot, rideRef)
+                markDriverArrived(rideRef, pickupLat, pickupLon)
             }
         }
     }
@@ -1662,10 +1663,14 @@ class MainActivity : Activity() {
 
         when (status) {
             "accepted" -> {
-                if (snapshot.getBoolean("driverNearPickup") == true || locallyArrivalReadyRideId == rideRef.id) {
-                    addSwipeAction(activeRideContainer, "ULAŞTI", Color.rgb(0, 157, 145), completionThreshold = 60) {
-                        markDriverArrived(rideRef, lat, lon)
-                    }
+                if (locallyArrivalReadyRideId == rideRef.id) {
+                    activeRideContainer.addView(TextView(this).apply {
+                        text = "100 METRE SINIRI GEÇİLDİ · VARIŞ OTOMATİK ONAYLANIYOR"
+                        textSize = 15f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(Color.rgb(0, 125, 110))
+                        setPadding(0, dp(12), 0, dp(12))
+                    }, genislik(MATCH, WRAP, dp(8)))
                 } else {
                     addSwipeAction(activeRideContainer, "ALIŞ KONUMUNA GİT", Color.rgb(25, 118, 255)) {
                         if (lat == null || lon == null) {
@@ -1839,6 +1844,7 @@ class MainActivity : Activity() {
             pickupLatitude, pickupLongitude, distance
         )
         if (distance[0] > 100f) {
+            locallyArrivalReadyRideId = null
             firebaseStatus.text = "Alış noktasına 100 metre içinde değilsin. Kalan mesafe: ${distance[0].toInt()} m"
             return
         }
@@ -1849,7 +1855,8 @@ class MainActivity : Activity() {
         ).addOnSuccessListener {
             firebaseStatus.text = "Müşteriye ulaştın. Yolculuğu başlat düğmesi açılıyor."
         }.addOnFailureListener { error ->
-            firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage ?: "Firebase iznini kontrol edin"}"
+            locallyArrivalReadyRideId = null
+            firebaseStatus.text = "Varış bildirilemedi: ${error.localizedMessage ?: "Firebase iznini kontrol edin"}. GPS tekrar kontrol edilecek."
         }
     }
 
