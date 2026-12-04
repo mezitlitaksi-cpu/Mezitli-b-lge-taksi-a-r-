@@ -1378,8 +1378,13 @@ class MainActivity : Activity() {
                 background = arkaPlan(yesil, 13)
                 setOnClickListener {
                     rideRef.update(
-                        mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp(), "driverLocation" to FieldValue.delete(), "driverLocationUpdatedAt" to FieldValue.serverTimestamp())
-                    ).addOnFailureListener { error ->
+                        mapOf(
+                            "status" to "completed",
+                            "completedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).addOnSuccessListener {
+                        firebaseStatus.text = "Yolculuk başarıyla tamamlandı."
+                    }.addOnFailureListener { error ->
                         firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
                     }
                 }
