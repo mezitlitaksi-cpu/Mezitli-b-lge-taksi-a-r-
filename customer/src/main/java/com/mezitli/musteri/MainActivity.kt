@@ -818,7 +818,6 @@ class MainActivity : Activity() {
                             val cancelledBy = snapshot.getString("cancelledBy")
                             if (cancelledBy == "driver" && lastDriverCancellationNotifiedId != snapshot.id) {
                                 lastDriverCancellationNotifiedId = snapshot.id
-                                rideStatusLabel.text = "⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ"
                                 showDriverCancellationNotification(snapshot.id)
                                 android.app.AlertDialog.Builder(this)
                                     .setTitle("⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ")
@@ -826,17 +825,8 @@ class MainActivity : Activity() {
                                     .setCancelable(false)
                                     .setPositiveButton("TAMAM", null)
                                     .show()
-                            } else {
-                                rideStatusLabel.text = "Yolculuk iptal edildi."
                             }
-                            cancelRideButton.visibility = View.GONE
-                            currentRideId = null
-                            driverMarker?.let { mapView.overlays.remove(it) }
-                            driverMarker = null
-                            routeLine?.let { mapView.overlays.remove(it) }
-                            routeLine = null
-                            mapView.invalidate()
-                            rideListener?.remove()
+                            clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
@@ -898,6 +888,35 @@ class MainActivity : Activity() {
             .notify(rideId.hashCode() xor 0x445256, notification)
     }
 
+    private fun clearCancelledRideUi(message: String) {
+        currentRideId = null
+        cancelRideButton.visibility = View.GONE
+        cancelRideButton.isEnabled = true
+        rideListener?.remove()
+        rideListener = null
+
+        driverMarker?.let { mapView.overlays.remove(it) }
+        driverMarker = null
+        routeLine?.let { mapView.overlays.remove(it) }
+        routeLine = null
+        destinationMarker?.let { mapView.overlays.remove(it) }
+        destinationMarker = null
+        destinationCoordinates = null
+        estimatedFare = null
+        estimatedDistanceKm = null
+        estimatedDestination = null
+        fareCalculationInProgress = false
+
+        settingDestinationProgrammatically = true
+        destination.setText("")
+        settingDestinationProgrammatically = false
+        destinationSuggestions.removeAllViews()
+        fareLabel.text = "Alış ve varış noktalarını seçince ücret otomatik hesaplanır"
+        mapSelectionMode = "destination"
+        rideStatusLabel.text = message
+        mapView.invalidate()
+    }
+
     private fun confirmCustomerCancellation() {
         val rideId = currentRideId ?: return
         android.app.AlertDialog.Builder(this)
@@ -916,8 +935,7 @@ class MainActivity : Activity() {
                         )
                     )
                     .addOnSuccessListener {
-                        rideStatusLabel.text = "Yolculuk iptal edildi."
-                        cancelRideButton.visibility = View.GONE
+                        clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
                     }
                     .addOnFailureListener { error ->
                         cancelRideButton.isEnabled = true
