@@ -1,6 +1,7 @@
 package com.mezitlibolgetaksi.cagri
 
 import android.app.Activity
+import android.animation.ValueAnimator
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -90,6 +91,8 @@ class MainActivity : Activity() {
     private var activeRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
+    private var incomingRideFlashAnimator: ValueAnimator? = null
+    private var incomingRideFlashView: TextView? = null
     private val alertedRideIds = mutableSetOf<String>()
     private val pendingRideIds = mutableSetOf<String>()
     private var hasLoadedPendingRideSnapshot = false
@@ -221,6 +224,20 @@ class MainActivity : Activity() {
         topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(126), dp(46)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
+        })
+        incomingRideFlashView = TextView(this).apply {
+            text = "●  YENİ YOLCU ÇAĞRISI  ●"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(Color.rgb(190, 25, 35), 14)
+            elevation = dp(10).toFloat()
+            visibility = View.GONE
+        }
+        root.addView(incomingRideFlashView, FrameLayout.LayoutParams(-1, dp(46), Gravity.TOP).apply {
+            setMargins(dp(18), dp(76), dp(18), 0)
         })
 
         val contactActions = LinearLayout(this).apply {
@@ -922,7 +939,9 @@ class MainActivity : Activity() {
 
     private fun ensureRideNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -999,10 +1018,15 @@ class MainActivity : Activity() {
     }
 
     private fun startIncomingRideRingtone() {
-        if (incomingRideRingtone?.isPlaying == true) return
+        if (incomingRideRingtone?.isPlaying == true) {
+            startIncomingRideFlash()
+            return
+        }
+        startIncomingRideFlash()
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 ?: return
             incomingRideRingtone = RingtoneManager.getRingtone(applicationContext, uri)?.also { ringtone ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone.isLooping = true
@@ -1013,9 +1037,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startIncomingRideFlash() {
+        val flash = incomingRideFlashView ?: return
+        flash.visibility = View.VISIBLE
+        if (incomingRideFlashAnimator?.isRunning == true) return
+        incomingRideFlashAnimator = ValueAnimator.ofFloat(0.35f, 1f).apply {
+            duration = 520L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animation -> flash.alpha = animation.animatedValue as Float }
+            start()
+        }
+    }
+
     private fun stopIncomingRideRingtone() {
         try { incomingRideRingtone?.stop() } catch (_: Exception) { }
         incomingRideRingtone = null
+        incomingRideFlashAnimator?.cancel()
+        incomingRideFlashAnimator = null
+        incomingRideFlashView?.apply {
+            alpha = 1f
+            visibility = View.GONE
+        }
     }
 
     // Draw the real road route from OSRM on the dark map.
@@ -1975,7 +2018,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts"
+        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v2"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
