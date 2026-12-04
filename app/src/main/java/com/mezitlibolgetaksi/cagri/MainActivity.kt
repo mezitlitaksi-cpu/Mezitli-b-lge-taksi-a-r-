@@ -134,10 +134,11 @@ class MainActivity : Activity() {
                 text = value
                 textSize = maxOf(size, 13f)
                 setTextColor(color)
-                typeface = Typeface.create(
-                    "sans-serif",
-                    if (bold) Typeface.BOLD else Typeface.MEDIUM
-                )
+                typeface = if (bold) {
+                    Typeface.create("sans-serif", Typeface.BOLD)
+                } else {
+                    Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                }
             }
         fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
             setColor(color)
