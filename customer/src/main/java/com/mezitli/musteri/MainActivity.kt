@@ -816,17 +816,27 @@ class MainActivity : Activity() {
                         }
                         "cancelled" -> {
                             val cancelledBy = snapshot.getString("cancelledBy")
+                            val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
                             if (cancelledBy == "driver" && lastDriverCancellationNotifiedId != snapshot.id) {
                                 lastDriverCancellationNotifiedId = snapshot.id
-                                showDriverCancellationNotification(snapshot.id)
+                                showDriverCancellationNotification(snapshot.id, rejectedByDriver)
                                 android.app.AlertDialog.Builder(this)
-                                    .setTitle("⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ")
-                                    .setMessage("Sürücü yolculuğu iptal etti. Yeni bir taksi çağırabilirsin.")
+                                    .setTitle(
+                                        if (rejectedByDriver) "⚠ SÜRÜCÜ ÇAĞRIYI REDDETTİ"
+                                        else "⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ"
+                                    )
+                                    .setMessage(
+                                        if (rejectedByDriver) "Sürücü şu an çağrını kabul edemedi. Yeni bir taksi çağırabilirsin."
+                                        else "Sürücü yolculuğu iptal etti. Yeni bir taksi çağırabilirsin."
+                                    )
                                     .setCancelable(false)
                                     .setPositiveButton("TAMAM", null)
                                     .show()
                             }
-                            clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
+                            clearCancelledRideUi(
+                                if (rejectedByDriver) "Sürücü çağrıyı reddetti. Yeni taksi çağırabilirsin."
+                                else "Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin."
+                            )
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
@@ -860,7 +870,7 @@ class MainActivity : Activity() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun showDriverCancellationNotification(rideId: String) {
+    private fun showDriverCancellationNotification(rideId: String, rejected: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
@@ -872,11 +882,17 @@ class MainActivity : Activity() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val title = if (rejected) "⚠ SÜRÜCÜ ÇAĞRIYI REDDETTİ" else "⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ"
+        val message = if (rejected) {
+            "Sürücü şu an çağrını kabul edemedi. Yeni taksi çağırabilirsin."
+        } else {
+            "Sürücü yolculuğu iptal etti. Yeni taksi çağırabilirsin."
+        }
         val notification = NotificationCompat.Builder(this, "driver_cancellation_alerts")
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ")
-            .setContentText("Sürücü yolculuğu iptal etti. Yeni taksi çağırabilirsin.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("DİKKAT: Sürücü yolculuğu iptal etti. Yolculuk sona erdi; yeni taksi çağrısı oluşturabilirsin."))
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
