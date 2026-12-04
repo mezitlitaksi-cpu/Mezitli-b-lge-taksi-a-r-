@@ -1722,34 +1722,51 @@ class MainActivity : Activity() {
             }
             "inProgress" -> addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
                 val fareText = if (fare != null) "%,d TL".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val turquoise = Color.rgb(0, 159, 149)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(dp(24), dp(22), dp(24), dp(18))
+                    background = arkaPlan(Color.WHITE, 22)
+                    setPadding(dp(22), dp(24), dp(22), dp(18))
                     addView(TextView(this@MainActivity).apply {
-                        text = "Yolculuk tamamlandı"
-                        textSize = 19f
+                        text = "YOLCULUK TAMAMLANDI"
+                        textSize = 18f
                         gravity = Gravity.CENTER
+                        letterSpacing = 0.04f
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        setTextColor(Color.rgb(35, 49, 56))
+                    }, LinearLayout.LayoutParams(MATCH, -2))
+                    addView(TextView(this@MainActivity).apply {
+                        text = "YOLCUDAN ALINACAK ÜCRET"
+                        textSize = 13f
+                        gravity = Gravity.CENTER
+                        letterSpacing = 0.06f
                         typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(Color.rgb(30, 40, 48))
+                        setTextColor(Color.rgb(54, 135, 127))
+                        setPadding(0, dp(22), 0, dp(8))
                     }, LinearLayout.LayoutParams(MATCH, -2))
-                    addView(TextView(this@MainActivity).apply {
-                        text = "Müşteriden alınacak ücret"
-                        textSize = 16f
+                    val farePanel = LinearLayout(this@MainActivity).apply {
                         gravity = Gravity.CENTER
-                        setTextColor(Color.rgb(85, 95, 105))
-                        setPadding(0, dp(14), 0, dp(5))
-                    }, LinearLayout.LayoutParams(MATCH, -2))
+                        background = arkaPlan(Color.rgb(233, 248, 246), 18)
+                        setPadding(dp(12), dp(16), dp(12), dp(16))
+                        addView(TextView(this@MainActivity).apply {
+                            text = fareText
+                            textSize = 34f
+                            gravity = Gravity.CENTER
+                            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                            setTextColor(turquoise)
+                        }, LinearLayout.LayoutParams(MATCH, -2))
+                    }
+                    addView(farePanel, LinearLayout.LayoutParams(MATCH, -2))
                     addView(TextView(this@MainActivity).apply {
-                        text = fareText
-                        textSize = 30f
+                        text = "Ücreti kontrol ettikten sonra onaylayabilirsin."
+                        textSize = 12f
                         gravity = Gravity.CENTER
-                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(yesil)
-                        setPadding(0, dp(3), 0, dp(8))
+                        setTextColor(Color.rgb(110, 122, 128))
+                        setPadding(0, dp(13), 0, 0)
                     }, LinearLayout.LayoutParams(MATCH, -2))
                 }
-                AlertDialog.Builder(this@MainActivity)
+                val confirmationDialog = AlertDialog.Builder(this@MainActivity)
                     .setView(confirmationContent)
                     .setNegativeButton("VAZGEÇ", null)
                     .setPositiveButton("ONAYLA") { _, _ ->
@@ -1762,7 +1779,22 @@ class MainActivity : Activity() {
                             firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
                         }
                     }
-                    .show()
+                    .create()
+                confirmationDialog.setOnShowListener {
+                    confirmationDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+                        setTextColor(Color.WHITE)
+                        textSize = 14f
+                        typeface = Typeface.DEFAULT_BOLD
+                        background = arkaPlan(turquoise, 12)
+                        setPadding(dp(18), dp(10), dp(18), dp(10))
+                    }
+                    confirmationDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+                        setTextColor(Color.rgb(100, 112, 118))
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                    }
+                }
+                confirmationDialog.show()
             }
         }
         activeRideContainer.addView(Button(this).apply {
