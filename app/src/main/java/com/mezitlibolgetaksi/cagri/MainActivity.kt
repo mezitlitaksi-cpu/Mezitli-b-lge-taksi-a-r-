@@ -86,6 +86,9 @@ class MainActivity : Activity() {
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
     private var driverDocListener: ListenerRegistration? = null
+    private var completedRidesSummaryListener: ListenerRegistration? = null
+    private lateinit var completedRideCountValue: TextView
+    private lateinit var completedRideFareValue: TextView
     private var pendingRidesListener: ListenerRegistration? = null
     private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
@@ -344,7 +347,30 @@ class MainActivity : Activity() {
         })
         dock.addView(dockHeader)
         dock.addView(text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
-            setPadding(0, dp(5), 0, dp(12))
+            setPadding(0, dp(5), 0, dp(10))
+        })
+
+        val summaryCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = rounded(Color.rgb(231, 247, 245), 15)
+        }
+        val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, secondary, true))
+        completedRideCountValue = text("0", 22f, ink, true)
+        countColumn.addView(completedRideCountValue)
+        summaryCard.addView(countColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        val fareColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, secondary, true))
+        completedRideFareValue = text("0 TL", 22f, yesil, true)
+        fareColumn.addView(completedRideFareValue)
+        summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(9)
         })
 
         val requestsCard = LinearLayout(this).apply {
@@ -671,6 +697,7 @@ class MainActivity : Activity() {
                 ridesContainer.removeAllViews()
             } else {
                 registerDriverFcmToken(driverRef)
+                listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
                 onlineButton.background = arkaPlan(if (driverOnline) kirmizi else yesil, dp(13))
@@ -687,6 +714,31 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun listenForCompletedRideSummary(uid: String) {
+        completedRidesSummaryListener?.remove()
+        completedRidesSummaryListener = FirebaseFirestore.getInstance()
+            .collection("rideRequests")
+            .whereEqualTo("driverId", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    firebaseStatus.text = "Yolculuk toplamları alınamadı: ${error.localizedMessage}"
+                    return@addSnapshotListener
+                }
+                val completed = snapshot?.documents.orEmpty().filter {
+                    it.getString("status") == "completed"
+                }
+                val totalFare = completed.sumOf {
+                    (it.get("estimatedFare") as? Number)?.toLong() ?: 0L
+                }
+                if (::completedRideCountValue.isInitialized) {
+                    completedRideCountValue.text = completed.size.toString()
+                }
+                if (::completedRideFareValue.isInitialized) {
+                    completedRideFareValue.text = "%,d TL".format(Locale("tr", "TR"), totalFare)
+                }
+            }
     }
 
     private fun registerDriverFcmToken(driverRef: com.google.firebase.firestore.DocumentReference) {
@@ -2203,6 +2255,7 @@ class MainActivity : Activity() {
         CallState.onChanged = null
         stopIncomingRideRingtone()
         driverDocListener?.remove()
+        completedRidesSummaryListener?.remove()
         pendingRidesListener?.remove()
         activeRideListener?.remove()
         mapView?.onDetach()
