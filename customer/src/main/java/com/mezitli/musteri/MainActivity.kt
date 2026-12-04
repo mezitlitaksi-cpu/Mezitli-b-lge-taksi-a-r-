@@ -999,6 +999,7 @@ class MainActivity : Activity() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
             .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openApp)
