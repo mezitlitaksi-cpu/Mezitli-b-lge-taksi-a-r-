@@ -52,7 +52,7 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && request.resource.data.driverId == null
         && request.resource.data.keys().hasOnly([
-          "customerId", "pickup", "destination", "customerPhone",
+          "customerId", "pickup", "destination",
           "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt"
         ]);
       allow read: if signedIn() && (
