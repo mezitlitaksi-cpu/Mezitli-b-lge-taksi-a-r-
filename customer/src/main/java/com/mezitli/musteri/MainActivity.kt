@@ -32,6 +32,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -81,6 +82,7 @@ class MainActivity : Activity() {
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
+    private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
@@ -407,6 +409,34 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, 0)
         }
         dock.addView(rideStatusLabel)
+        driverInfoCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(38, 45, 55), 16)
+            visibility = View.GONE
+        }
+        val driverPhoto = ImageView(this).apply {
+            setImageResource(R.drawable.driver_profile)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(Color.WHITE, 12)
+            clipToOutline = true
+            contentDescription = "Sürücü fotoğrafı"
+        }
+        driverInfoCard.addView(driverPhoto, LinearLayout.LayoutParams(dp(66), dp(66)))
+        val driverDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        driverDetails.addView(label("SÜRÜCÜNÜZ", 9f, gold, true))
+        driverDetails.addView(label("ÜMİT ERBUĞA", 16f, Color.WHITE, true).apply {
+            setPadding(0, dp(3), 0, dp(3))
+        })
+        driverDetails.addView(label("Plaka: 33 T 0592", 13f, muted, true))
+        driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
+        dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(9)
+        })
         cancelRideButton = Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
             textSize = 11f
@@ -829,22 +859,27 @@ class MainActivity : Activity() {
                     val rideStatus = snapshot.getString("status")
                     when (rideStatus) {
                         "pending" -> {
+                            driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "accepted" -> {
+                            driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "arrived" -> {
+                            driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Sürücün geldi."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "inProgress" -> {
+                            driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Yolculuğun başladı."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "completed" -> {
+                            driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Yolculuk tamamlandı."
                             cancelRideButton.visibility = View.GONE
                             currentRideId = null
@@ -959,6 +994,7 @@ class MainActivity : Activity() {
     }
 
     private fun clearCancelledRideUi(message: String) {
+        driverInfoCard.visibility = View.GONE
         currentRideId = null
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
