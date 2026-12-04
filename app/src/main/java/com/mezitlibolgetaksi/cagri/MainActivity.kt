@@ -95,8 +95,8 @@ class MainActivity : Activity() {
     private var registeredFcmToken: String? = null
     private var nightMapMode = false
     private var activeCustomerPhone = ""
-    private lateinit var activeCallAction: TextView
-    private lateinit var activeMessageAction: TextView
+    private lateinit var activeCallAction: ImageView
+    private lateinit var activeMessageAction: ImageView
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(0, 190, 177)
