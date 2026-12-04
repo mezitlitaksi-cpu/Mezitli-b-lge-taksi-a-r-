@@ -256,7 +256,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         })
         speedValueView = TextView(this).apply {
-            text = "--"
+            text = "0"
             textSize = 25f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
