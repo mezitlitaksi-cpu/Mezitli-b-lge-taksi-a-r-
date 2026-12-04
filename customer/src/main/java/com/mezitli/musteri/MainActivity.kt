@@ -427,7 +427,7 @@ class MainActivity : Activity() {
         }
         val driverPhoto = ImageView(this).apply {
             setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
             background = rounded(Color.WHITE, 12)
