@@ -771,6 +771,7 @@ class MainActivity : Activity() {
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
+            startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
             if (approval != "approved") {
@@ -908,6 +909,7 @@ class MainActivity : Activity() {
             .update("isOnline", next)
             .addOnSuccessListener {
                 driverOnline = next
+                startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
                     if (hasLocationPermission()) startDriverLocationUpdates()
@@ -2318,8 +2320,12 @@ class MainActivity : Activity() {
     }
 
     private fun startFloatingBubbleService() {
+        val service = Intent(this, DriverBubbleService::class.java)
+        if (!driverOnline) {
+            stopService(service)
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
-            val service = Intent(this, DriverBubbleService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
             else startService(service)
         }
