@@ -196,18 +196,16 @@ class MainActivity : Activity() {
             background = rounded(surface, 20)
             elevation = dp(8).toFloat()
         }
-        val brandMark = TextView(this).apply {
-            text = "M"
-            textSize = 19f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(25, 118, 255), accent)
-            ).apply { cornerRadius = dp(15).toFloat() }
+        val brandMark = ImageView(this).apply {
+            setImageResource(R.drawable.driver_profile)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            adjustViewBounds = false
+            setPadding(0, 0, 0, 0)
+            background = rounded(surface, 16)
+            clipToOutline = true
+            contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(42), dp(42)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(54), dp(54)))
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, 0, 0)
