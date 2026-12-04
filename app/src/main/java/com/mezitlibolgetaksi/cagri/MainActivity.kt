@@ -1139,7 +1139,23 @@ class MainActivity : Activity() {
             setSound(null, null)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val cancellationChannel = NotificationChannel(
+            CANCELLATION_CHANNEL_ID,
+            "Yolculuk iptal uyarıları",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Müşteri yolculuğu iptal ettiğinde sesli ve titreşimli uyarı"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 900)
+            setSound(
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                audioAttributes
+            )
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(channel, cancellationChannel)
+        )
     }
 
     private fun showIncomingRideNotification(rideId: String, destination: String) {
@@ -1183,7 +1199,7 @@ class MainActivity : Activity() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, RIDE_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, CANCELLATION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("⚠ YOLCU YOLCULUĞU İPTAL ETTİ")
             .setContentText("Aktif taksi çağrısı müşteri tarafından iptal edildi.")
@@ -2403,6 +2419,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
+        private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v1"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
