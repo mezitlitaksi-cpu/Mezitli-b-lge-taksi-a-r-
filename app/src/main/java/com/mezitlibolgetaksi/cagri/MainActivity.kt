@@ -61,6 +61,9 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 
 class MainActivity : Activity() {
 
@@ -93,6 +96,11 @@ class MainActivity : Activity() {
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeRouteLine: Polyline? = null
     private var registeredFcmToken: String? = null
+    private var presenceRef: DatabaseReference? = null
+    private var presenceConnectionRef: DatabaseReference? = null
+    private var presenceConnectionListener: ValueEventListener? = null
+    private var presenceConnected = false
+    private var presenceUid: String? = null
     private var nightMapMode = false
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
@@ -613,6 +621,8 @@ class MainActivity : Activity() {
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
+            initializeDriverPresence(driverUid ?: return@addSnapshotListener)
+            if (driverOnline) publishDriverPresenceOnline()
             if (approval != "approved") {
                 firebaseStatus.text = "Hesap onay bekliyor. Yönetici onayından sonra çağrılar açılacak."
                 onlineButton.isEnabled = false
@@ -660,6 +670,46 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun initializeDriverPresence(uid: String) {
+        if (presenceUid == uid && presenceConnectionListener != null) return
+
+        presenceUid = uid
+        val database = FirebaseDatabase.getInstance(DATABASE_URL)
+        presenceRef = database.getReference("presence").child(uid)
+        presenceConnectionRef = database.getReference(".info/connected")
+
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: com.google.firebase.database.DataSnapshot) {
+                presenceConnected = snapshot.getValue(Boolean::class.java) == true
+                if (presenceConnected && driverOnline) publishDriverPresenceOnline()
+            }
+
+            override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
+                firebaseStatus.text = "Güvenli bağlantı durumu alınamadı: ${error.message}"
+            }
+        }
+        presenceConnectionListener = listener
+        presenceConnectionRef?.addValueEventListener(listener)
+    }
+
+    private fun publishDriverPresenceOnline() {
+        val ref = presenceRef ?: return
+        if (!presenceConnected || !driverOnline) return
+
+        // Sunucu, bağlantı koptuğunda bu kaydı otomatik siler.
+        ref.onDisconnect().removeValue()
+            .addOnSuccessListener {
+                if (driverOnline) {
+                    ref.setValue(true).addOnFailureListener { error ->
+                        firebaseStatus.text = "Çevrimiçi bağlantısı kurulamadı: ${error.localizedMessage}"
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Otomatik çevrimdışı bağlantısı kurulamadı: ${error.localizedMessage}"
+            }
+    }
+
     private fun toggleDriverOnline() {
         val uid = driverUid ?: return
         if (!driverOnline && !hasLocationPermission()) {
@@ -671,8 +721,14 @@ class MainActivity : Activity() {
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update("isOnline", next)
             .addOnSuccessListener {
-                if (next && hasLocationPermission()) startDriverLocationUpdates()
-                if (!next) stopDriverLocationUpdates()
+                driverOnline = next
+                if (next) {
+                    publishDriverPresenceOnline()
+                    if (hasLocationPermission()) startDriverLocationUpdates()
+                } else {
+                    presenceRef?.removeValue()
+                    stopDriverLocationUpdates()
+                }
             }
             .addOnFailureListener { error ->
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
@@ -1904,6 +1960,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts"
+        private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }
