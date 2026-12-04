@@ -38,7 +38,7 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
             title: "Yeni taksi çağrısı",
             body: "Yeni müşteri çağrısı: " + destination
           },
-          android: { priority: "high" }
+          android: { priority: "high", ttl: 60 * 1000 }
         }).then(async (response) => {
           const invalid = [];
           response.responses.forEach((result, index) => {
@@ -75,6 +75,7 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
 
     const rideId = String(event.params.rideId);
     const driversSnapshot = await getFirestore().collection("drivers")
+      .where("isOnline", "==", true)
       .where("approvalStatus", "==", "approved")
       .get();
 
