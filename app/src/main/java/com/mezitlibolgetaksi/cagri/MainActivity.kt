@@ -1949,6 +1949,17 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        // Uygulama gerçekten kapatılırken çevrimiçi durumunu kapat.
+        // onDestroy her zorla durdurma/çökme senaryosunda çalışmayabilir;
+        // beklenmeyen bağlantı kopmaları için RTDB onDisconnect ayrıca devrede.
+        if (isFinishing && driverOnline) {
+            driverUid?.let { uid ->
+                FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                    .update("isOnline", false)
+            }
+            presenceRef?.removeValue()
+            driverOnline = false
+        }
         CallState.onChanged = null
         stopIncomingRideRingtone()
         driverDocListener?.remove()
