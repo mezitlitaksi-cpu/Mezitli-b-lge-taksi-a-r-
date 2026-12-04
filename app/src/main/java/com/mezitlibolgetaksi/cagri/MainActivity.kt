@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         }
         val brandMark = ImageView(this).apply {
             setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.FIT_XY
+            scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
             background = rounded(accent, 14)
