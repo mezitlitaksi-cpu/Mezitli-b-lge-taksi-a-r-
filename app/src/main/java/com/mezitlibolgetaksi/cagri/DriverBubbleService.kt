@@ -17,12 +17,12 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.TextView
+import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 
 class DriverBubbleService : Service() {
     private var windowManager: WindowManager? = null
-    private var bubble: TextView? = null
+    private var bubble: ImageView? = null
     private var params: WindowManager.LayoutParams? = null
     private val channelId = "driver_floating_bubble"
 
@@ -61,17 +61,15 @@ class DriverBubbleService : Service() {
         if (bubble != null) return
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
-        val view = TextView(this).apply {
-            text = "M"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        val view = ImageView(this).apply {
+            setImageResource(R.drawable.ic_mersin_surucu)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(0, 157, 145))
-                setStroke(dp(3), Color.WHITE)
+                setColor(Color.WHITE)
+                setStroke(dp(2), Color.WHITE)
             }
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             elevation = dp(10).toFloat()
             contentDescription = "Mersin Sürücü uygulamasını aç"
         }
