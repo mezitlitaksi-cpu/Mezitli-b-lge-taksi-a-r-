@@ -93,7 +93,7 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
             action: "cancelRide",
             rideId
           },
-          android: { priority: "high" }
+          android: { priority: "high", ttl: 60 * 1000 }
         }).then(async (response) => {
           const invalid = [];
           response.responses.forEach((result, index) => {
