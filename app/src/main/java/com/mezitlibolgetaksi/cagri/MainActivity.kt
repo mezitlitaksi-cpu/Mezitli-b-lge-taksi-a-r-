@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(this).apply {
                 text = value
-                textSize = size
+                textSize = maxOf(size, 12f)
                 setTextColor(color)
                 if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
@@ -201,15 +201,15 @@ class MainActivity : Activity() {
         topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
             text = "BAĞLANIYOR"
-            textSize = 10f
+            textSize = 14f
             isAllCaps = false
             isEnabled = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(white)
-            background = rounded(accent, 13)
+            background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(116), dp(42)))
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(126), dp(46)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
@@ -607,12 +607,14 @@ class MainActivity : Activity() {
                 firebaseStatus.text = "Hesap onay bekliyor. Yönetici onayından sonra çağrılar açılacak."
                 onlineButton.isEnabled = false
                 onlineButton.text = "YÖNETİCİ ONAYI BEKLENİYOR"
+                onlineButton.background = arkaPlan(Color.rgb(120, 130, 140), dp(13))
                 pendingRidesListener?.remove()
                 ridesContainer.removeAllViews()
             } else {
                 registerDriverFcmToken(driverRef)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
+                onlineButton.background = arkaPlan(if (driverOnline) kirmizi else yesil, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
                     listenForPendingRides()
