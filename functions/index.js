@@ -75,13 +75,13 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
 
     const rideId = String(event.params.rideId);
     const driversSnapshot = await getFirestore().collection("drivers")
-      .where("isOnline", "==", true)
       .where("approvalStatus", "==", "approved")
       .get();
 
     const sends = [];
     for (const driverDoc of driversSnapshot.docs) {
       const driver = driverDoc.data();
+      if (driver.isOnline !== true) continue;
       const tokens = Array.isArray(driver.fcmTokens)
         ? driver.fcmTokens.filter(Boolean)
         : [];
