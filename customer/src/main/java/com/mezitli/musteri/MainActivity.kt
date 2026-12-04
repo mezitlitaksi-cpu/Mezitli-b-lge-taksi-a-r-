@@ -787,7 +787,7 @@ class MainActivity : Activity() {
         val nameInput = EditText(this).apply {
             hint = "Adın ve soyadın"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
