@@ -93,6 +93,12 @@ class MainActivity : Activity() {
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
     private var routeLine: Polyline? = null
+    // Separate live road path from the driver's current position to the passenger pickup.
+    private var driverApproachRouteLine: Polyline? = null
+    private var lastApproachRouteStartLat: Double? = null
+    private var lastApproachRouteStartLon: Double? = null
+    private var lastApproachRouteRequestAt = 0L
+    private var approachRouteRequestId = 0
     private var nightMapMode = false
 
     override fun onResume() {
@@ -113,6 +119,8 @@ class MainActivity : Activity() {
         rideListener?.remove()
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
+        driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+        driverApproachRouteLine = null
         super.onDestroy()
     }
 
@@ -894,6 +902,9 @@ class MainActivity : Activity() {
                             driverMarker = null
                             routeLine?.let { mapView.overlays.remove(it) }
                             routeLine = null
+                            driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+                            driverApproachRouteLine = null
+                            approachRouteRequestId++
                             rideListener?.remove()
                         }
                         "cancelled" -> {
@@ -922,7 +933,11 @@ class MainActivity : Activity() {
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
-                        updateDriverMarker(snapshot.get("driverLocation") as? Map<*, *>)
+                        updateDriverMarker(
+                            snapshot.get("driverLocation") as? Map<*, *>,
+                            snapshot.get("pickup") as? Map<*, *>,
+                            rideStatus == "accepted"
+                        )
                     }
                 }
             }
@@ -1054,6 +1069,12 @@ class MainActivity : Activity() {
         driverMarker = null
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
+        driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+        driverApproachRouteLine = null
+        approachRouteRequestId++
+        lastApproachRouteStartLat = null
+        lastApproachRouteStartLon = null
+        lastApproachRouteRequestAt = 0L
         destinationMarker?.let { mapView.overlays.remove(it) }
         destinationMarker = null
         destinationCoordinates = null
@@ -1136,7 +1157,11 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun updateDriverMarker(location: Map<*, *>?) {
+    private fun updateDriverMarker(
+        location: Map<*, *>?,
+        pickup: Map<*, *>?,
+        isApproachingPickup: Boolean
+    ) {
         val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
         val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
@@ -1151,12 +1176,88 @@ class MainActivity : Activity() {
             driverMarker = newMarker
         }
         marker.position = point
+
+        val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
+        val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
+        if (isApproachingPickup && pickupLat != null && pickupLon != null &&
+            pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
+            drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
+        } else {
+            driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+            driverApproachRouteLine = null
+            approachRouteRequestId++
+        }
+
         // Center the map on the driver's first received position so the marker is visible.
         if (isFirstDriverPosition) {
             mapView.controller.animateTo(point)
             mapView.controller.setZoom(16.5)
         }
         mapView.invalidate()
+    }
+
+    // Draw the driver's actual road route to the pickup point on the passenger's map.
+    // Refresh only after meaningful movement or 25 seconds to avoid excessive routing calls.
+    private fun drawDriverApproachRoute(
+        startLat: Double,
+        startLon: Double,
+        pickupLat: Double,
+        pickupLon: Double
+    ) {
+        val now = System.currentTimeMillis()
+        val previousLat = lastApproachRouteStartLat
+        val previousLon = lastApproachRouteStartLon
+        if (previousLat != null && previousLon != null) {
+            val results = FloatArray(1)
+            android.location.Location.distanceBetween(
+                previousLat, previousLon, startLat, startLon, results
+            )
+            if (results[0] < 120f && now - lastApproachRouteRequestAt < 25_000L) return
+        }
+
+        lastApproachRouteStartLat = startLat
+        lastApproachRouteStartLon = startLon
+        lastApproachRouteRequestAt = now
+        val requestId = ++approachRouteRequestId
+
+        Thread {
+            try {
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$pickupLon,$pickupLat?overview=full&geometries=geojson"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val body = try {
+                    connection.inputStream.bufferedReader().use { it.readText() }
+                } finally {
+                    connection.disconnect()
+                }
+                val root = org.json.JSONObject(body)
+                val routes = root.optJSONArray("routes") ?: return@Thread
+                if (routes.length() == 0) return@Thread
+                val coordinates = routes.getJSONObject(0)
+                    .getJSONObject("geometry").getJSONArray("coordinates")
+                val points = ArrayList<GeoPoint>(coordinates.length())
+                for (i in 0 until coordinates.length()) {
+                    val pair = coordinates.getJSONArray(i)
+                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                }
+                runOnUiThread {
+                    if (requestId != approachRouteRequestId) return@runOnUiThread
+                    driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+                    val line = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.rgb(25, 118, 255)
+                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.isAntiAlias = true
+                    }
+                    driverApproachRouteLine = line
+                    mapView.overlays.add(line)
+                    mapView.invalidate()
+                }
+            } catch (_: Exception) { }
+        }.start()
     }
 
     // High-contrast blue navigation arrow, clearly visible on the light OSM map.
