@@ -32,6 +32,10 @@ class DriverMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val rideId = message.data["rideId"] ?: return
+        if (message.data["action"] == "cancelRide") {
+            getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+            return
+        }
         val title = message.data["title"] ?: "Yeni taksi çağrısı"
         val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
 
