@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.app.AlertDialog
@@ -91,6 +93,7 @@ class MainActivity : Activity() {
     private var activeRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
+    private var incomingRideAudioTrack: AudioTrack? = null
     private var incomingRideFlashAnimator: ValueAnimator? = null
     private var incomingRideFlashView: TextView? = null
     private val alertedRideIds = mutableSetOf<String>()
@@ -939,9 +942,6 @@ class MainActivity : Activity() {
 
     private fun ensureRideNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -954,7 +954,7 @@ class MainActivity : Activity() {
             description = "Yeni taksi çağrılarında sesli ve titreşimli uyarı"
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
-            setSound(sound, audioAttributes)
+            setSound(null, null)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -1018,22 +1018,49 @@ class MainActivity : Activity() {
     }
 
     private fun startIncomingRideRingtone() {
-        if (incomingRideRingtone?.isPlaying == true) {
+        if (incomingRideAudioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
             startIncomingRideFlash()
             return
         }
         startIncomingRideFlash()
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: return
-            incomingRideRingtone = RingtoneManager.getRingtone(applicationContext, uri)?.also { ringtone ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone.isLooping = true
-                ringtone.play()
+            // Uygulamaya özel, tok ve aralıklı elektronik çağrı sesi.
+            val sampleRate = 44100
+            val sampleCount = sampleRate * 1200 / 1000
+            val samples = ShortArray(sampleCount)
+            for (i in samples.indices) {
+                val t = i.toDouble() / sampleRate
+                val pulse = if ((t % 0.60) < 0.43) 1.0 else 0.0
+                val fadeIn = (t / 0.035).coerceIn(0.0, 1.0)
+                val fadeOut = ((1.20 - t) / 0.045).coerceIn(0.0, 1.0)
+                val wave = kotlin.math.sin(2.0 * Math.PI * 146.0 * t) * 0.55 +
+                    kotlin.math.sin(2.0 * Math.PI * 220.0 * t) * 0.30 +
+                    kotlin.math.sin(2.0 * Math.PI * 293.0 * t) * 0.15
+                val value = (wave * pulse * fadeIn * fadeOut * 19000.0).toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                samples[i] = value.toShort()
             }
+            val audioFormat = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            incomingRideAudioTrack = AudioTrack.Builder()
+                .setAudioAttributes(audioAttributes)
+                .setAudioFormat(audioFormat)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(samples.size * 2)
+                .build().also { track ->
+                    track.write(samples, 0, samples.size)
+                    track.setLoopPoints(0, samples.size, -1)
+                    track.play()
+                }
         } catch (_: Exception) {
-            firebaseStatus.text = "Çağrı geldi; ses başlatılamadı. Telefonun bildirim sesini kontrol et."
+            firebaseStatus.text = "Çağrı sesi başlatılamadı; telefonun ses düzeyini kontrol et."
         }
     }
 
@@ -1053,6 +1080,14 @@ class MainActivity : Activity() {
     private fun stopIncomingRideRingtone() {
         try { incomingRideRingtone?.stop() } catch (_: Exception) { }
         incomingRideRingtone = null
+        try {
+            incomingRideAudioTrack?.apply {
+                pause()
+                flush()
+                release()
+            }
+        } catch (_: Exception) { }
+        incomingRideAudioTrack = null
         incomingRideFlashAnimator?.cancel()
         incomingRideFlashAnimator = null
         incomingRideFlashView?.apply {
@@ -2018,7 +2053,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v2"
+        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
