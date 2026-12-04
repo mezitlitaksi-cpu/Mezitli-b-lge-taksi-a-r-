@@ -894,6 +894,11 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
+                    // Aracın GPS hareket yönünü ekranın üstüne al: araç ilerledikçe harita döner.
+                    // Düşük hızda GPS bearing kararsız olabileceği için son geçerli yön korunur.
+                    if (location.hasBearing() && location.speed >= 1.5f) {
+                        mapView?.setMapOrientation(-location.bearing)
+                    }
                     mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
