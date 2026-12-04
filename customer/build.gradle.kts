@@ -1,3 +1,9 @@
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.sin
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +18,8 @@ android {
         applicationId = "com.mezitlibolgetaksi.musteri"
         minSdk = 26
         targetSdk = 33
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     compileOptions {
@@ -33,4 +39,61 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-messaging")
+}
+
+val generatedCustomerSounds = layout.buildDirectory.dir("generated/res/customerNotificationSounds")
+
+android.sourceSets.getByName("main").res.srcDir(generatedCustomerSounds)
+
+tasks.register("generateCustomerNotificationSounds") {
+    outputs.dir(generatedCustomerSounds)
+    doLast {
+        val rawDir = File(generatedCustomerSounds.get().asFile, "raw")
+        rawDir.mkdirs()
+
+        fun writeTone(fileName: String, notes: IntArray) {
+            val sampleRate = 22050
+            val noteSeconds = 0.14
+            val gapSeconds = 0.045
+            val samples = notes.sumOf { (sampleRate * noteSeconds).toInt() } +
+                ((notes.size - 1).coerceAtLeast(0) * (sampleRate * gapSeconds).toInt())
+            val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+            notes.forEachIndexed { noteIndex, frequency ->
+                val noteSamples = (sampleRate * noteSeconds).toInt()
+                for (i in 0 until noteSamples) {
+                    val fadeIn = (i / (sampleRate * 0.012)).coerceIn(0.0, 1.0)
+                    val fadeOut = ((noteSamples - i) / (sampleRate * 0.035)).coerceIn(0.0, 1.0)
+                    val envelope = minOf(fadeIn, fadeOut)
+                    val wave = sin(2.0 * PI * frequency * i / sampleRate)
+                    pcm.putShort((wave * envelope * 10500.0).toInt().toShort())
+                }
+                if (noteIndex < notes.lastIndex) {
+                    repeat((sampleRate * gapSeconds).toInt()) { pcm.putShort(0) }
+                }
+            }
+            val audio = pcm.array()
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray(Charsets.US_ASCII))
+            header.putInt(36 + audio.size)
+            header.put("WAVE".toByteArray(Charsets.US_ASCII))
+            header.put("fmt ".toByteArray(Charsets.US_ASCII))
+            header.putInt(16)
+            header.putShort(1)
+            header.putShort(1)
+            header.putInt(sampleRate)
+            header.putInt(sampleRate * 2)
+            header.putShort(2)
+            header.putShort(16)
+            header.put("data".toByteArray(Charsets.US_ASCII))
+            header.putInt(audio.size)
+            File(rawDir, "$fileName.wav").writeBytes(header.array() + audio)
+        }
+
+        writeTone("driver_rejected", intArrayOf(880, 587))
+        writeTone("driver_cancelled", intArrayOf(523, 659, 784))
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("generateCustomerNotificationSounds")
 }
