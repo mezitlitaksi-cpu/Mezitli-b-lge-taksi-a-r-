@@ -196,6 +196,14 @@ class MainActivity : Activity() {
             background = rounded(surface, 20)
             elevation = dp(8).toFloat()
         }
+        val appLogo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_mersin_yolcu)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Mersin Yolcu uygulama logosu"
+        }
+        topBar.addView(appLogo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            rightMargin = dp(10)
+        })
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
@@ -863,12 +871,12 @@ class MainActivity : Activity() {
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "accepted" -> {
-                            driverInfoCard.visibility = View.GONE
+                            driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "arrived" -> {
-                            driverInfoCard.visibility = View.GONE
+                            driverInfoCard.visibility = View.VISIBLE
                             if (lastDriverArrivalNotifiedId != snapshot.id) {
                                 lastDriverArrivalNotifiedId = snapshot.id
                                 showDriverArrivedNotification(snapshot.id)
