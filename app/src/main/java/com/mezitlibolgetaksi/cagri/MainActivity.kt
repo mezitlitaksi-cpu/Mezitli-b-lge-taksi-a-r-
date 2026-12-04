@@ -181,13 +181,12 @@ class MainActivity : Activity() {
             background = rounded(white, 20)
             elevation = dp(8).toFloat()
         }
-        val brandMark = TextView(this).apply {
-            text = "M"
-            textSize = 19f
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(white)
+        val brandMark = ImageView(this).apply {
+            setImageResource(R.drawable.driver_profile)
+            scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(accent, 14)
+            clipToOutline = true
+            contentDescription = "Sürücü profil fotoğrafı"
         }
         topBar.addView(brandMark, LinearLayout.LayoutParams(dp(42), dp(42)))
         val brand = LinearLayout(this).apply {
