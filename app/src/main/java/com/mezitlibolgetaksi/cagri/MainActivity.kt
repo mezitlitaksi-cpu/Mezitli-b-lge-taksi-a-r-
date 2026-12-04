@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
     private lateinit var firebaseStatus: TextView
+    private lateinit var speedValueView: TextView
     private lateinit var onlineButton: Button
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
@@ -237,6 +238,43 @@ class MainActivity : Activity() {
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
+
+        // Live GPS speed badge, displayed directly on the driver's map.
+        val speedCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = rounded(Color.rgb(20, 35, 48), 16)
+            elevation = dp(9).toFloat()
+        }
+        speedCard.addView(TextView(this).apply {
+            text = "ANLIK HIZ"
+            textSize = 10f
+            letterSpacing = .12f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(190, 215, 225))
+            gravity = Gravity.CENTER
+        })
+        speedValueView = TextView(this).apply {
+            text = "--"
+            textSize = 25f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        speedCard.addView(speedValueView)
+        speedCard.addView(TextView(this).apply {
+            text = "km/sa"
+            textSize = 10f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(190, 215, 225))
+            gravity = Gravity.CENTER
+        })
+        root.addView(speedCard, FrameLayout.LayoutParams(dp(104), dp(76), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(78), dp(12), 0)
+        })
+
         incomingRideFlashView = TextView(this).apply {
             text = "●  YENİ YOLCU ÇAĞRISI  ●"
             textSize = 18f
@@ -1013,6 +1051,12 @@ class MainActivity : Activity() {
                 lastDriverLocation = location
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
+                    val speedKmh = if (location.hasSpeed()) {
+                        (location.speed * 3.6f + 0.5f).toInt().coerceAtLeast(0)
+                    } else {
+                        0
+                    }
+                    speedValueView.text = speedKmh.toString()
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
                     // Aracın GPS hareket yönünü ekranın üstüne al: araç ilerledikçe harita döner.
