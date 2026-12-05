@@ -852,9 +852,7 @@ class MainActivity : Activity() {
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                // Older deployed Firestore rules reject the new consent field when sharing is off.
-        if (sharePhone) data["phoneSharingConsent"] = true
-        val db = FirebaseFirestore.getInstance()
+                val db = FirebaseFirestore.getInstance()
                 // Yeni profilde createdAt zorunlu; mevcut profilde yalnızca ad ve telefon güncellenir.
                 db.runTransaction { transaction ->
                     val existingProfile = transaction.get(profileRef)
@@ -998,6 +996,8 @@ class MainActivity : Activity() {
             "driverId" to null,
             "createdAt" to FieldValue.serverTimestamp()
         )
+        // Older deployed Firestore rules reject the new consent field when sharing is off.
+        if (sharePhone) data["phoneSharingConsent"] = true
         val db = FirebaseFirestore.getInstance()
         val rideRef = db.collection("rideRequests").document()
         val batch = db.batch()
