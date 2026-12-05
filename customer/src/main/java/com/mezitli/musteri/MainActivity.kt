@@ -76,6 +76,13 @@ class MainActivity : Activity() {
     private var estimatedDestination: String? = null
     private var fareCalculationInProgress = false
     private var destinationCoordinates: Pair<Double, Double>? = null
+    private lateinit var stop1Address: EditText
+    private lateinit var stop2Address: EditText
+    private var stop1Coordinates: Pair<Double, Double>? = null
+    private var stop2Coordinates: Pair<Double, Double>? = null
+    private var stop1Marker: Marker? = null
+    private var stop2Marker: Marker? = null
+    private lateinit var passengerCountSpinner: android.widget.Spinner
     private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
@@ -368,6 +375,47 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         routeBox.addView(destinationRow)
+
+        fun addStopRow(number: Int): EditText {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(label("●", 14f, Color.rgb(135, 95, 190), true))
+            val addressInput = EditText(this).apply {
+                hint = "$number. durak adresi (haritadan seç)"
+                textSize = 13f
+                isSingleLine = true
+                setTextColor(ink)
+                setHintTextColor(secondary)
+                background = null
+                isFocusable = false
+                isClickable = true
+                setPadding(dp(9), dp(8), dp(4), dp(8))
+                setOnClickListener {
+                    mapSelectionMode = if (number == 1) "stop1" else "stop2"
+                    rideStatusLabel.text = "$number. durak için haritada konum seç."
+                }
+            }
+            row.addView(addressInput, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply {
+                text = "HARİTADAN SEÇ"
+                textSize = 8f
+                isAllCaps = false
+                setOnClickListener {
+                    mapSelectionMode = if (number == 1) "stop1" else "stop2"
+                    rideStatusLabel.text = "$number. durak için haritada konum seç."
+                }
+            }, LinearLayout.LayoutParams(dp(90), dp(38)))
+            routeBox.addView(row)
+            return addressInput
+        }
+        stop1Address = addStopRow(1)
+        stop2Address = addStopRow(2)
+        val passengerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        passengerRow.addView(label("YOLCU SAYISI", 10f, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
+        passengerCountSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi"))
+        }
+        passengerRow.addView(passengerCountSpinner, LinearLayout.LayoutParams(dp(110), dp(42)))
+        routeBox.addView(passengerRow)
         destinationSuggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -481,12 +529,14 @@ class MainActivity : Activity() {
             return
         }
         val isPickup = mapSelectionMode == "pickup"
+        val isStop1 = mapSelectionMode == "stop1"
+        val isStop2 = mapSelectionMode == "stop2"
         val marker = Marker(mapView).apply {
             position = point
-            title = if (isPickup) "Alış noktası" else "Varış noktası"
+            title = when { isPickup -> "Alış noktası"; isStop1 -> "1. durak"; isStop2 -> "2. durak"; else -> "Varış noktası" }
             snippet = "Adres alınıyor..."
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            icon = BitmapDrawable(resources, createMapPin(if (isPickup) Color.rgb(0, 157, 145) else Color.rgb(235, 137, 65)))
+            icon = BitmapDrawable(resources, createMapPin(if (isPickup) Color.rgb(0, 157, 145) else if (isStop1 || isStop2) Color.rgb(135, 95, 190) else Color.rgb(235, 137, 65)))
         }
         if (isPickup) {
             pickupMarker?.let { mapView.overlays.remove(it) }
@@ -501,6 +551,22 @@ class MainActivity : Activity() {
             locationLabel.text = String.format(Locale.getDefault(), "Haritadan seçildi • %.5f, %.5f", point.latitude, point.longitude)
             mapSelectionMode = "destination"
             rideStatusLabel.text = "Alış noktası seçildi. Şimdi varış için haritaya dokun."
+        } else if (isStop1 || isStop2) {
+            if (isStop1) {
+                stop1Marker?.let { mapView.overlays.remove(it) }
+                stop1Marker = marker
+                stop1Coordinates = Pair(point.latitude, point.longitude)
+                stop1Address.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+            } else {
+                stop2Marker?.let { mapView.overlays.remove(it) }
+                stop2Marker = marker
+                stop2Coordinates = Pair(point.latitude, point.longitude)
+                stop2Address.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+            }
+            estimatedFare = null
+            estimatedDistanceKm = null
+            fareLabel.text = "Duraklar eklendi; toplam ücret hesaplanıyor..."
+            rideStatusLabel.text = if (isStop1) "1. durak seçildi." else "2. durak seçildi."
         } else {
             destinationMarker?.let { mapView.overlays.remove(it) }
             destinationMarker = marker
@@ -533,6 +599,12 @@ class MainActivity : Activity() {
                     marker.snippet = address
                     if (isPickup && pickupMarker === marker) {
                         locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
+                    } else if (isStop1 && stop1Marker === marker) {
+                        stop1Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        rideStatusLabel.text = "1. durak adresi seçildi."
+                    } else if (isStop2 && stop2Marker === marker) {
+                        stop2Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        rideStatusLabel.text = "2. durak adresi seçildi."
                     } else if (!isPickup && destinationMarker === marker) {
                         settingDestinationProgrammatically = true
                         destination.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
@@ -1027,11 +1099,20 @@ class MainActivity : Activity() {
         val startLon = pickup.longitude
         val endLat = pinnedDestination.first
         val endLon = pinnedDestination.second
+        val stops = listOfNotNull(stop1Coordinates, stop2Coordinates)
+        if ((stop1Coordinates == null) != (stop2Coordinates == null)) {
+            fareCalculationInProgress = false
+            fareLabel.text = "İki durak da seçilmeli veya ikisi de boş bırakılmalı."
+            return
+        }
 
         Thread {
             try {
-                // OSRM returns the actual driving-road distance, not straight-line distance.
-                val routeUrl = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=false"
+                // OSRM calculates the full road distance through the selected stops in order.
+                val routeCoordinates = mutableListOf("$startLon,$startLat")
+                stops.forEach { routeCoordinates.add("${it.second},${it.first}") }
+                routeCoordinates.add("$endLon,$endLat")
+                val routeUrl = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=false"
                 val routeConn = (URL(routeUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 15000
@@ -1053,7 +1134,8 @@ class MainActivity : Activity() {
                     val currentDestination = destinationCoordinates
                     val sameRoute = currentPickup != null && currentDestination != null &&
                         currentPickup.latitude == startLat && currentPickup.longitude == startLon &&
-                        currentDestination.first == endLat && currentDestination.second == endLon
+                        currentDestination.first == endLat && currentDestination.second == endLon &&
+                        stops == listOfNotNull(stop1Coordinates, stop2Coordinates)
                     if (!sameRoute) {
                         if (currentPickup != null && currentDestination != null) calculateFare()
                         return@runOnUiThread
@@ -1087,6 +1169,10 @@ class MainActivity : Activity() {
         }
         if (estimatedFare == null || destinationCoordinates == null || estimatedDistanceKm == null) {
             rideStatusLabel.text = "Alış ve varış noktalarını haritadan seç; ücret otomatik hesaplansın."
+            return
+        }
+        if ((stop1Coordinates == null) != (stop2Coordinates == null)) {
+            rideStatusLabel.text = "Lütfen hem 1. hem 2. durağı seç veya ikisini de boş bırak."
             return
         }
         val pickup = pickupLocation
@@ -1129,6 +1215,14 @@ class MainActivity : Activity() {
             "createdAt" to FieldValue.serverTimestamp()
         )
         // Older deployed Firestore rules reject the new consent field when sharing is off.
+        data["passengerCount"] = if (passengerCountSpinner.selectedItemPosition == 1) 2 else 1
+        if (stop1Coordinates != null && stop2Coordinates != null) {
+            data["stop1"] = stop1Address.text.toString().trim()
+            data["stop1Location"] = mapOf("latitude" to stop1Coordinates!!.first, "longitude" to stop1Coordinates!!.second)
+            data["stop2"] = stop2Address.text.toString().trim()
+            data["stop2Location"] = mapOf("latitude" to stop2Coordinates!!.first, "longitude" to stop2Coordinates!!.second)
+            data["currentStopIndex"] = 0
+        }
         if (sharePhone) data["phoneSharingConsent"] = true
         val db = FirebaseFirestore.getInstance()
         val rideRef = db.collection("rideRequests").document()
