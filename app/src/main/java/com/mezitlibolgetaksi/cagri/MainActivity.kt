@@ -1952,8 +1952,8 @@ class MainActivity : Activity() {
                 activeStop2Marker?.let { mapView?.overlays?.remove(it) }
                 activeStop2Marker = null
             }
-            if (targetLat != null && targetLon != null) {
-                val target = GeoPoint(targetLat, targetLon)
+            if (destinationLat != null && destinationLon != null) {
+                val target = GeoPoint(destinationLat, destinationLon)
                 val destinationPin = activeDestinationMarker ?: Marker(mapView).apply {
                     title = "Yeni varış noktası"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -1965,8 +1965,8 @@ class MainActivity : Activity() {
                     mapView?.overlays?.add(it)
                 }
                 destinationPin.position = target
-                destinationPin.snippet = targetLabel
-                destinationPin.title = if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki: $targetLabel" else "Varış: $destination"
+                destinationPin.snippet = destination
+                destinationPin.title = "Son varış: $destination"
             } else {
                 activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
                 activeDestinationMarker = null
