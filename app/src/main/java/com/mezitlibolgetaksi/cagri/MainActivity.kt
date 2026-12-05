@@ -111,6 +111,9 @@ class MainActivity : Activity() {
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
     private var activeRouteRequestId = 0
+    // Avoid starting a new OSRM request for every GPS snapshot.
+    // During an active trip, redraw when the destination or ride phase changes.
+    private var lastActiveRouteKey: String? = null
     private var lastObservedRouteUpdateMillis: Long? = null
     private var observedRouteRideId: String? = null
     private var registeredFcmToken: String? = null
@@ -1587,6 +1590,7 @@ class MainActivity : Activity() {
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
         activeRouteLineHalo = null
+        lastActiveRouteKey = null
         activeRouteRequestId++
         activeCustomerPhone = ""
         if (::activeCallAction.isInitialized) {
@@ -1698,6 +1702,8 @@ class MainActivity : Activity() {
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
             activeRouteLineHalo = null
+            lastActiveRouteKey = null
+            activeRouteRequestId++
             mapView?.invalidate()
             return
         }
@@ -1713,15 +1719,30 @@ class MainActivity : Activity() {
         if (lat != null && lon != null) {
             val driverLat = lastDriverLocation?.latitude
             val driverLon = lastDriverLocation?.longitude
-            when (status) {
+            val routeKey = when (status) {
                 "accepted" -> if (driverLat != null && driverLon != null) {
-                    drawActiveRoadRoute(driverLat, driverLon, lat, lon)
-                }
+                    "accepted:" + (driverLat * 1000).toInt() + ":" + (driverLon * 1000).toInt() + ":$lat:$lon"
+                } else null
                 "arrived" -> if (destinationLat != null && destinationLon != null) {
-                    drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
-                }
+                    "arrived:$lat:$lon:$destinationLat:$destinationLon"
+                } else null
                 "inProgress" -> if (destinationLat != null && destinationLon != null) {
-                    drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, destinationLat, destinationLon)
+                    "inProgress:$destinationLat:$destinationLon"
+                } else null
+                else -> null
+            }
+            if (routeKey != null && routeKey != lastActiveRouteKey) {
+                lastActiveRouteKey = routeKey
+                when (status) {
+                    "accepted" -> if (driverLat != null && driverLon != null) {
+                        drawActiveRoadRoute(driverLat, driverLon, lat, lon)
+                    }
+                    "arrived" -> if (destinationLat != null && destinationLon != null) {
+                        drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
+                    }
+                    "inProgress" -> if (destinationLat != null && destinationLon != null) {
+                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, destinationLat, destinationLon)
+                    }
                 }
             }
             val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView).apply {
