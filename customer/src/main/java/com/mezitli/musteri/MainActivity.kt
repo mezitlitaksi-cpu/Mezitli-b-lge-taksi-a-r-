@@ -566,7 +566,8 @@ class MainActivity : Activity() {
             estimatedFare = null
             estimatedDistanceKm = null
             fareLabel.text = "Duraklar eklendi; toplam ücret hesaplanıyor..."
-            rideStatusLabel.text = if (isStop1) "1. durak seçildi." else "2. durak seçildi."
+            mapSelectionMode = "destination"
+            rideStatusLabel.text = if (isStop1) "1. durak seçildi. İkinci durağı da haritadan seç." else "2. durak seçildi. Son varış noktasını belirleyebilirsin."
         } else {
             destinationMarker?.let { mapView.overlays.remove(it) }
             destinationMarker = marker
