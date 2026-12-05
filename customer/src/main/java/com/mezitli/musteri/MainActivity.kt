@@ -1411,7 +1411,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // Draw the actual road route returned by OSRM, not a straight-line approximation.
+    // Draw the OSRM road route with a rounded, high-contrast halo and teal center line.
     private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
         Thread {
             try {
