@@ -1975,6 +1975,10 @@ class MainActivity : Activity() {
         }
         val distanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
         val fare = (snapshot.get("estimatedFare") as? Number)?.toInt()
+        val passengerCount = (snapshot.get("passengerCount") as? Number)?.toInt() ?: 1
+        val stopSummary = if (hasTwoStops) {
+            "\n1. Durak: ${snapshot.getString("stop1").orEmpty()}\n2. Durak: ${snapshot.getString("stop2").orEmpty()}"
+        } else ""
         val title = TextView(this).apply {
             text = "AKTİF YOLCULUK"
             textSize = 12f
@@ -1988,7 +1992,8 @@ class MainActivity : Activity() {
                 "arrived" -> "Müşteriye ulaştın"
                 "inProgress" -> "Yolculuk devam ediyor"
                 else -> status
-            } + "\n" + (if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki durak: $targetLabel" else "Varış: $destination") +
+            } + "\nYolcu sayısı: $passengerCount kişi" + stopSummary +
+                "\n" + (if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki durak: $targetLabel" else "Varış: $destination") +
                 (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
             textSize = 14f
             setTextColor(Color.rgb(24, 31, 38))
