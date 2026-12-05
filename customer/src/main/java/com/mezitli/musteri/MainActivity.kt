@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
+    private var currentRideStatus: String? = null
     private var customerName: String = ""
     private var customerPhone: String = ""
     private lateinit var sharePhoneWithDriverCheck: android.widget.CheckBox
@@ -345,14 +346,16 @@ class MainActivity : Activity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 if (!settingDestinationProgrammatically) {
-                    destinationCoordinates = null
-                    destinationMarker?.let { mapView.overlays.remove(it) }
-                    destinationMarker = null
-                    estimatedFare = null
-                    estimatedDistanceKm = null
-                    estimatedDestination = null
-                    fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
-                    mapView.invalidate()
+                    if (!isChangingActiveRoute()) {
+                        destinationCoordinates = null
+                        destinationMarker?.let { mapView.overlays.remove(it) }
+                        destinationMarker = null
+                        estimatedFare = null
+                        estimatedDistanceKm = null
+                        estimatedDestination = null
+                        fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
+                        mapView.invalidate()
+                    }
                     searchDestinationAddresses(s?.toString().orEmpty())
                 }
             }
@@ -460,8 +463,20 @@ class MainActivity : Activity() {
     }
 
     private fun placeMapSelection(point: GeoPoint) {
+        if (isChangingActiveRoute()) {
+            if (mapSelectionMode != "destination") {
+                rideStatusLabel.text = "Yolculuk başladıktan sonra yalnızca varış noktası değiştirilebilir."
+                return
+            }
+            proposeActiveRouteChange(
+                String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude),
+                point.latitude,
+                point.longitude
+            )
+            return
+        }
         if (currentRideId != null) {
-            rideStatusLabel.text = "Aktif yolculukta adres değiştirilemez."
+            rideStatusLabel.text = "Aktif yolculukta alış noktası değiştirilemez."
             return
         }
         val isPickup = mapSelectionMode == "pickup"
@@ -683,6 +698,10 @@ class MainActivity : Activity() {
                                         addressSearchGeneration++
                                         addressSearchRunnable?.let { pending -> addressSearchHandler.removeCallbacks(pending) }
                                         destinationSuggestions.visibility = View.GONE
+                                        if (isChangingActiveRoute()) {
+                                            proposeActiveRouteChange(candidate.first, candidate.second, candidate.third)
+                                            return@setOnClickListener
+                                        }
                                         destinationCoordinates = Pair(candidate.second, candidate.third)
                                         val point = GeoPoint(candidate.second, candidate.third)
                                         destinationMarker?.let { mapView.overlays.remove(it) }
@@ -884,6 +903,118 @@ class MainActivity : Activity() {
         }
         dialog.show()
     }
+    private fun isChangingActiveRoute(): Boolean =
+        currentRideId != null && currentRideStatus == "inProgress"
+
+    // Yolcu onay vermeden mevcut rota ve ücret Firestore'da değiştirilmez.
+    private fun proposeActiveRouteChange(name: String, endLat: Double, endLon: Double) {
+        val rideId = currentRideId ?: return
+        if (!isChangingActiveRoute()) {
+            rideStatusLabel.text = "Rota yalnızca yolculuk devam ederken değiştirilebilir."
+            return
+        }
+        if (name.isBlank() || endLat !in -90.0..90.0 || endLon !in -180.0..180.0) {
+            rideStatusLabel.text = "Geçerli bir varış noktası seç."
+            return
+        }
+        rideStatusLabel.text = "Sürücünün konumuna göre yeni mesafe ve ücret hesaplanıyor..."
+        val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+        rideRef.get().addOnSuccessListener { ride ->
+            if (!ride.exists() || ride.getString("status") != "inProgress" ||
+                ride.getString("customerId") != FirebaseAuth.getInstance().currentUser?.uid) {
+                rideStatusLabel.text = "Yolculuk durumu değişti. Yeni rota gönderilemedi."
+                return@addOnSuccessListener
+            }
+            val driverPoint = ride.get("driverLocation") as? Map<*, *>
+            val startLat = (driverPoint?.get("latitude") as? Number)?.toDouble()
+            val startLon = (driverPoint?.get("longitude") as? Number)?.toDouble()
+            if (startLat == null || startLon == null) {
+                rideStatusLabel.text = "Sürücünün güncel konumu alınamadı. Biraz sonra tekrar dene."
+                return@addOnSuccessListener
+            }
+            Thread {
+                try {
+                    val routeUrl = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=false"
+                    val connection = (URL(routeUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 15000
+                        setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                    }
+                    val body = try {
+                        if (connection.responseCode !in 200..299) throw java.io.IOException("Rota servisi yanıt vermedi.")
+                        connection.inputStream.bufferedReader().use { it.readText() }
+                    } finally { connection.disconnect() }
+                    val root = org.json.JSONObject(body)
+                    val routes = root.optJSONArray("routes")
+                    if (root.optString("code") != "Ok" || routes == null || routes.length() == 0) {
+                        throw IllegalStateException("Yeni güzergâh bulunamadı.")
+                    }
+                    val km = routes.getJSONObject(0).getDouble("distance") / 1000.0
+                    val fare = if (km <= 3.0) 230 else ceil(50.0 + km * 60.0).toInt()
+                    runOnUiThread {
+                        if (!isChangingActiveRoute() || currentRideId != rideId) return@runOnUiThread
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Yeni rotayı onayla")
+                            .setMessage(
+                                "Yeni varış noktası:\n$name\n\n" +
+                                    String.format(Locale.getDefault(), "Sürücünün konumundan mesafe: %.1f km\nYeni tahmini ücret: %d TL", km, fare) +
+                                    "\n\nOnaylarsan sürücünün rotası ve ücreti güncellenecek."
+                            )
+                            .setNegativeButton("VAZGEÇ") { _, _ ->
+                                rideRef.get().addOnSuccessListener { latest ->
+                                    settingDestinationProgrammatically = true
+                                    destination.setText(latest.getString("destination").orEmpty())
+                                    settingDestinationProgrammatically = false
+                                    rideStatusLabel.text = "Mevcut rota korundu."
+                                }
+                            }
+                            .setPositiveButton("ROTAYI VE ÜCRETİ ONAYLA") { _, _ ->
+                                rideRef.update(
+                                    mapOf(
+                                        "destination" to name,
+                                        "destinationLocation" to mapOf("latitude" to endLat, "longitude" to endLon),
+                                        "distanceKm" to km,
+                                        "estimatedFare" to fare,
+                                        "routeUpdatedAt" to FieldValue.serverTimestamp()
+                                    )
+                                ).addOnSuccessListener {
+                                    destinationCoordinates = Pair(endLat, endLon)
+                                    estimatedDistanceKm = km
+                                    estimatedFare = fare
+                                    estimatedDestination = name
+                                    settingDestinationProgrammatically = true
+                                    destination.setText(name)
+                                    settingDestinationProgrammatically = false
+                                    destinationMarker?.let { mapView.overlays.remove(it) }
+                                    destinationMarker = Marker(mapView).apply {
+                                        position = GeoPoint(endLat, endLon)
+                                        title = "Yeni varış noktası"
+                                        snippet = name
+                                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                        icon = BitmapDrawable(resources, createMapPin(Color.rgb(235, 137, 65)))
+                                    }
+                                    mapView.overlays.add(destinationMarker)
+                                    drawRoadRoute(startLat, startLon, endLat, endLon)
+                                    fareLabel.text = String.format(Locale.getDefault(), "Yeni rota: %.1f km  •  %d TL", km, fare)
+                                    rideStatusLabel.text = "Yeni rota ve ücret sürücüye gönderildi."
+                                    mapView.invalidate()
+                                }.addOnFailureListener { error ->
+                                    rideStatusLabel.text = "Rota güncellenemedi: " + (error.localizedMessage ?: "Bağlantını kontrol et")
+                                }
+                            }
+                            .show()
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        rideStatusLabel.text = error.localizedMessage ?: "Yeni rota hesaplanamadı."
+                    }
+                }
+            }.start()
+        }.addOnFailureListener { error ->
+            rideStatusLabel.text = "Sürücü konumu alınamadı: " + (error.localizedMessage ?: "Tekrar dene")
+        }
+    }
+
     private fun calculateFare() {
         val pickup = pickupLocation ?: return
         val pinnedDestination = destinationCoordinates ?: return
@@ -1020,6 +1151,7 @@ class MainActivity : Activity() {
                     }
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val rideStatus = snapshot.getString("status")
+                    currentRideStatus = rideStatus
                     when (rideStatus) {
                         "pending" -> {
                             driverInfoCard.visibility = View.GONE
@@ -1050,6 +1182,7 @@ class MainActivity : Activity() {
                             rideStatusLabel.text = "Yolculuk tamamlandı."
                             cancelRideButton.visibility = View.GONE
                             currentRideId = null
+                            currentRideStatus = null
                             driverMarker?.let { mapView.overlays.remove(it) }
                             driverMarker = null
                             routeLine?.let { mapView.overlays.remove(it) }
@@ -1215,6 +1348,7 @@ class MainActivity : Activity() {
     private fun clearCancelledRideUi(message: String) {
         driverInfoCard.visibility = View.GONE
         currentRideId = null
+        currentRideStatus = null
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
