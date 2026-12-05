@@ -96,6 +96,7 @@ class MainActivity : Activity() {
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
     private var routeLine: Polyline? = null
+    private var routeLineHalo: Polyline? = null
     // Separate live road path from the driver's current position to the passenger pickup.
     private var driverApproachRouteLine: Polyline? = null
     private var lastApproachRouteStartLat: Double? = null
@@ -1432,13 +1433,27 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     routeLine?.let { mapView.overlays.remove(it) }
-                    val line = Polyline().apply {
+                    routeLineHalo?.let { mapView.overlays.remove(it) }
+                    // Soft white casing keeps the route legible over every map tile.
+                    val halo = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(0, 205, 190)
-                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.color = Color.argb(225, 255, 255, 255)
+                        outlinePaint.strokeWidth = dp(12).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
+                    val line = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.rgb(0, 166, 155)
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
+                    routeLineHalo = halo
                     routeLine = line
+                    mapView.overlays.add(halo)
                     mapView.overlays.add(line)
                     mapView.invalidate()
                 }
