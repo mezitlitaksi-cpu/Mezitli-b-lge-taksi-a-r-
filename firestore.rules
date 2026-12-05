@@ -68,7 +68,8 @@ service cloud.firestore {
         ])
         && (!("phoneSharingConsent" in request.resource.data)
           || request.resource.data.phoneSharingConsent is bool)
-        && request.resource.data.passengerCount in [1, 2]
+        && (!("passengerCount" in request.resource.data)
+          || request.resource.data.passengerCount in [1, 2])
         && (
           !("stop1Location" in request.resource.data)
           && !("stop2Location" in request.resource.data)
