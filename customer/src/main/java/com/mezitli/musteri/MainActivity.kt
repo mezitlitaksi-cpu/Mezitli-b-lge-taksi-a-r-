@@ -65,6 +65,8 @@ class MainActivity : Activity() {
     private val gold = Color.rgb(246, 190, 79)
     private val muted = Color.rgb(165, 174, 186)
     private lateinit var locationLabel: TextView
+    private lateinit var pickupAddress: EditText
+    private lateinit var pickupSuggestions: LinearLayout
     private lateinit var destination: EditText
     private lateinit var destinationSuggestions: LinearLayout
     private val addressSearchHandler = Handler(Looper.getMainLooper())
@@ -308,16 +310,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(3), 0, dp(3))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { getMyLocation() }
         }
         pickupRow.addView(label("●", 15f, accent, true))
-        locationLabel = label("Alış konumun belirleniyor", 13f, ink, true).apply {
-            setPadding(dp(10), dp(5), 0, dp(5))
+        pickupAddress = EditText(this).apply {
+            hint = "Alış adresini yaz veya öneriden seç"
+            contentDescription = "Alış adresi yazma alanı"
+            setHintTextColor(Color.rgb(142, 151, 158))
+            setTextColor(Color.rgb(24, 31, 38))
+            textSize = 13f
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            background = null
+            setPadding(dp(10), dp(9), dp(4), dp(9))
         }
-        pickupRow.addView(locationLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        pickupRow.addView(label("HARİTADAN SEÇ", 9f, accent, true).apply {
+        pickupRow.addView(pickupAddress, LinearLayout.LayoutParams(0, -2, 1f))
+        pickupRow.addView(label("GPS", 9f, accent, true).apply {
+            setPadding(dp(7), dp(8), dp(7), dp(8))
+            setOnClickListener { getMyLocation() }
+        })
+        pickupRow.addView(label("HARİTADAN SEÇ", 8f, accent, true).apply {
+            setPadding(dp(5), dp(8), 0, dp(8))
             setOnClickListener {
                 mapSelectionMode = "pickup"
                 rideStatusLabel.text = "Alış noktası için haritaya dokun."
@@ -325,6 +338,29 @@ class MainActivity : Activity() {
             }
         })
         routeBox.addView(pickupRow)
+        locationLabel = label("GPS konumu veya yazdığın adres kullanılabilir.", 10f, secondary, false).apply {
+            setPadding(dp(25), 0, 0, dp(3))
+        }
+        routeBox.addView(locationLabel)
+        pickupSuggestions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(3), 0, dp(3))
+        }
+        routeBox.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
+        pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                pickupLocation = null
+                pickupMarker?.let { mapView.overlays.remove(it) }
+                pickupMarker = null
+                estimatedFare = null
+                estimatedDistanceKm = null
+                fareLabel.text = "Alış adresi seçilince ücret otomatik hesaplanır"
+                searchDestinationAddresses(s?.toString().orEmpty(), "pickup")
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
 
         val separator = View(this).apply { setBackgroundColor(Color.rgb(225, 231, 233)) }
         routeBox.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply {
@@ -549,6 +585,7 @@ class MainActivity : Activity() {
             }
             pickupLocation = location
             locationLabel.text = String.format(Locale.getDefault(), "Haritadan seçildi • %.5f, %.5f", point.latitude, point.longitude)
+            pickupAddress.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
             mapSelectionMode = "destination"
             rideStatusLabel.text = "Alış noktası seçildi. Şimdi varış için haritaya dokun."
         } else if (isStop1 || isStop2) {
@@ -600,6 +637,7 @@ class MainActivity : Activity() {
                     marker.snippet = address
                     if (isPickup && pickupMarker === marker) {
                         locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
+                        pickupAddress.setText(address)
                     } else if (isStop1 && stop1Marker === marker) {
                         stop1Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
                         rideStatusLabel.text = "1. durak adresi seçildi."
@@ -624,29 +662,30 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun searchDestinationAddresses(rawQuery: String) {
+    private fun searchDestinationAddresses(rawQuery: String, target: String = "destination") {
         val query = rawQuery.trim()
+        val suggestions = if (target == "pickup") pickupSuggestions else suggestions
+        val inputText = if (target == "pickup") pickupAddress else destination
         addressSearchRunnable?.let { addressSearchHandler.removeCallbacks(it) }
         addressSearchGeneration++
         val generation = addressSearchGeneration
-        destinationSuggestions.removeAllViews()
+        suggestions.removeAllViews()
         if (query.length < 2) {
-            destinationSuggestions.visibility = View.GONE
+            suggestions.visibility = View.GONE
             return
         }
 
         val task = Runnable {
-            destinationSuggestions.removeAllViews()
+            suggestions.removeAllViews()
             val loading = label("Adresler aranıyor…", 12f, Color.rgb(113, 124, 133), false)
             loading.setPadding(dp(10), dp(10), dp(10), dp(10))
-            destinationSuggestions.addView(loading)
-            destinationSuggestions.visibility = View.VISIBLE
+            suggestions.addView(loading)
+            suggestions.visibility = View.VISIBLE
 
             Thread {
                 try {
-                    // Mezitli/Mersin context improves short street and neighbourhood searches.
-                    val hasCityContext = query.contains("mersin", ignoreCase = true)
-                    val regionalQuery = if (hasCityContext) query else "$query, Mersin, Türkiye"
+                    // Search the full country; map position is only a ranking bias, not a geographic limit.
+                    val regionalQuery = query
                     val encoded = URLEncoder.encode(regionalQuery, "UTF-8")
                     val origin = pickupLocation
                     val mapCenter = mapView.mapCenter
@@ -709,8 +748,8 @@ class MainActivity : Activity() {
                     }
 
                     runOnUiThread {
-                        if (generation != addressSearchGeneration || destination.text.toString().trim() != query) return@runOnUiThread
-                        destinationSuggestions.removeAllViews()
+                        if (generation != addressSearchGeneration || inputText.text.toString().trim() != query) return@runOnUiThread
+                        suggestions.removeAllViews()
                         val candidates = ArrayList<Triple<String, Double, Double>>()
                         for (i in 0 until features.length()) {
                             val feature = features.optJSONObject(i) ?: continue
@@ -757,7 +796,7 @@ class MainActivity : Activity() {
                         if (candidates.isEmpty()) {
                             val empty = label("Bu adres bulunamadı. Mahalle veya cadde adıyla tekrar deneyebilir ya da haritadan konum seçebilirsin.", 12f, Color.rgb(113, 124, 133), false)
                             empty.setPadding(dp(10), dp(10), dp(10), dp(10))
-                            destinationSuggestions.addView(empty)
+                            suggestions.addView(empty)
                         } else {
                             candidates.take(12).forEachIndexed { index, candidate ->
                                 val option = TextView(this).apply {
@@ -771,7 +810,32 @@ class MainActivity : Activity() {
                                     setOnClickListener {
                                         addressSearchGeneration++
                                         addressSearchRunnable?.let { pending -> addressSearchHandler.removeCallbacks(pending) }
-                                        destinationSuggestions.visibility = View.GONE
+                                        suggestions.visibility = View.GONE
+                                        if (target == "pickup") {
+                                            val location = Location("address-search").apply {
+                                                latitude = candidate.second
+                                                longitude = candidate.third
+                                                accuracy = 30f
+                                                time = System.currentTimeMillis()
+                                            }
+                                            pickupLocation = location
+                                            locationLabel.text = candidate.first
+                                            val point = GeoPoint(candidate.second, candidate.third)
+                                            pickupMarker?.let { mapView.overlays.remove(it) }
+                                            pickupMarker = Marker(mapView).apply {
+                                                position = point
+                                                title = "Alış noktası"
+                                                snippet = candidate.first
+                                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                                icon = BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
+                                            }
+                                            mapView.overlays.add(pickupMarker)
+                                            mapView.controller.animateTo(point)
+                                            mapView.invalidate()
+                                            if (destinationCoordinates != null) calculateFare()
+                                            else rideStatusLabel.text = "Alış adresi seçildi. Şimdi varış adresini belirle."
+                                            return@setOnClickListener
+                                        }
                                         if (isChangingActiveRoute()) {
                                             proposeActiveRouteChange(candidate.first, candidate.second, candidate.third)
                                             return@setOnClickListener
@@ -802,24 +866,24 @@ class MainActivity : Activity() {
                                         }
                                     }
                                 }
-                                destinationSuggestions.addView(option, LinearLayout.LayoutParams(-1, -2))
+                                suggestions.addView(option, LinearLayout.LayoutParams(-1, -2))
                                 if (index < candidates.size - 1) {
-                                    destinationSuggestions.addView(View(this).apply {
+                                    suggestions.addView(View(this).apply {
                                         setBackgroundColor(Color.rgb(228, 234, 236))
                                     }, LinearLayout.LayoutParams(-1, dp(1)))
                                 }
                             }
                         }
-                        destinationSuggestions.visibility = View.VISIBLE
+                        suggestions.visibility = View.VISIBLE
                     }
                 } catch (_: Exception) {
                     runOnUiThread {
                         if (generation == addressSearchGeneration) {
-                            destinationSuggestions.removeAllViews()
+                            suggestions.removeAllViews()
                             val failed = label("Adres önerileri şu anda alınamadı. Haritadan konum seçebilirsin.", 11f, Color.rgb(113, 124, 133), false)
                             failed.setPadding(dp(10), dp(9), dp(10), dp(9))
-                            destinationSuggestions.addView(failed)
-                            destinationSuggestions.visibility = View.VISIBLE
+                            suggestions.addView(failed)
+                            suggestions.visibility = View.VISIBLE
                         }
                     }
                 }
@@ -1716,6 +1780,7 @@ class MainActivity : Activity() {
             if (best != null) {
                 pickupLocation = best
                 locationLabel.text = String.format(Locale.getDefault(), "Konum alındı  •  %.5f, %.5f", best!!.latitude, best!!.longitude)
+                pickupAddress.setText(String.format(Locale.US, "%.5f, %.5f", best!!.latitude, best!!.longitude))
                 mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
                 mapView.controller.setZoom(17.0)
             } else {
