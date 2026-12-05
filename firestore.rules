@@ -127,7 +127,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/rideRequests/$(rideId)).data.phoneSharingConsent == true;
       allow read: if signedIn() && (
         resource.data.customerId == request.auth.uid
-        || parentRide().data.driverId == request.auth.uid
+        || (parentRide().data.driverId == request.auth.uid
+          && parentRide().data.status in ["accepted", "arrived", "inProgress"])
         || isAdmin()
       );
       allow update, delete: if false;
