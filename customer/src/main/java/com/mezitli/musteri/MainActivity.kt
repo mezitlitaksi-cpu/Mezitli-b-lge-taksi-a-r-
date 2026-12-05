@@ -81,6 +81,8 @@ class MainActivity : Activity() {
     private var destinationCoordinates: Pair<Double, Double>? = null
     private lateinit var stop1Address: EditText
     private lateinit var stop2Address: EditText
+    private lateinit var stop1Suggestions: LinearLayout
+    private lateinit var stop2Suggestions: LinearLayout
     private var stop1Coordinates: Pair<Double, Double>? = null
     private var stop2Coordinates: Pair<Double, Double>? = null
     private var stop1Marker: Marker? = null
@@ -419,19 +421,16 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(label("●", 14f, Color.rgb(135, 95, 190), true))
             val addressInput = EditText(this).apply {
-                hint = "$number. durak adresi (haritadan seç)"
+                hint = "$number. durak adresini yaz veya ara"
+                contentDescription = "$number. durak adres arama alanı"
                 textSize = 13f
                 isSingleLine = true
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
                 setTextColor(ink)
                 setHintTextColor(secondary)
                 background = null
-                isFocusable = false
-                isClickable = true
                 setPadding(dp(9), dp(8), dp(4), dp(8))
-                setOnClickListener {
-                    mapSelectionMode = if (number == 1) "stop1" else "stop2"
-                    rideStatusLabel.text = "$number. durak için haritada konum seç."
-                }
             }
             row.addView(addressInput, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Button(this).apply {
@@ -444,6 +443,32 @@ class MainActivity : Activity() {
                 }
             }, LinearLayout.LayoutParams(dp(90), dp(38)))
             routeBox.addView(row)
+            val suggestions = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(dp(22), dp(2), 0, dp(3))
+            }
+            routeBox.addView(suggestions, LinearLayout.LayoutParams(-1, -2))
+            addressInput.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (number == 1) {
+                        stop1Coordinates = null
+                        stop1Marker?.let { mapView.overlays.remove(it) }
+                        stop1Marker = null
+                    } else {
+                        stop2Coordinates = null
+                        stop2Marker?.let { mapView.overlays.remove(it) }
+                        stop2Marker = null
+                    }
+                    estimatedFare = null
+                    estimatedDistanceKm = null
+                    fareLabel.text = "Durak adresleri seçilince ücret yeniden hesaplanır"
+                    searchDestinationAddresses(s?.toString().orEmpty(), if (number == 1) "stop1" else "stop2")
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            if (number == 1) stop1Suggestions = suggestions else stop2Suggestions = suggestions
             return addressInput
         }
         stop1Address = addStopRow(1)
@@ -671,8 +696,18 @@ class MainActivity : Activity() {
 
     private fun searchDestinationAddresses(rawQuery: String, target: String = "destination") {
         val query = rawQuery.trim()
-        val suggestions = if (target == "pickup") pickupSuggestions else destinationSuggestions
-        val inputText = if (target == "pickup") pickupAddress else destination
+        val suggestions = when (target) {
+            "pickup" -> pickupSuggestions
+            "stop1" -> stop1Suggestions
+            "stop2" -> stop2Suggestions
+            else -> destinationSuggestions
+        }
+        val inputText = when (target) {
+            "pickup" -> pickupAddress
+            "stop1" -> stop1Address
+            "stop2" -> stop2Address
+            else -> destination
+        }
         addressSearchRunnable?.let { addressSearchHandler.removeCallbacks(it) }
         addressSearchGeneration++
         val generation = addressSearchGeneration
@@ -826,6 +861,9 @@ class MainActivity : Activity() {
                                                 time = System.currentTimeMillis()
                                             }
                                             pickupLocation = location
+                                            settingPickupProgrammatically = true
+                                            pickupAddress.setText(candidate.first)
+                                            settingPickupProgrammatically = false
                                             locationLabel.text = candidate.first
                                             val point = GeoPoint(candidate.second, candidate.third)
                                             pickupMarker?.let { mapView.overlays.remove(it) }
@@ -841,6 +879,39 @@ class MainActivity : Activity() {
                                             mapView.invalidate()
                                             if (destinationCoordinates != null) calculateFare()
                                             else rideStatusLabel.text = "Alış adresi seçildi. Şimdi varış adresini belirle."
+                                            return@setOnClickListener
+                                        }
+                                        if (target == "stop1" || target == "stop2") {
+                                            val point = GeoPoint(candidate.second, candidate.third)
+                                            val isFirstStop = target == "stop1"
+                                            val newMarker = Marker(mapView).apply {
+                                                position = point
+                                                title = if (isFirstStop) "1. durak" else "2. durak"
+                                                snippet = candidate.first
+                                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                                icon = BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
+                                            }
+                                            if (isFirstStop) {
+                                                stop1Marker?.let { mapView.overlays.remove(it) }
+                                                stop1Marker = newMarker
+                                                stop1Coordinates = Pair(candidate.second, candidate.third)
+                                            } else {
+                                                stop2Marker?.let { mapView.overlays.remove(it) }
+                                                stop2Marker = newMarker
+                                                stop2Coordinates = Pair(candidate.second, candidate.third)
+                                            }
+                                            inputText.setText(candidate.first)
+                                            suggestions.visibility = View.GONE
+                                            mapView.overlays.add(newMarker)
+                                            mapView.controller.animateTo(point)
+                                            mapView.invalidate()
+                                            if (pickupLocation != null && destinationCoordinates != null &&
+                                                stop1Coordinates != null && stop2Coordinates != null) {
+                                                calculateFare()
+                                            } else if ((stop1Coordinates == null) != (stop2Coordinates == null)) {
+                                                fareLabel.text = "Ücreti hesaplamak için diğer durağı da seç."
+                                            }
+                                            rideStatusLabel.text = "${if (isFirstStop) "1." else "2."} durak adresi seçildi."
                                             return@setOnClickListener
                                         }
                                         if (isChangingActiveRoute()) {
