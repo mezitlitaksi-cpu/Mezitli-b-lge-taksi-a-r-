@@ -1144,7 +1144,7 @@ class MainActivity : Activity() {
                     estimatedDistanceKm = km
                     estimatedFare = fare
                     estimatedDestination = destination.text.toString().trim()
-                    drawRoadRoute(startLat, startLon, endLat, endLon)
+                    drawRoadRoute(startLat, startLon, endLat, endLon, true)
                     fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
                     rideStatusLabel.text = "Ücret otomatik hesaplandı. Taksi çağırabilirsin."
                 }
@@ -1507,10 +1507,16 @@ class MainActivity : Activity() {
     }
 
     // Draw the OSRM road route with a rounded, high-contrast halo and teal center line.
-    private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+    private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, throughStops: Boolean = false) {
         Thread {
             try {
-                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson"
+                val routeCoordinates = mutableListOf("$startLon,$startLat")
+                if (throughStops) {
+                    stop1Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
+                    stop2Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
+                }
+                routeCoordinates.add("$endLon,$endLat")
+                val url = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=full&geometries=geojson"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
