@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var locationLabel: TextView
     private lateinit var pickupAddress: EditText
     private lateinit var pickupSuggestions: LinearLayout
+    private var settingPickupProgrammatically = false
     private lateinit var destination: EditText
     private lateinit var destinationSuggestions: LinearLayout
     private val addressSearchHandler = Handler(Looper.getMainLooper())
@@ -351,13 +352,15 @@ class MainActivity : Activity() {
         pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                pickupLocation = null
-                pickupMarker?.let { mapView.overlays.remove(it) }
-                pickupMarker = null
-                estimatedFare = null
-                estimatedDistanceKm = null
-                fareLabel.text = "Alış adresi seçilince ücret otomatik hesaplanır"
-                searchDestinationAddresses(s?.toString().orEmpty(), "pickup")
+                if (!settingPickupProgrammatically) {
+                    pickupLocation = null
+                    pickupMarker?.let { mapView.overlays.remove(it) }
+                    pickupMarker = null
+                    estimatedFare = null
+                    estimatedDistanceKm = null
+                    fareLabel.text = "Alış adresi seçilince ücret otomatik hesaplanır"
+                    searchDestinationAddresses(s?.toString().orEmpty(), "pickup")
+                }
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
@@ -585,7 +588,9 @@ class MainActivity : Activity() {
             }
             pickupLocation = location
             locationLabel.text = String.format(Locale.getDefault(), "Haritadan seçildi • %.5f, %.5f", point.latitude, point.longitude)
+            settingPickupProgrammatically = true
             pickupAddress.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+            settingPickupProgrammatically = false
             mapSelectionMode = "destination"
             rideStatusLabel.text = "Alış noktası seçildi. Şimdi varış için haritaya dokun."
         } else if (isStop1 || isStop2) {
@@ -637,7 +642,9 @@ class MainActivity : Activity() {
                     marker.snippet = address
                     if (isPickup && pickupMarker === marker) {
                         locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
+                        settingPickupProgrammatically = true
                         pickupAddress.setText(address)
+                        settingPickupProgrammatically = false
                     } else if (isStop1 && stop1Marker === marker) {
                         stop1Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
                         rideStatusLabel.text = "1. durak adresi seçildi."
@@ -664,7 +671,7 @@ class MainActivity : Activity() {
 
     private fun searchDestinationAddresses(rawQuery: String, target: String = "destination") {
         val query = rawQuery.trim()
-        val suggestions = if (target == "pickup") pickupSuggestions else suggestions
+        val suggestions = if (target == "pickup") pickupSuggestions else destinationSuggestions
         val inputText = if (target == "pickup") pickupAddress else destination
         addressSearchRunnable?.let { addressSearchHandler.removeCallbacks(it) }
         addressSearchGeneration++
@@ -1780,7 +1787,9 @@ class MainActivity : Activity() {
             if (best != null) {
                 pickupLocation = best
                 locationLabel.text = String.format(Locale.getDefault(), "Konum alındı  •  %.5f, %.5f", best!!.latitude, best!!.longitude)
+                settingPickupProgrammatically = true
                 pickupAddress.setText(String.format(Locale.US, "%.5f, %.5f", best!!.latitude, best!!.longitude))
+                settingPickupProgrammatically = false
                 mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
                 mapView.controller.setZoom(17.0)
             } else {
