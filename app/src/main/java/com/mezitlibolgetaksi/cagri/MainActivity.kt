@@ -305,30 +305,6 @@ class MainActivity : Activity() {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
 
-        // Küçük canlı GPS hız göstergesi.
-        val speedCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(7), dp(4), dp(7), dp(4))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(20, 35, 48))
-            }
-            elevation = dp(8).toFloat()
-        }
-        speedValueView = TextView(this).apply {
-            text = "0 km/sa"
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-        }
-        speedCard.addView(speedValueView)
-        root.addView(speedCard, FrameLayout.LayoutParams(dp(82), dp(46), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(125), dp(12), 0)
-        })
-
         incomingRideFlashView = TextView(this).apply {
             text = "●  YENİ YOLCU ÇAĞRISI  ●"
             textSize = 18f
