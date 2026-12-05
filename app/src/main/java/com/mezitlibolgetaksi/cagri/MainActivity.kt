@@ -247,6 +247,27 @@ class MainActivity : Activity() {
         root.addView(mapZoomInButton, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
             setMargins(0, 0, dp(16), dp(150))
         })
+        val mapZoomOutButton = TextView(this).apply {
+            text = "−"
+            textSize = 30f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(0, 112, 220), Color.rgb(0, 80, 160))
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), Color.WHITE)
+            }
+            elevation = dp(9).toFloat()
+            contentDescription = "Haritayı uzaklaştır"
+            setOnClickListener { mapView?.controller?.zoomOut() }
+        }
+        root.addView(mapZoomOutButton, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
+            setMargins(0, 0, dp(16), dp(90))
+        })
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
