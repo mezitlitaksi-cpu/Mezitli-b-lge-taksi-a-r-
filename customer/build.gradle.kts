@@ -14,6 +14,13 @@ android {
     namespace = "com.mezitlibolgetaksi.musteri"
     compileSdk = 35
 
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     defaultConfig {
         applicationId = "com.mezitlibolgetaksi.musteri"
         minSdk = 26
