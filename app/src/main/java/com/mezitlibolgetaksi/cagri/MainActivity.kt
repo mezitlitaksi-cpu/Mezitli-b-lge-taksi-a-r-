@@ -1075,24 +1075,53 @@ class MainActivity : Activity() {
             }
         }
         locationListener = listener
+        var gpsUpdatesStarted = false
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 5f, listener)
-            } else {
-                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, listener)
+                // GPS'i daha sık dinle: 100 m varış eşiği küçük konum adımlarında kaçırılmasın.
+                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, listener)
+                gpsUpdatesStarted = true
             }
-            val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        } catch (_: SecurityException) {
+            firebaseStatus.text = "GPS konum izni verilmedi."
+        } catch (_: Exception) {
+            // Bazı cihazlarda GPS sağlayıcısı geçici olarak kullanılamayabilir.
+        }
+        try {
+            // GPS yanında ağ konumunu da dinle; kapalı/kararsız GPS'te varış kontrolü devam etsin.
+            manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, listener)
+        } catch (_: SecurityException) {
+            if (!gpsUpdatesStarted) {
+                locationListener = null
+                firebaseStatus.text = "Konum izni verilmedi."
+                return
+            }
+        } catch (_: Exception) {
+            if (!gpsUpdatesStarted) {
+                locationListener = null
+                firebaseStatus.text = "Konum sağlayıcısı başlatılamadı."
+                return
+            }
+        }
+        try {
+            val lastGps = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            val lastNetwork = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            val last = listOfNotNull(lastGps, lastNetwork).maxByOrNull { it.time }
             if (last != null) {
                 lastDriverLocation = last
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                activeRideId?.let { rideId ->
+                    sendDriverLocationToRide(rideId, last)
+                    checkPickupArrivalProximity(rideId, last)
+                }
             }
         } catch (_: SecurityException) {
-            locationListener = null
-            firebaseStatus.text = "Konum izni verilmedi."
-        } catch (e: Exception) {
-            locationListener = null
-            firebaseStatus.text = "GPS başlatılamadı: ${e.localizedMessage}"
+            if (!gpsUpdatesStarted) {
+                locationListener = null
+                firebaseStatus.text = "Konum izni verilmedi."
+            }
+        } catch (_: Exception) {
+            // Son bilinen konum alınamasa da canlı konum güncellemeleri çalışmaya devam eder.
         }
     }
 
@@ -1952,6 +1981,9 @@ class MainActivity : Activity() {
             if (currentFix != null) {
                 lastDriverLocation = currentFix
                 sendDriverLocationToRide(rideRef.id, currentFix)
+                // Kabul anında sürücü zaten alış noktasının 100 m içindeyse
+                // bir sonraki GPS hareketini beklemeden varış kontrolünü başlat.
+                checkPickupArrivalProximity(rideRef.id, currentFix)
                 firebaseStatus.text = "Yolculuk kabul edildi. Alış konumuna git aşaması açıldı."
             } else {
                 firebaseStatus.text = "Yolculuk kabul edildi. Alış konumu için GPS bekleniyor."
