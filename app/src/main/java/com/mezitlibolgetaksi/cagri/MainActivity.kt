@@ -1348,7 +1348,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
-                    // Dark outer casing gives the teal navigation path clear contrast.
+                    // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
                     val halo = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.argb(235, 7, 12, 20)
