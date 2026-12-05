@@ -16,6 +16,10 @@
         android:label="Mezitli Şoför Taksi">
 
         <activity
+            android:name=".ChatActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
