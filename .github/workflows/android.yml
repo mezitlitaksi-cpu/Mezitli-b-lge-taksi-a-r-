@@ -43,6 +43,20 @@ jobs:
           mv "$SIGNED_APK" "$INPUT_APK"
           "$APKSIGNER" verify --verbose "$INPUT_APK"
 
+      - name: Android 13 emülatöründe iki APK'yı gerçekten yükle
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install customer/build/outputs/apk/debug/customer-debug.apk
+            adb uninstall com.mezitlibolgetaksi.musteri
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb uninstall com.mezitlibolgetaksi.surucu.yeni
+
       - name: APK kurulum ve imza kontrolleri
         shell: bash
         run: |
