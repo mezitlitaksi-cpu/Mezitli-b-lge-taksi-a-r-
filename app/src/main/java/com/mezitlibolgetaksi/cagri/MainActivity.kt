@@ -1538,7 +1538,9 @@ class MainActivity : Activity() {
         // Clear the cancelled ride card, passenger marker, phone action, and route.
         customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
+        activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
+        activeRouteLineHalo = null
         activeCustomerPhone = ""
         if (::activeCallAction.isInitialized) {
             (activeCallAction.parent as? View)?.visibility = View.GONE
@@ -1646,7 +1648,9 @@ class MainActivity : Activity() {
             }
             customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
+            activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
+            activeRouteLineHalo = null
             mapView?.invalidate()
             return
         }
