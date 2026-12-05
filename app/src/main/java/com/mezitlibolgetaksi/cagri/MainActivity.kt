@@ -108,6 +108,7 @@ class MainActivity : Activity() {
     private val pendingRideIds = mutableSetOf<String>()
     private var hasLoadedPendingRideSnapshot = false
     private val customerMarkers = mutableMapOf<String, Marker>()
+    private var activeDestinationMarker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
     private var activeRouteRequestId = 0
@@ -115,6 +116,7 @@ class MainActivity : Activity() {
     // During an active trip, redraw when the destination or ride phase changes.
     private var lastActiveRouteKey: String? = null
     private var lastObservedRouteUpdateMillis: Long? = null
+    private var lastObservedDestination: String? = null
     private var observedRouteRideId: String? = null
     private var registeredFcmToken: String? = null
     private var presenceRef: DatabaseReference? = null
@@ -1548,15 +1550,26 @@ class MainActivity : Activity() {
             }
             val status = snapshot.getString("status")
             val routeUpdateMillis = snapshot.getTimestamp("routeUpdatedAt")?.toDate()?.time
+            val observedDestination = snapshot.getString("destination").orEmpty()
             if (observedRouteRideId != rideRef.id) {
                 observedRouteRideId = rideRef.id
                 lastObservedRouteUpdateMillis = routeUpdateMillis
-            } else if (routeUpdateMillis != null) {
-                val previousRouteUpdateMillis = lastObservedRouteUpdateMillis
-                // İlk rota değişikliğinde önceki değer null olabilir; null -> zaman damgası da değişikliktir.
-                if (routeUpdateMillis != previousRouteUpdateMillis && status == "inProgress") {
-                    showPassengerRouteUpdatedNotification(rideRef.id, snapshot.getString("destination") ?: "Yeni varış noktası", (snapshot.get("estimatedFare") as? Number)?.toInt())
+                lastObservedDestination = observedDestination
+            } else {
+                val previousDestination = lastObservedDestination
+                val destinationChanged = previousDestination != null &&
+                    observedDestination.isNotBlank() && observedDestination != previousDestination
+                val updateTimeChanged = routeUpdateMillis != null &&
+                    lastObservedRouteUpdateMillis != null &&
+                    routeUpdateMillis != lastObservedRouteUpdateMillis
+                if ((destinationChanged || updateTimeChanged) && status == "inProgress") {
+                    showPassengerRouteUpdatedNotification(
+                        rideRef.id,
+                        observedDestination.ifBlank { "Yeni varış noktası" },
+                        (snapshot.get("estimatedFare") as? Number)?.toInt()
+                    )
                 }
+                lastObservedDestination = observedDestination
                 lastObservedRouteUpdateMillis = routeUpdateMillis
             }
             if (status == "cancelled" && snapshot.getString("cancelledBy") == "customer") {
@@ -1587,6 +1600,8 @@ class MainActivity : Activity() {
     ) {
         // Clear the cancelled ride card, passenger marker, phone action, and route.
         customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
+        activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
+        activeDestinationMarker = null
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
@@ -1699,6 +1714,8 @@ class MainActivity : Activity() {
                 (activeCallAction.parent as? View)?.visibility = View.GONE
             }
             customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
+            activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
+            activeDestinationMarker = null
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
@@ -1760,6 +1777,25 @@ class MainActivity : Activity() {
                 icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
             }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
             pickupMarker.position = GeoPoint(lat, lon)
+            if (destinationLat != null && destinationLon != null) {
+                val target = GeoPoint(destinationLat, destinationLon)
+                val destinationPin = activeDestinationMarker ?: Marker(mapView).apply {
+                    title = "Yeni varış noktası"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon = android.graphics.drawable.BitmapDrawable(
+                        resources, createMapPin(Color.rgb(235, 137, 65))
+                    )
+                }.also {
+                    activeDestinationMarker = it
+                    mapView?.overlays?.add(it)
+                }
+                destinationPin.position = target
+                destinationPin.snippet = destination
+                destinationPin.title = "Varış: $destination"
+            } else {
+                activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
+                activeDestinationMarker = null
+            }
             mapView?.invalidate()
         }
         val distanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
