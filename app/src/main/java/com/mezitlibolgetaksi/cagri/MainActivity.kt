@@ -83,7 +83,6 @@ class MainActivity : Activity() {
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
     private lateinit var firebaseStatus: TextView
-    private lateinit var speedValueView: TextView
     private lateinit var onlineButton: Button
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
@@ -317,7 +316,7 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         root.addView(incomingRideFlashView, FrameLayout.LayoutParams(-1, dp(70), Gravity.TOP).apply {
-            setMargins(dp(14), dp(158), dp(14), 0)
+            setMargins(dp(14), dp(135), dp(14), 0)
         })
 
         val contactActions = LinearLayout(this).apply {
@@ -1098,12 +1097,6 @@ class MainActivity : Activity() {
                 updateNavigationVoice(location)
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
-                    val speedKmh = if (location.hasSpeed()) {
-                        (location.speed * 3.6f + 0.5f).toInt().coerceAtLeast(0)
-                    } else {
-                        0
-                    }
-                    speedValueView.text = speedKmh.toString()
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
                     // Aracın GPS hareket yönünü ekranın üstüne al: araç ilerledikçe harita döner.
