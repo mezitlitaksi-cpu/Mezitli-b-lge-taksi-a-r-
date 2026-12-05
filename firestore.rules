@@ -62,8 +62,10 @@ service cloud.firestore {
         && request.resource.data.driverId == null
         && request.resource.data.keys().hasOnly([
           "customerId", "customerName", "pickup", "destination",
-          "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt"
-        ]);
+          "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt",
+          "phoneSharingConsent"
+        ])
+        && request.resource.data.phoneSharingConsent is bool;
       allow read: if signedIn() && (
         resource.data.customerId == request.auth.uid
         || resource.data.driverId == request.auth.uid
@@ -109,6 +111,25 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["status", "cancelledAt", "cancelledBy"]));
       allow delete: if isAdmin();
+    }
+
+    match /rideContacts/{rideId} {
+      function parentRide() {
+        return get(/databases/$(database)/documents/rideRequests/$(rideId));
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["customerId", "phoneNumber"])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.phoneNumber.matches("^05[0-9]{9}$")
+        && parentRide().data.customerId == request.auth.uid
+        && parentRide().data.phoneSharingConsent == true;
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid
+        || parentRide().data.driverId == request.auth.uid
+        || isAdmin()
+      );
+      allow update, delete: if false;
     }
   }
 }
