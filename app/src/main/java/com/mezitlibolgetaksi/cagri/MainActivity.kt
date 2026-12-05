@@ -2041,11 +2041,15 @@ class MainActivity : Activity() {
                 rideRef.update(
                     mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
                 ).addOnSuccessListener {
-                    val routeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$destinationLat,$destinationLon"))
-                    try {
-                        startActivity(routeIntent)
-                    } catch (_: Exception) {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$destinationLat,$destinationLon?q=$destinationLat,$destinationLon")))
+                    if (hasTwoStops) {
+                        firebaseStatus.text = "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
+                    } else {
+                        val routeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$destinationLat,$destinationLon"))
+                        try {
+                            startActivity(routeIntent)
+                        } catch (_: Exception) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$destinationLat,$destinationLon?q=$destinationLat,$destinationLon")))
+                        }
                     }
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
@@ -2064,7 +2068,7 @@ class MainActivity : Activity() {
                             val driverFix = lastDriverLocation
                             val stopLat = if (currentStopIndex == 0) stop1Lat else stop2Lat
                             val stopLon = if (currentStopIndex == 0) stop1Lon else stop2Lon
-                            if (driverFix == null || stopLat == null || stopLon == null) {
+                            if (driverFix == null || System.currentTimeMillis() - driverFix.time > 15000L || stopLat == null || stopLon == null) {
                                 firebaseStatus.text = "Durak konumu ve güncel GPS bekleniyor."
                                 return@setOnClickListener
                             }
