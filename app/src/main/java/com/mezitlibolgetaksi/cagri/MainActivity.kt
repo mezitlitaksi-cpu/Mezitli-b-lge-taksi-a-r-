@@ -521,6 +521,7 @@ class MainActivity : Activity() {
                 else -> true
             }
         }
+        applyModernControlStyling(root)
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
             !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
@@ -2849,4 +2850,39 @@ class MainActivity : Activity() {
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }
+
+    /**
+     * Consistent typography and touch-target polish for the existing screen.
+     * Keeps each control's original action, state, color and drawable intact.
+     */
+    private fun applyModernControlStyling(view: View) {
+        when (view) {
+            is Button -> {
+                view.isAllCaps = false
+                view.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                view.textSize = maxOf(view.textSize, 12f)
+                view.includeFontPadding = false
+                view.letterSpacing = 0.005f
+                view.stateListAnimator = null
+                view.elevation = dp(2).toFloat()
+            }
+            is EditText -> {
+                view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                view.textSize = maxOf(view.textSize, 14f)
+                view.includeFontPadding = false
+                view.setPadding(
+                    maxOf(view.paddingLeft, dp(10)),
+                    maxOf(view.paddingTop, dp(8)),
+                    maxOf(view.paddingRight, dp(10)),
+                    maxOf(view.paddingBottom, dp(8))
+                )
+            }
+        }
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                applyModernControlStyling(view.getChildAt(index))
+            }
+        }
+    }
+
 }
