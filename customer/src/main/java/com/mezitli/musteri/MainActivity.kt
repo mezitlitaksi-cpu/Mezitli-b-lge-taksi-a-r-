@@ -981,14 +981,25 @@ class MainActivity : Activity() {
             "estimatedFare" to estimatedFare!!,
             "status" to "pending",
             "driverId" to null,
+            "phoneSharingConsent" to (sharePhoneWithDriverCheck.isChecked && customerPhone.matches(Regex("^05\\d{9}$"))),
             "createdAt" to FieldValue.serverTimestamp()
         )
-        FirebaseFirestore.getInstance().collection("rideRequests").add(data)
-            .addOnSuccessListener { document ->
-                currentRideId = document.id
+        val db = FirebaseFirestore.getInstance()
+        val rideRef = db.collection("rideRequests").document()
+        val batch = db.batch()
+        batch.set(rideRef, data)
+        if (sharePhoneWithDriverCheck.isChecked && customerPhone.matches(Regex("^05\\d{9}$"))) {
+            batch.set(db.collection("rideContacts").document(rideRef.id), mapOf(
+                "customerId" to user.uid,
+                "phoneNumber" to customerPhone
+            ))
+        }
+        batch.commit()
+            .addOnSuccessListener {
+                currentRideId = rideRef.id
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 rideListener?.remove()
-                rideListener = document.addSnapshotListener { snapshot, error ->
+                rideListener = rideRef.addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         rideStatusLabel.text = "Çağrı durumu alınamadı: ${error.localizedMessage}"
                         return@addSnapshotListener
