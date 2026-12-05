@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
+    private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
     // Avoid starting a new OSRM request for every GPS snapshot.
@@ -1401,7 +1402,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateNavigationVoice(location: Location) {
-        if (!navigationVoiceEnabled || !navigationVoiceReady || navigationInstructions.isEmpty()) return
+        if (!navigationVoiceEnabled || !navigationVoiceReady || !navigationGuidanceActive || navigationInstructions.isEmpty()) return
         val instruction = navigationInstructions.firstOrNull { !it.announcedTurn } ?: return
         val distance = FloatArray(1)
         Location.distanceBetween(
@@ -1824,6 +1825,7 @@ class MainActivity : Activity() {
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
         val status = snapshot.getString("status") ?: return
+        navigationGuidanceActive = status == "accepted" || status == "inProgress"
         if (status == "completed" || status == "cancelled") {
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
