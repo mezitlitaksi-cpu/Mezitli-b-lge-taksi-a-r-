@@ -108,6 +108,7 @@ class MainActivity : Activity() {
     private var hasLoadedPendingRideSnapshot = false
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeRouteLine: Polyline? = null
+    private var activeRouteLineHalo: Polyline? = null
     private var registeredFcmToken: String? = null
     private var presenceRef: DatabaseReference? = null
     private var presenceConnectionRef: DatabaseReference? = null
@@ -1346,13 +1347,27 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
+                    activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+                    // Dark outer casing gives the teal navigation path clear contrast.
+                    val halo = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.argb(235, 7, 12, 20)
+                        outlinePaint.strokeWidth = dp(13).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(0, 205, 190)
-                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
+                    activeRouteLineHalo = halo
                     activeRouteLine = line
+                    mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
                     mapView?.invalidate()
                 }
