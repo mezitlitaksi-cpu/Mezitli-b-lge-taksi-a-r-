@@ -229,8 +229,22 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { navigateToDriver() }
         }
+        val chatButton = Button(this).apply {
+            text = "MESAJLAŞ"
+            isAllCaps = false
+            setOnClickListener {
+                val rideId = currentRideId
+                if (rideId.isNullOrBlank()) {
+                    Toast.makeText(this@MainActivity, "Önce sürücü çağrını kabul etmeli.", Toast.LENGTH_SHORT).show()
+                } else {
+                    startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideId))
+                }
+            }
+        }
+        phoneButton.text = "İŞLETMEYİ ARA"
         driverActions.addView(phoneButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         driverActions.addView(navigationButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        driverActions.addView(chatButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         sheet.addView(driverActions)
 
         rideStatusLabel = label("Bağlantı hazırlanıyor...", 12f, muted, false).apply {
