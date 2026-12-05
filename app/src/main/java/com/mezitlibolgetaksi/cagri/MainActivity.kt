@@ -1168,6 +1168,10 @@ class MainActivity : Activity() {
             setSound(null, null)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
+        val cancellationAudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
         val cancellationChannel = NotificationChannel(
             CANCELLATION_CHANNEL_ID,
             "Yolculuk iptal uyarıları",
@@ -1178,7 +1182,7 @@ class MainActivity : Activity() {
             vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 900)
             setSound(
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-                audioAttributes
+                cancellationAudioAttributes
             )
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
@@ -1251,13 +1255,13 @@ class MainActivity : Activity() {
         }
         startIncomingRideFlash()
         try {
-            // Modern, parlak ve dikkat çekici; zil tınılı sekiz notalı çağrı melodisi.
+            // Yeni, daha net ayırt edilen altı notalı çift vuruşlu çağrı melodisi.
             val sampleRate = 44100
-            val noteDuration = 0.28
-            val phraseDuration = noteDuration * 8.0
+            val noteDuration = 0.24
+            val phraseDuration = noteDuration * 6.0
             val sampleCount = (sampleRate * phraseDuration).toInt()
             val samples = ShortArray(sampleCount)
-            val notes = doubleArrayOf(659.25, 830.61, 987.77, 1318.51, 1174.66, 987.77, 830.61, 1318.51)
+            val notes = doubleArrayOf(783.99, 1046.50, 1318.51, 1046.50, 987.77, 1567.98)
             for (i in samples.indices) {
                 val t = i.toDouble() / sampleRate
                 val localTime = t % noteDuration
@@ -2467,7 +2471,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
-        private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v1"
+        private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v2"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
