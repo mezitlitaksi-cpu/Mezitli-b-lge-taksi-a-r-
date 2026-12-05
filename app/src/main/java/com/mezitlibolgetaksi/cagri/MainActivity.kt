@@ -1438,7 +1438,7 @@ class MainActivity : Activity() {
         val requestId = ++activeRouteRequestId
         Thread {
             try {
-                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson"
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
