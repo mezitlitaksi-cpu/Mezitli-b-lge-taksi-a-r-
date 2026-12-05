@@ -110,6 +110,8 @@ class MainActivity : Activity() {
     private var hasLoadedPendingRideSnapshot = false
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeDestinationMarker: Marker? = null
+    private var activeStop1Marker: Marker? = null
+    private var activeStop2Marker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
     private var navigationTts: TextToSpeech? = null
@@ -1832,6 +1834,10 @@ class MainActivity : Activity() {
             customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
             activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
             activeDestinationMarker = null
+            activeStop1Marker?.let { mapView?.overlays?.remove(it) }
+            activeStop2Marker?.let { mapView?.overlays?.remove(it) }
+            activeStop1Marker = null
+            activeStop2Marker = null
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
@@ -1851,6 +1857,27 @@ class MainActivity : Activity() {
         val destinationPoint = snapshot.get("destinationLocation") as? Map<*, *>
         val destinationLat = (destinationPoint?.get("latitude") as? Number)?.toDouble()
         val destinationLon = (destinationPoint?.get("longitude") as? Number)?.toDouble()
+        val stop1Point = snapshot.get("stop1Location") as? Map<*, *>
+        val stop2Point = snapshot.get("stop2Location") as? Map<*, *>
+        val stop1Lat = (stop1Point?.get("latitude") as? Number)?.toDouble()
+        val stop1Lon = (stop1Point?.get("longitude") as? Number)?.toDouble()
+        val stop2Lat = (stop2Point?.get("latitude") as? Number)?.toDouble()
+        val stop2Lon = (stop2Point?.get("longitude") as? Number)?.toDouble()
+        val currentStopIndex = (snapshot.get("currentStopIndex") as? Number)?.toInt() ?: 0
+        val hasTwoStops = stop1Lat != null && stop1Lon != null && stop2Lat != null && stop2Lon != null
+        val targetLat = if (status == "inProgress" && hasTwoStops) {
+            if (currentStopIndex == 0) stop1Lat else if (currentStopIndex == 1) stop2Lat else destinationLat
+        } else destinationLat
+        val targetLon = if (status == "inProgress" && hasTwoStops) {
+            if (currentStopIndex == 0) stop1Lon else if (currentStopIndex == 1) stop2Lon else destinationLon
+        } else destinationLon
+        val targetLabel = if (status == "inProgress" && hasTwoStops) {
+            when (currentStopIndex) {
+                0 -> snapshot.getString("stop1") ?: "1. durak"
+                1 -> snapshot.getString("stop2") ?: "2. durak"
+                else -> destination
+            }
+        } else destination
         if (lat != null && lon != null) {
             val driverLat = lastDriverLocation?.latitude
             val driverLon = lastDriverLocation?.longitude
@@ -1861,8 +1888,8 @@ class MainActivity : Activity() {
                 "arrived" -> if (destinationLat != null && destinationLon != null) {
                     "arrived:$lat:$lon:$destinationLat:$destinationLon"
                 } else null
-                "inProgress" -> if (destinationLat != null && destinationLon != null) {
-                    "inProgress:$destinationLat:$destinationLon"
+                "inProgress" -> if (targetLat != null && targetLon != null) {
+                    "inProgress:$currentStopIndex:$targetLat:$targetLon"
                 } else null
                 else -> null
             }
@@ -1884,8 +1911,8 @@ class MainActivity : Activity() {
                     "arrived" -> if (destinationLat != null && destinationLon != null) {
                         drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
                     }
-                    "inProgress" -> if (destinationLat != null && destinationLon != null) {
-                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, destinationLat, destinationLon)
+                    "inProgress" -> if (targetLat != null && targetLon != null) {
+                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, targetLat, targetLon)
                     }
                 }
             }
@@ -1895,8 +1922,32 @@ class MainActivity : Activity() {
                 icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
             }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
             pickupMarker.position = GeoPoint(lat, lon)
-            if (destinationLat != null && destinationLon != null) {
-                val target = GeoPoint(destinationLat, destinationLon)
+            if (stop1Lat != null && stop1Lon != null) {
+                val marker1 = activeStop1Marker ?: Marker(mapView).apply {
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
+                }.also { activeStop1Marker = it; mapView?.overlays?.add(it) }
+                marker1.position = GeoPoint(stop1Lat, stop1Lon)
+                marker1.title = "1. Durak"
+                marker1.snippet = snapshot.getString("stop1") ?: "1. durak adresi"
+            } else {
+                activeStop1Marker?.let { mapView?.overlays?.remove(it) }
+                activeStop1Marker = null
+            }
+            if (stop2Lat != null && stop2Lon != null) {
+                val marker2 = activeStop2Marker ?: Marker(mapView).apply {
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
+                }.also { activeStop2Marker = it; mapView?.overlays?.add(it) }
+                marker2.position = GeoPoint(stop2Lat, stop2Lon)
+                marker2.title = "2. Durak"
+                marker2.snippet = snapshot.getString("stop2") ?: "2. durak adresi"
+            } else {
+                activeStop2Marker?.let { mapView?.overlays?.remove(it) }
+                activeStop2Marker = null
+            }
+            if (targetLat != null && targetLon != null) {
+                val target = GeoPoint(targetLat, targetLon)
                 val destinationPin = activeDestinationMarker ?: Marker(mapView).apply {
                     title = "Yeni varış noktası"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -1908,8 +1959,8 @@ class MainActivity : Activity() {
                     mapView?.overlays?.add(it)
                 }
                 destinationPin.position = target
-                destinationPin.snippet = destination
-                destinationPin.title = "Varış: $destination"
+                destinationPin.snippet = targetLabel
+                destinationPin.title = if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki: $targetLabel" else "Varış: $destination"
             } else {
                 activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
                 activeDestinationMarker = null
@@ -1931,7 +1982,7 @@ class MainActivity : Activity() {
                 "arrived" -> "Müşteriye ulaştın"
                 "inProgress" -> "Yolculuk devam ediyor"
                 else -> status
-            } + "\nVarış: $destination" +
+            } + "\n" + (if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki durak: $targetLabel" else "Varış: $destination") +
                 (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
             textSize = 14f
             setTextColor(Color.rgb(24, 31, 38))
@@ -2000,7 +2051,29 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
                 }
             }
-            "inProgress" -> addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
+            "inProgress" -> {
+                if (hasTwoStops && currentStopIndex < 2) {
+                    val stopButtonText = if (currentStopIndex == 0) "1. DURAĞA ULAŞTIM" else "2. DURAĞA ULAŞTIM"
+                    activeRideContainer.addView(Button(this).apply {
+                        text = stopButtonText
+                        isAllCaps = false
+                        setTextColor(Color.WHITE)
+                        textSize = 14f
+                        background = arkaPlan(Color.rgb(135, 95, 190), 13)
+                        setOnClickListener {
+                            isEnabled = false
+                            rideRef.update("currentStopIndex", currentStopIndex + 1)
+                                .addOnSuccessListener {
+                                    firebaseStatus.text = if (currentStopIndex == 0) "1. durak onaylandı. 2. durağın güzergâhı çiziliyor." else "2. durak onaylandı. Son varış güzergâhı çiziliyor."
+                                }
+                                .addOnFailureListener { error ->
+                                    isEnabled = true
+                                    firebaseStatus.text = "Durak onaylanamadı: ${error.localizedMessage}"
+                                }
+                        }
+                    }, genislik(MATCH, dp(50), dp(5)))
+                }
+                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
                 val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
@@ -2080,6 +2153,7 @@ class MainActivity : Activity() {
                     }
                 }
                 confirmationDialog.show()
+            }
             }
         }
         activeRideContainer.addView(Button(this).apply {
