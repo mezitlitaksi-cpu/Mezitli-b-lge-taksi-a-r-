@@ -998,7 +998,7 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙΕ В СЕТЬ", "ONLINE GEHEN")
+                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
     }
