@@ -37,7 +37,11 @@ jobs:
           if [ ! -f "$KEYSTORE" ]; then
             keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true customer/build/outputs/apk/debug/customer-debug.apk
+          INPUT_APK="customer/build/outputs/apk/debug/customer-debug.apk"
+          SIGNED_APK="customer/build/outputs/apk/debug/customer-debug-signed.apk"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 26 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
+          mv "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" verify --verbose "$INPUT_APK"
 
       - name: APK kurulum ve imza kontrolleri
         shell: bash
