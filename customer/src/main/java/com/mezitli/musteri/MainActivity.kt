@@ -2,6 +2,7 @@ package com.mezitlibolgetaksi.musteri
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -61,6 +62,10 @@ class MainActivity : Activity() {
     private lateinit var driverActions: LinearLayout
     private lateinit var phoneButton: Button
     private var businessPhone: String = ""
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onResume() {
         super.onResume()
@@ -128,6 +133,18 @@ class MainActivity : Activity() {
         header.addView(label("●  7/24", 11f, Color.rgb(133, 222, 164), true).apply {
             setPadding(dp(10), dp(8), dp(10), dp(8))
             background = rounded(Color.rgb(32, 63, 49), 30)
+        })
+        val languageButton = Button(this).apply {
+            text = "🌐"
+            textSize = 16f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(42, 50, 62), 12)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { dilSeciminiGoster() }
+        }
+        header.addView(languageButton, LinearLayout.LayoutParams(dp(48), dp(42)).apply {
+            marginStart = dp(8)
         })
         val headerParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP)
         headerParams.setMargins(dp(14), dp(12), dp(14), 0)
@@ -258,6 +275,19 @@ class MainActivity : Activity() {
         root.addView(sheet, sheetParams)
 
         setContentView(root)
+    }
+
+    private fun dilSeciminiGoster() {
+        val selected = AppLanguage.codes.indexOf(AppLanguage.current(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Uygulama dili")
+            .setSingleChoiceItems(AppLanguage.names, selected) { dialog, which ->
+                AppLanguage.save(this, AppLanguage.codes[which])
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("İPTAL", null)
+            .show()
     }
 
     private fun ensureCustomerSession() {
