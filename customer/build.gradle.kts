@@ -21,6 +21,12 @@ android {
         }
     }
 
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.mezitlibolgetaksi.musteri"
         minSdk = 26
