@@ -18,6 +18,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 
 class ChatActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     private val db by lazy { FirebaseFirestore.getInstance() }
     private var listener: ListenerRegistration? = null
     private lateinit var messages: LinearLayout
