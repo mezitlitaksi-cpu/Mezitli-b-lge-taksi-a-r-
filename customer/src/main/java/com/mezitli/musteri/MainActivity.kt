@@ -83,6 +83,8 @@ class MainActivity : Activity() {
     private lateinit var stop2Address: EditText
     private lateinit var stop1Suggestions: LinearLayout
     private lateinit var stop2Suggestions: LinearLayout
+    private var settingStop1Programmatically = false
+    private var settingStop2Programmatically = false
     private var stop1Coordinates: Pair<Double, Double>? = null
     private var stop2Coordinates: Pair<Double, Double>? = null
     private var stop1Marker: Marker? = null
@@ -452,19 +454,22 @@ class MainActivity : Activity() {
             addressInput.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    if (number == 1) {
-                        stop1Coordinates = null
-                        stop1Marker?.let { mapView.overlays.remove(it) }
-                        stop1Marker = null
-                    } else {
-                        stop2Coordinates = null
-                        stop2Marker?.let { mapView.overlays.remove(it) }
-                        stop2Marker = null
+                    val programmatic = if (number == 1) settingStop1Programmatically else settingStop2Programmatically
+                    if (!programmatic) {
+                        if (number == 1) {
+                            stop1Coordinates = null
+                            stop1Marker?.let { mapView.overlays.remove(it) }
+                            stop1Marker = null
+                        } else {
+                            stop2Coordinates = null
+                            stop2Marker?.let { mapView.overlays.remove(it) }
+                            stop2Marker = null
+                        }
+                        estimatedFare = null
+                        estimatedDistanceKm = null
+                        fareLabel.text = "Durak adresleri seçilince ücret yeniden hesaplanır"
+                        searchDestinationAddresses(s?.toString().orEmpty(), if (number == 1) "stop1" else "stop2")
                     }
-                    estimatedFare = null
-                    estimatedDistanceKm = null
-                    fareLabel.text = "Durak adresleri seçilince ücret yeniden hesaplanır"
-                    searchDestinationAddresses(s?.toString().orEmpty(), if (number == 1) "stop1" else "stop2")
                 }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
@@ -623,12 +628,16 @@ class MainActivity : Activity() {
                 stop1Marker?.let { mapView.overlays.remove(it) }
                 stop1Marker = marker
                 stop1Coordinates = Pair(point.latitude, point.longitude)
+                settingStop1Programmatically = true
                 stop1Address.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+                settingStop1Programmatically = false
             } else {
                 stop2Marker?.let { mapView.overlays.remove(it) }
                 stop2Marker = marker
                 stop2Coordinates = Pair(point.latitude, point.longitude)
+                settingStop2Programmatically = true
                 stop2Address.setText(String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude))
+                settingStop2Programmatically = false
             }
             estimatedFare = null
             estimatedDistanceKm = null
@@ -671,10 +680,14 @@ class MainActivity : Activity() {
                         pickupAddress.setText(address)
                         settingPickupProgrammatically = false
                     } else if (isStop1 && stop1Marker === marker) {
+                        settingStop1Programmatically = true
                         stop1Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        settingStop1Programmatically = false
                         rideStatusLabel.text = "1. durak adresi seçildi."
                     } else if (isStop2 && stop2Marker === marker) {
+                        settingStop2Programmatically = true
                         stop2Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
+                        settingStop2Programmatically = false
                         rideStatusLabel.text = "2. durak adresi seçildi."
                     } else if (!isPickup && destinationMarker === marker) {
                         settingDestinationProgrammatically = true
@@ -900,7 +913,9 @@ class MainActivity : Activity() {
                                                 stop2Marker = newMarker
                                                 stop2Coordinates = Pair(candidate.second, candidate.third)
                                             }
+                                            if (isFirstStop) settingStop1Programmatically = true else settingStop2Programmatically = true
                                             inputText.setText(candidate.first)
+                                            if (isFirstStop) settingStop1Programmatically = false else settingStop2Programmatically = false
                                             suggestions.visibility = View.GONE
                                             mapView.overlays.add(newMarker)
                                             mapView.controller.animateTo(point)
