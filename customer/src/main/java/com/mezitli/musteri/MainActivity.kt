@@ -1959,9 +1959,9 @@ class MainActivity : Activity() {
             is Button -> {
                 view.isAllCaps = false
                 view.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                view.textSize = maxOf(view.textSize, 12f)
+                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
                 view.includeFontPadding = false
-                view.letterSpacing = 0.005f
+                view.letterSpacing = 0.0f
                 view.stateListAnimator = null
                 view.elevation = dp(2).toFloat()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
@@ -1979,13 +1979,13 @@ class MainActivity : Activity() {
             }
             is EditText -> {
                 view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                view.textSize = maxOf(view.textSize, 14f)
+                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
                 view.includeFontPadding = false
                 view.setPadding(
-                    maxOf(view.paddingLeft, dp(12)),
-                    maxOf(view.paddingTop, dp(9)),
-                    maxOf(view.paddingRight, dp(12)),
-                    maxOf(view.paddingBottom, dp(9))
+                    maxOf(view.paddingLeft, dp(10)),
+                    maxOf(view.paddingTop, dp(7)),
+                    maxOf(view.paddingRight, dp(10)),
+                    maxOf(view.paddingBottom, dp(7))
                 )
                 if (view.background == null) {
                     view.background = GradientDrawable().apply {
@@ -1994,6 +1994,13 @@ class MainActivity : Activity() {
                         cornerRadius = dp(11).toFloat()
                     }
                 }
+            }
+            is android.widget.TextView -> {
+                val currentSp = view.textSize / resources.displayMetrics.scaledDensity
+                if (currentSp > 18f) {
+                    view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f)
+                }
+                view.includeFontPadding = false
             }
         }
         if (view is android.view.ViewGroup) {
