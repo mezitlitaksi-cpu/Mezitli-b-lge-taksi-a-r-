@@ -56,6 +56,7 @@ import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
@@ -109,6 +110,9 @@ class MainActivity : Activity() {
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private var activeRouteRequestId = 0
+    private var lastObservedRouteUpdateMillis: Long? = null
+    private var observedRouteRideId: String? = null
     private var registeredFcmToken: String? = null
     private var presenceRef: DatabaseReference? = null
     private var presenceConnectionRef: DatabaseReference? = null
@@ -1153,6 +1157,17 @@ class MainActivity : Activity() {
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
+        val routeUpdatedChannel = NotificationChannel(
+            ROUTE_UPDATED_CHANNEL_ID,
+            "Yolcu rota değişikliği",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Yolcu varış noktasını değiştirdiğinde sürücüye sesli bildirim"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 350, 150, 350)
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), cancellationAudioAttributes)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
         val cancellationChannel = NotificationChannel(
             CANCELLATION_CHANNEL_ID,
             "Yolculuk iptal uyarıları",
@@ -1168,7 +1183,7 @@ class MainActivity : Activity() {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         getSystemService(NotificationManager::class.java).createNotificationChannels(
-            listOf(channel, cancellationChannel)
+            listOf(channel, cancellationChannel, routeUpdatedChannel)
         )
     }
 
@@ -1325,8 +1340,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // Draw the real road route from OSRM on the dark map.
+    // Draw the latest road route and fit its complete geometry into the map viewport.
     private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+        val requestId = ++activeRouteRequestId
         Thread {
             try {
                 val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson"
@@ -1346,6 +1362,7 @@ class MainActivity : Activity() {
                     points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
                 }
                 runOnUiThread {
+                    if (requestId != activeRouteRequestId) return@runOnUiThread
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
@@ -1369,6 +1386,7 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
+                    if (points.size >= 2) mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
                     mapView?.invalidate()
                 }
             } catch (_: Exception) { }
@@ -1497,6 +1515,23 @@ class MainActivity : Activity() {
         showCustomerCancelledRideBanner(rideRef)
     }
 
+    private fun showPassengerRouteUpdatedNotification(rideId: String, destination: String, fare: Int?) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val openApp = PendingIntent.getActivity(this, rideId.hashCode() xor 0x525445, Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val message = "Yeni varış noktası: $destination" + (fare?.let { " • Yeni ücret: $it TL" } ?: "")
+        val notification = NotificationCompat.Builder(this, ROUTE_UPDATED_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_map)
+            .setContentTitle("YOLCU ROTAYI DEĞİŞTİRDİ")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(rideId.hashCode() xor 0x525445, notification)
+    }
+
     private fun observeActiveRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         activeRideListener?.remove()
         activeRideListener = rideRef.addSnapshotListener { snapshot, error ->
@@ -1509,6 +1544,17 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             val status = snapshot.getString("status")
+            val routeUpdateMillis = snapshot.getTimestamp("routeUpdatedAt")?.toDate()?.time
+            if (observedRouteRideId != rideRef.id) {
+                observedRouteRideId = rideRef.id
+                lastObservedRouteUpdateMillis = routeUpdateMillis
+            } else if (routeUpdateMillis != null) {
+                val previousRouteUpdateMillis = lastObservedRouteUpdateMillis
+                if (previousRouteUpdateMillis != null && routeUpdateMillis != previousRouteUpdateMillis && status == "inProgress") {
+                    showPassengerRouteUpdatedNotification(rideRef.id, snapshot.getString("destination") ?: "Yeni varış noktası", (snapshot.get("estimatedFare") as? Number)?.toInt())
+                }
+                lastObservedRouteUpdateMillis = routeUpdateMillis
+            }
             if (status == "cancelled" && snapshot.getString("cancelledBy") == "customer") {
                 if (lastCustomerCancellationNotifiedId != rideRef.id) {
                     lastCustomerCancellationNotifiedId = rideRef.id
@@ -1541,6 +1587,7 @@ class MainActivity : Activity() {
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
         activeRouteLineHalo = null
+        activeRouteRequestId++
         activeCustomerPhone = ""
         if (::activeCallAction.isInitialized) {
             (activeCallAction.parent as? View)?.visibility = View.GONE
@@ -2471,6 +2518,7 @@ class MainActivity : Activity() {
     companion object {
         private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
         private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v3"
+        private const val ROUTE_UPDATED_CHANNEL_ID = "mezitli_route_updated_sound_v1"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
