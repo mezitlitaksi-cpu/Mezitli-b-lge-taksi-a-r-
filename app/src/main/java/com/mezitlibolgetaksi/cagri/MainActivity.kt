@@ -1720,6 +1720,10 @@ class MainActivity : Activity() {
         customerMarkers.remove(rideRef.id)?.let { mapView?.overlays?.remove(it) }
         activeDestinationMarker?.let { mapView?.overlays?.remove(it) }
         activeDestinationMarker = null
+        activeStop1Marker?.let { mapView?.overlays?.remove(it) }
+        activeStop2Marker?.let { mapView?.overlays?.remove(it) }
+        activeStop1Marker = null
+        activeStop2Marker = null
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
