@@ -852,7 +852,9 @@ class MainActivity : Activity() {
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                val db = FirebaseFirestore.getInstance()
+                // Older deployed Firestore rules reject the new consent field when sharing is off.
+        if (sharePhone) data["phoneSharingConsent"] = true
+        val db = FirebaseFirestore.getInstance()
                 // Yeni profilde createdAt zorunlu; mevcut profilde yalnızca ad ve telefon güncellenir.
                 db.runTransaction { transaction ->
                     val existingProfile = transaction.get(profileRef)
@@ -979,6 +981,8 @@ class MainActivity : Activity() {
             return
         }
         rideStatusLabel.text = "Taksi çağrısı gönderiliyor..."
+        val sharePhone = sharePhoneWithDriverCheck.isChecked &&
+            customerPhone.matches(Regex("^05\\d{9}$"))
         val data = hashMapOf<String, Any?>(
             "customerId" to user.uid,
             "customerName" to customerName,
@@ -992,14 +996,13 @@ class MainActivity : Activity() {
             "estimatedFare" to estimatedFare!!,
             "status" to "pending",
             "driverId" to null,
-            "phoneSharingConsent" to (sharePhoneWithDriverCheck.isChecked && customerPhone.matches(Regex("^05\\d{9}$"))),
             "createdAt" to FieldValue.serverTimestamp()
         )
         val db = FirebaseFirestore.getInstance()
         val rideRef = db.collection("rideRequests").document()
         val batch = db.batch()
         batch.set(rideRef, data)
-        if (sharePhoneWithDriverCheck.isChecked && customerPhone.matches(Regex("^05\\d{9}$"))) {
+        if (sharePhone) {
             batch.set(db.collection("rideContacts").document(rideRef.id), mapOf(
                 "customerId" to user.uid,
                 "phoneNumber" to customerPhone
