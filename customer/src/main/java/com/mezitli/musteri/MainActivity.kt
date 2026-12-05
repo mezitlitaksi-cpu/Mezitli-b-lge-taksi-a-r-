@@ -589,6 +589,7 @@ class MainActivity : Activity() {
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, 0)
         })
+        applyModernControlStyling(root)
         setContentView(root)
     }
 
@@ -1948,4 +1949,39 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * Consistent typography and touch-target polish for the existing screen.
+     * Keeps each control's original action, state, color and drawable intact.
+     */
+    private fun applyModernControlStyling(view: View) {
+        when (view) {
+            is Button -> {
+                view.isAllCaps = false
+                view.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                view.textSize = maxOf(view.textSize, 12f)
+                view.includeFontPadding = false
+                view.letterSpacing = 0.005f
+                view.stateListAnimator = null
+                view.elevation = dp(2).toFloat()
+            }
+            is EditText -> {
+                view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                view.textSize = maxOf(view.textSize, 14f)
+                view.includeFontPadding = false
+                view.setPadding(
+                    maxOf(view.paddingLeft, dp(10)),
+                    maxOf(view.paddingTop, dp(8)),
+                    maxOf(view.paddingRight, dp(10)),
+                    maxOf(view.paddingBottom, dp(8))
+                )
+            }
+        }
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                applyModernControlStyling(view.getChildAt(index))
+            }
+        }
+    }
+
 }
