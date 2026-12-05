@@ -231,8 +231,10 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = rounded(white, 20)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            clipChildren = true
+            clipToPadding = true
+            background = rounded(white, 18)
             elevation = dp(8).toFloat()
         }
         val brandMark = ImageView(this).apply {
@@ -244,28 +246,36 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(44), dp(44)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(40), dp(40)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, dp(7), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, dp(5), 0)
         }
         brand.addView(text(languageText("Mersin Sürücü", "Mersin Driver", "سائق مرسين", "Водитель Мерсина", "Mersin Fahrer"), 14f, ink, true))
         brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
-            letterSpacing = .09f
+            letterSpacing = .07f
+            includeFontPadding = false
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         topBar.addView(Button(this).apply {
             text = currentLanguage.uppercase(Locale.ROOT)
             textSize = 9f
+            minHeight = 0
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
             isAllCaps = false
             setTextColor(ink)
             background = rounded(Color.rgb(240, 245, 245), 13)
             setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(6) })
+        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
         val mapThemeButton = Button(this).apply {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
+            minHeight = 0
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
             isAllCaps = false
             setTextColor(ink)
             background = rounded(Color.rgb(240, 245, 245), 13)
@@ -276,10 +286,13 @@ class MainActivity : Activity() {
                 text = if (nightMapMode) "☀" else "☾"
             }
         }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(6) })
+        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
         onlineButton = Button(this).apply {
             text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
-            textSize = 14f
+            textSize = 12f
+            minHeight = 0
+            minWidth = 0
+            setPadding(dp(4), 0, dp(4), 0)
             isAllCaps = false
             isEnabled = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -287,8 +300,8 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(126), dp(40)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(112), dp(38)))
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
 
