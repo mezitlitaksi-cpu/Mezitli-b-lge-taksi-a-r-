@@ -231,7 +231,7 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             background = rounded(white, 20)
             elevation = dp(8).toFloat()
         }
@@ -244,7 +244,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(54), dp(54)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(44), dp(44)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(7), 0)
@@ -262,7 +262,7 @@ class MainActivity : Activity() {
             setTextColor(ink)
             background = rounded(Color.rgb(240, 245, 245), 13)
             setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
+        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(6) })
         val mapThemeButton = Button(this).apply {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
@@ -287,7 +287,7 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(126), dp(46)))
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(126), dp(40)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
