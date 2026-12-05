@@ -1528,7 +1528,7 @@ class MainActivity : Activity() {
             if (distance[0] <= 100f && locallyArrivalReadyRideId != rideId) {
                 // 100 metre esigine girince ULAŞTI adimini kullanici kaydirmadan otomatik tamamla.
                 locallyArrivalReadyRideId = rideId
-                markDriverArrived(rideRef, pickupLat, pickupLon)
+                markDriverArrived(rideRef, pickupLat, pickupLon, location)
             }
         }
     }
@@ -1860,35 +1860,20 @@ class MainActivity : Activity() {
     private fun markDriverArrived(
         rideRef: com.google.firebase.firestore.DocumentReference,
         pickupLatitude: Double?,
-        pickupLongitude: Double?
+        pickupLongitude: Double?,
+        driverLocation: Location
     ) {
         if (pickupLatitude == null || pickupLongitude == null) {
+            locallyArrivalReadyRideId = null
             firebaseStatus.text = "Müşterinin alış konumu bulunamadı. Çağrı bilgilerini kontrol edin."
             return
         }
 
-        // Prefer the freshest device location instead of a potentially stale GPS fix.
-        val freshLocation = try {
-            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-            val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
-            val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
-            listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
-        } catch (_: SecurityException) {
-            lastDriverLocation
-        } catch (_: Exception) {
-            lastDriverLocation
-        }
-
-        if (freshLocation == null) {
-            locallyArrivalReadyRideId = null
-            firebaseStatus.text = "GPS konumu henüz alınmadı. Konum iznini ve GPS'i açıp tekrar deneyin."
-            if (hasLocationPermission()) startDriverLocationUpdates()
-            return
-        }
-
+        // Use the exact fresh GPS fix that crossed the 100 m threshold.
+        // Do not replace it with a possibly stale cached GPS/network location.
         val distance = FloatArray(1)
         Location.distanceBetween(
-            freshLocation.latitude, freshLocation.longitude,
+            driverLocation.latitude, driverLocation.longitude,
             pickupLatitude, pickupLongitude, distance
         )
         if (distance[0] > 100f) {
@@ -1897,7 +1882,7 @@ class MainActivity : Activity() {
             return
         }
 
-        firebaseStatus.text = "Varış bildirimi gönderiliyor..."
+        firebaseStatus.text = "100 metre sınırına girdin. Varış bildirimi gönderiliyor..."
         rideRef.update(
             mapOf("status" to "arrived", "driverArrivedAt" to FieldValue.serverTimestamp())
         ).addOnSuccessListener {
