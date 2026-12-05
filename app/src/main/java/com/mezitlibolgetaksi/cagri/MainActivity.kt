@@ -521,6 +521,7 @@ class MainActivity : Activity() {
                 else -> true
             }
         }
+        applyModernControlStyling(root)
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
             !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
@@ -2848,5 +2849,58 @@ class MainActivity : Activity() {
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+    }
+
+    /**
+     * Shared premium control treatment for both Mersin Taksi apps.
+     * Existing click listeners, state, labels and original button colors are preserved.
+     */
+    private fun applyModernControlStyling(view: View) {
+        when (view) {
+            is Button -> {
+                view.isAllCaps = false
+                view.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                view.textSize = maxOf(view.textSize, 12f)
+                view.includeFontPadding = false
+                view.letterSpacing = 0.005f
+                view.stateListAnimator = null
+                view.elevation = dp(2).toFloat()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
+                    view.background !is android.graphics.drawable.RippleDrawable) {
+                    val original = view.background?.constantState?.newDrawable()?.mutate()
+                        ?: view.background?.mutate()
+                    if (original != null) {
+                        view.background = android.graphics.drawable.RippleDrawable(
+                            android.content.res.ColorStateList.valueOf(Color.argb(30, 24, 31, 38)),
+                            original,
+                            null
+                        )
+                    }
+                }
+            }
+            is EditText -> {
+                view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                view.textSize = maxOf(view.textSize, 14f)
+                view.includeFontPadding = false
+                view.setPadding(
+                    maxOf(view.paddingLeft, dp(12)),
+                    maxOf(view.paddingTop, dp(9)),
+                    maxOf(view.paddingRight, dp(12)),
+                    maxOf(view.paddingBottom, dp(9))
+                )
+                if (view.background == null) {
+                    view.background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        setStroke(dp(1), Color.rgb(224, 231, 232))
+                        cornerRadius = dp(11).toFloat()
+                    }
+                }
+            }
+        }
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                applyModernControlStyling(view.getChildAt(index))
+            }
+        }
     }
 }

@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, modern-ui-2026 ]
   workflow_dispatch:
 
 jobs:
