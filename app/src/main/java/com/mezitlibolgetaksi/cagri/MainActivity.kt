@@ -155,8 +155,16 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
+            val selectedLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
+            val ttsLocale = when (selectedLanguage) {
+                "en" -> Locale("en", "US")
+                "ar" -> Locale("ar")
+                "ru" -> Locale("ru", "RU")
+                "de" -> Locale("de", "DE")
+                else -> Locale("tr", "TR")
+            }
             navigationVoiceReady = status == TextToSpeech.SUCCESS &&
-                (navigationTts?.setLanguage(Locale("tr", "TR")) ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
+                (navigationTts?.setLanguage(ttsLocale) ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
         }
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
@@ -189,7 +197,11 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         Configuration.getInstance().userAgentValue = packageName
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(240, 245, 245)) }
+        val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(240, 245, 245))
+            layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
@@ -237,12 +249,20 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(7), 0)
         }
-        brand.addView(text("Mersin Sürücü", 14f, ink, true))
-        brand.addView(text("SÜRÜCÜ UYGULAMASI", 8f, secondary, true).apply {
+        brand.addView(text(languageText("Mersin Sürücü", "Mersin Driver", "سائق مرسين", "Водитель Мерсина", "Mersin Fahrer"), 14f, ink, true))
+        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
             letterSpacing = .09f
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        topBar.addView(Button(this).apply {
+            text = currentLanguage.uppercase(Locale.ROOT)
+            textSize = 9f
+            isAllCaps = false
+            setTextColor(ink)
+            background = rounded(Color.rgb(240, 245, 245), 13)
+            setOnClickListener { showLanguagePicker() }
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         val mapThemeButton = Button(this).apply {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
@@ -258,7 +278,7 @@ class MainActivity : Activity() {
         }
         topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
-            text = "BAĞLANIYOR"
+            text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
             textSize = 14f
             isAllCaps = false
             isEnabled = false
@@ -544,6 +564,32 @@ class MainActivity : Activity() {
     }
 
 
+    private fun languageText(tr: String, en: String, ar: String, ru: String, de: String): String {
+        return when (getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr")) {
+            "en" -> en
+            "ar" -> ar
+            "ru" -> ru
+            "de" -> de
+            else -> tr
+        }
+    }
+
+    private fun showLanguagePicker() {
+        val codes = arrayOf("tr", "en", "ar", "ru", "de")
+        val names = arrayOf("Türkçe", "English", "العربية", "Русский", "Deutsch")
+        val current = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
+        val selected = codes.indexOf(current).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Dil / Language / اللغة / Язык / Sprache")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                getSharedPreferences("app_language", MODE_PRIVATE).edit().putString("code", codes[which]).apply()
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("İptal", null)
+            .show()
+    }
+
     private fun applyMapTheme() {
         // CARTO now requires an API key; use public OpenStreetMap tiles.
         mapView?.setTileSource(XYTileSource("OpenStreetMap", 0, 19, 256, ".png", arrayOf("https://tile.openstreetmap.org/")))
@@ -799,7 +845,7 @@ class MainActivity : Activity() {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) "ÇEVRİMDIŞI OL" else "ÇEVRİMİÇİ OL"
+                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
                 onlineButton.background = arkaPlan(if (driverOnline) kirmizi else yesil, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
