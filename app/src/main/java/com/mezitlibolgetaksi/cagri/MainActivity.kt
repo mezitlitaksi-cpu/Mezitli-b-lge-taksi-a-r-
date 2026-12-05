@@ -290,9 +290,9 @@ class MainActivity : Activity() {
         onlineButton = Button(this).apply {
             text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
             textSize = 12f
-            minHeight = 0
-            minWidth = 0
-            setPadding(dp(4), 0, dp(4), 0)
+            minHeight = dp(44)
+            minWidth = dp(122)
+            setPadding(dp(6), 0, dp(6), 0)
             isAllCaps = false
             isEnabled = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -300,8 +300,8 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(112), dp(38)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP).apply {
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(122), dp(44)))
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
 
@@ -978,10 +978,15 @@ class MainActivity : Activity() {
             return
         }
         val next = !driverOnline
+        onlineButton.isEnabled = false
+        onlineButton.text = languageText("GÜNCELLENİYOR", "UPDATING", "جارٍ التحديث", "ОБНОВЛЕНИЕ", "WIRD AKTUALISIERT")
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update("isOnline", next)
             .addOnSuccessListener {
                 driverOnline = next
+                onlineButton.isEnabled = true
+                onlineButton.text = if (next) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
+                onlineButton.background = arkaPlan(if (next) kirmizi else yesil, dp(13))
                 startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
@@ -992,6 +997,8 @@ class MainActivity : Activity() {
                 }
             }
             .addOnFailureListener { error ->
+                onlineButton.isEnabled = true
+                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙΕ В СЕТЬ", "ONLINE GEHEN")
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
     }
