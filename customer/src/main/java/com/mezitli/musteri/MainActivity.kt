@@ -172,7 +172,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = surface
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 
-        val root = FrameLayout(this).apply { setBackgroundColor(mapBackdrop) }
+        val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(mapBackdrop)
+            layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
@@ -246,6 +250,14 @@ class MainActivity : Activity() {
             }
         }
         topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(40), dp(38)).apply { rightMargin = dp(5) })
+        topBar.addView(Button(this).apply {
+            text = currentLanguage.uppercase(Locale.ROOT)
+            textSize = 9f
+            isAllCaps = false
+            setTextColor(ink)
+            background = rounded(Color.rgb(239, 244, 244), 13)
+            setOnClickListener { showLanguagePicker() }
+        }, LinearLayout.LayoutParams(dp(42), dp(38)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
             gravity = Gravity.CENTER
             background = rounded(Color.rgb(230, 247, 245), 13)
@@ -296,13 +308,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             rightMargin = dp(11)
         })
-        dockHeader.addView(label("Yolculuğunu başlat", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        dockHeader.addView(label("GÜVENLİ YOLCULUK", 8f, accent, true).apply {
+        dockHeader.addView(label(textForLanguage("Yolculuğunu başlat", "Start your ride", "ابدأ رحلتك", "Начать поездку", "Fahrt starten"), 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(label(textForLanguage("GÜVENLİ YOLCULUK", "SAFE RIDE", "رحلة آمنة", "БЕЗОПАСНАЯ ПОЕЗДКА", "SICHERE FAHRT"), 8f, accent, true).apply {
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = rounded(Color.rgb(231, 247, 245), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(label("Nereye gitmek istersin?", 12f, Color.rgb(113, 124, 133), false).apply {
+        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(113, 124, 133), false).apply {
             setPadding(0, dp(7), 0, dp(11))
         })
 
@@ -318,7 +330,7 @@ class MainActivity : Activity() {
         }
         pickupRow.addView(label("●", 15f, accent, true))
         pickupAddress = EditText(this).apply {
-            hint = "Alış adresini yaz veya öneriden seç"
+            hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
             setHintTextColor(Color.rgb(142, 151, 158))
             setTextColor(Color.rgb(24, 31, 38))
@@ -334,7 +346,7 @@ class MainActivity : Activity() {
             setPadding(dp(7), dp(8), dp(7), dp(8))
             setOnClickListener { getMyLocation() }
         })
-        pickupRow.addView(label("HARİTADAN SEÇ", 8f, accent, true).apply {
+        pickupRow.addView(label(textForLanguage("HARİTADAN SEÇ", "PICK ON MAP", "اختر من الخريطة", "ВЫБРАТЬ НА КАРТЕ", "AUF KARTE WÄHLEN"), 8f, accent, true).apply {
             setPadding(dp(5), dp(8), 0, dp(8))
             setOnClickListener {
                 mapSelectionMode = "pickup"
@@ -343,7 +355,7 @@ class MainActivity : Activity() {
             }
         })
         routeBox.addView(pickupRow)
-        locationLabel = label("GPS konumu veya yazdığın adres kullanılabilir.", 10f, secondary, false).apply {
+        locationLabel = label(textForLanguage("GPS konumu veya yazdığın adres kullanılabilir.", "Use GPS or enter an address.", "يمكنك استخدام GPS أو إدخال عنوان.", "Используйте GPS или введите адрес.", "GPS oder Adresse verwenden."), 10f, secondary, false).apply {
             setPadding(dp(25), 0, 0, dp(3))
         }
         routeBox.addView(locationLabel)
@@ -380,7 +392,7 @@ class MainActivity : Activity() {
         }
         destinationRow.addView(label("●", 15f, Color.rgb(235, 137, 65), true))
         destination = EditText(this).apply {
-            hint = "Gideceğin adresi yaz veya haritadan seç"
+            hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
             setHintTextColor(Color.rgb(142, 151, 158))
             setTextColor(Color.rgb(24, 31, 38))
@@ -479,7 +491,7 @@ class MainActivity : Activity() {
         stop1Address = addStopRow(1)
         stop2Address = addStopRow(2)
         val passengerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        passengerRow.addView(label("YOLCU SAYISI", 10f, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
+        passengerRow.addView(label(textForLanguage("YOLCU SAYISI", "PASSENGERS", "عدد الركاب", "ПАССАЖИРЫ", "FAHRGÄSTE"), 10f, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
         passengerCountSpinner = android.widget.Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi"))
         }
@@ -494,7 +506,7 @@ class MainActivity : Activity() {
         dock.addView(routeBox)
 
         sharePhoneWithDriverCheck = android.widget.CheckBox(this).apply {
-            text = "Telefon numaramı bu yolculuk için sürücüyle paylaş"
+            text = textForLanguage("Telefon numaramı bu yolculuk için sürücüyle paylaş", "Share my phone number with the driver", "مشاركة رقم هاتفي مع السائق", "Поделиться номером с водителем", "Telefonnummer mit Fahrer teilen")
             textSize = 12f
             setTextColor(secondary)
             isChecked = false
@@ -511,7 +523,7 @@ class MainActivity : Activity() {
         })
 
         val call = Button(this).apply {
-            text = "TAKSİ ÇAĞIR  →"
+            text = textForLanguage("TAKSİ ÇAĞIR  →", "REQUEST TAXI  →", "اطلب سيارة أجرة  ←", "ВЫЗВАТЬ ТАКСИ  →", "TAXI RUFEN  →")
             textSize = 14f
             isAllCaps = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -1891,6 +1903,32 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) getMyLocation()
+    }
+
+    private fun textForLanguage(tr: String, en: String, ar: String, ru: String, de: String): String {
+        return when (getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr")) {
+            "en" -> en
+            "ar" -> ar
+            "ru" -> ru
+            "de" -> de
+            else -> tr
+        }
+    }
+
+    private fun showLanguagePicker() {
+        val codes = arrayOf("tr", "en", "ar", "ru", "de")
+        val names = arrayOf("Türkçe", "English", "العربية", "Русский", "Deutsch")
+        val current = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
+        val selected = codes.indexOf(current).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Dil / Language / اللغة / Язык / Sprache")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                getSharedPreferences("app_language", MODE_PRIVATE).edit().putString("code", codes[which]).apply()
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("İptal", null)
+            .show()
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
