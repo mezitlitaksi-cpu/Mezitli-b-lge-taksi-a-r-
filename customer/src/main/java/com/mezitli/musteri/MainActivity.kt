@@ -1274,22 +1274,7 @@ class MainActivity : Activity() {
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "completed" -> {
-                            driverInfoCard.visibility = View.GONE
-                            rideStatusLabel.text = "Yolculuk tamamlandı."
-                            cancelRideButton.visibility = View.GONE
-                            currentRideId = null
-                            currentRideStatus = null
-                            driverMarker?.let { mapView.overlays.remove(it) }
-                            driverMarker = null
-                            routeLine?.let { mapView.overlays.remove(it) }
-                            routeLine = null
-                            driverApproachRouteLine?.let { mapView.overlays.remove(it) }
-                            driverApproachRouteLine = null
-                            approachRouteRequestId++
-                            lastApproachRouteStartLat = null
-                            lastApproachRouteStartLon = null
-                            lastApproachRouteRequestAt = 0L
-                            rideListener?.remove()
+                            clearCancelledRideUi("Yolculuk tamamlandı.")
                         }
                         "cancelled" -> {
                             val cancelledBy = snapshot.getString("cancelledBy")
