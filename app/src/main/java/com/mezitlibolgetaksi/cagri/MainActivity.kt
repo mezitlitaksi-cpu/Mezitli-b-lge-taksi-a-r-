@@ -117,7 +117,6 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
-    private lateinit var activeMessageAction: ImageView
 
     private val lacivert = Color.rgb(12, 15, 20)
     private val sari = Color.rgb(0, 190, 177)
@@ -305,28 +304,9 @@ class MainActivity : Activity() {
                 }
             }
         }
-        activeMessageAction = ImageView(this).apply {
-            val whatsappInstalled = try {
-                setImageDrawable(packageManager.getApplicationIcon("com.whatsapp"))
-                true
-            } catch (_: PackageManager.NameNotFoundException) {
-                setImageResource(android.R.drawable.ic_dialog_email)
-                false
-            }
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (whatsappInstalled) Color.WHITE else Color.LTGRAY)
-            }
-            elevation = dp(4).toFloat()
-            contentDescription = if (whatsappInstalled) "WhatsApp" else "WhatsApp yüklü değil"
-            setOnClickListener { openCustomerWhatsApp() }
-        }
         contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             bottomMargin = dp(7)
         })
-        contactActions.addView(activeMessageAction, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(190), dp(14), 0)
         })
@@ -1220,6 +1200,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCustomerCancellationNotification(rideId: String) {
+        playCustomerCancellationAlert()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
@@ -1246,6 +1227,15 @@ class MainActivity : Activity() {
             .build()
         getSystemService(NotificationManager::class.java)
             .notify(rideId.hashCode() xor 0x43414E, notification)
+    }
+
+    private fun playCustomerCancellationAlert() {
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = RingtoneManager.getRingtone(applicationContext, uri) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone.isLooping = false
+            ringtone.play()
+        } catch (_: Exception) { }
     }
 
     private fun startIncomingRideRingtone() {
@@ -1697,10 +1687,23 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(24, 31, 38))
             setPadding(0, dp(7), 0, dp(8))
         })
-        // Yolcu telefon numarası uygulama ekranında hiçbir koşulda gösterilmez.
+        // Numara yalnızca yolcu açıkça izin verdiyse ve bu sürücü yolculuğu kabul ettiyse alınır.
         activeCustomerPhone = ""
-        if (::activeCallAction.isInitialized) {
-            (activeCallAction.parent as? View)?.visibility = View.GONE
+        (activeCallAction.parent as? View)?.visibility = View.GONE
+        if (status in listOf("accepted", "arrived", "inProgress") &&
+            snapshot.getBoolean("phoneSharingConsent") == true &&
+            snapshot.getString("driverId") == FirebaseAuth.getInstance().currentUser?.uid) {
+            FirebaseFirestore.getInstance().collection("rideContacts").document(rideRef.id).get()
+                .addOnSuccessListener { contact ->
+                    if (activeRideId == rideRef.id &&
+                        contact.getString("customerId") == snapshot.getString("customerId")) {
+                        val phone = contact.getString("phoneNumber").orEmpty()
+                        if (phone.matches(Regex("^05\\d{9}$"))) {
+                            activeCustomerPhone = phone
+                            (activeCallAction.parent as? View)?.visibility = View.VISIBLE
+                        }
+                    }
+                }
         }
         // Alış noktası ve varış navigasyonu ilgili kaydırma aşamasıyla açılır.
 
@@ -2271,29 +2274,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun openCustomerWhatsApp() {
-        val raw = activeCustomerPhone.trim()
-        if (raw.isBlank()) {
-            firebaseStatus.text = "WhatsApp için müşteri telefon numarası bulunamadı."
-            return
-        }
-        var digits = raw.filter { it.isDigit() }
-        if (digits.startsWith("00")) digits = digits.drop(2)
-        if (digits.startsWith("0")) digits = "90" + digits.drop(1)
-        else if (digits.length == 10) digits = "90$digits"
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))
-                .setPackage("com.whatsapp")
-            if (intent.resolveActivity(packageManager) != null) {
-                startActivity(intent)
-            } else {
-                firebaseStatus.text = "WhatsApp yüklü değil. WhatsApp uygulamasını yükleyin."
-            }
-        } catch (_: Exception) {
-            firebaseStatus.text = "WhatsApp açılamadı."
-        }
-    }
-
     private fun arkaPlan(renk: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply {
             setColor(renk)
@@ -2471,7 +2451,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
-        private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v2"
+        private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v3"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
