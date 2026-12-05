@@ -281,7 +281,15 @@ class MainActivity : Activity() {
         callActions.addView(mesajGonder, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) })
         callCard.addView(callActions)
         musteriAra.setOnClickListener { musteriNumarasiniAra() }
-        mesajGonder.setOnClickListener { musteriyeSmsHazirla() }
+        mesajGonder.setOnClickListener {
+            val rideId = activeRideId
+            if (rideId.isNullOrBlank()) {
+                durum.text = "MESAJLAŞMA İÇİN ÖNCE YOLCULUK KABUL EDİLMELİ"
+            } else {
+                startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideId))
+            }
+        }
+        musteriAra.text = "GELEN ARAMAYI GERİ ARA"
         panel.addView(callCard, genislik(MATCH, 0, dp(10)))
 
         val tuslar = LinearLayout(this).apply {
