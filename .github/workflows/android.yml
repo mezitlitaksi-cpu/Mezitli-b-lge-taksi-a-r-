@@ -43,6 +43,18 @@ jobs:
           mv "$SIGNED_APK" "$INPUT_APK"
           "$APKSIGNER" verify --verbose "$INPUT_APK"
 
+      - name: Sürücü APK'sını V1 ve V2 ile yeniden imzala
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          KEYSTORE="$HOME/.android/debug.keystore"
+          INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
+          SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 26 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
+          mv "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" verify --verbose "$INPUT_APK"
+
       - name: APK kurulum öncesi imza ve paket kontrolleri
         shell: bash
         run: |
