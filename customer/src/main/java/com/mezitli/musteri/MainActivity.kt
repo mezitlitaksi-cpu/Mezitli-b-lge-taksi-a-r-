@@ -1462,6 +1462,15 @@ class MainActivity : Activity() {
         lastApproachRouteRequestAt = 0L
         destinationMarker?.let { mapView.overlays.remove(it) }
         destinationMarker = null
+        stop1Marker?.let { mapView.overlays.remove(it) }
+        stop2Marker?.let { mapView.overlays.remove(it) }
+        stop1Marker = null
+        stop2Marker = null
+        stop1Coordinates = null
+        stop2Coordinates = null
+        stop1Address.setText("")
+        stop2Address.setText("")
+        passengerCountSpinner.setSelection(0)
         destinationCoordinates = null
         estimatedFare = null
         estimatedDistanceKm = null
