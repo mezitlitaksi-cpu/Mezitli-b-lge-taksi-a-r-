@@ -27,6 +27,15 @@ jobs:
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
+      - name: Yolcu APK'sını V1 ve V2 ile yeniden imzala
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          KEYSTORE="$HOME/.android/debug.keystore"
+          test -f "$KEYSTORE"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true customer/build/outputs/apk/debug/customer-debug.apk
+
       - name: APK kurulum ve imza kontrolleri
         shell: bash
         run: |
