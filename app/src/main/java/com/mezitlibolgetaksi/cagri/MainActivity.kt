@@ -276,7 +276,7 @@ class MainActivity : Activity() {
                 text = if (nightMapMode) "☀" else "☾"
             }
         }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
+        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
             text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
             textSize = 14f
