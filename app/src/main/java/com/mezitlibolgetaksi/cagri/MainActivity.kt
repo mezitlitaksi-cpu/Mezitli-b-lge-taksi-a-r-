@@ -858,6 +858,17 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dp(7))
         })
+        val rideChatButton = Button(this).apply {
+            text = "YOLCUYLA MESAJLAŞ"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = arkaPlan(mavi, 12)
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideRef.id))
+            }
+        }
+        activeRideControls.addView(rideChatButton, genislik(MATCH, dp(48), dp(6)))
         fun actionButton(caption: String, nextStatus: String, color: Int, action: (() -> Unit)? = null) {
             val button = Button(this).apply {
                 text = caption
