@@ -88,6 +88,10 @@ class MainActivity : Activity() {
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createRideNotificationChannel()
@@ -1313,7 +1317,21 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Ayarlar")
             .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
+            .setNeutralButton("DİLİ DEĞİŞTİR") { _, _ -> dilSeciminiGoster() }
             .setPositiveButton("KAPAT", null)
+            .show()
+    }
+
+    private fun dilSeciminiGoster() {
+        val selected = AppLanguage.codes.indexOf(AppLanguage.current(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Uygulama dili")
+            .setSingleChoiceItems(AppLanguage.names, selected) { dialog, which ->
+                AppLanguage.save(this, AppLanguage.codes[which])
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("İPTAL", null)
             .show()
     }
 
