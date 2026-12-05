@@ -27,6 +27,21 @@ jobs:
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
+      - name: APK kurulum ve imza kontrolleri
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          for APK in app/build/outputs/apk/debug/app-debug.apk customer/build/outputs/apk/debug/customer-debug.apk; do
+            echo "===== $APK ====="
+            ls -lh "$APK"
+            sha256sum "$APK"
+            file "$APK"
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+            "$AAPT" dump badging "$APK" | head -n 8
+          done
+
       - name: APK dosyalarını sakla
         uses: actions/upload-artifact@v4
         with:
