@@ -1,4 +1,4 @@
-package com.mezitli.musteri
+package com.mezitlibolgetaksi.musteri
 
 import android.content.Context
 import android.content.res.Configuration
