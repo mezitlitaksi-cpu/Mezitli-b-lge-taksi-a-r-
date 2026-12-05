@@ -252,7 +252,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Mersin Sürücü", "Mersin Driver", "سائق مرسين", "Водитель Мерсина", "Mersin Fahrer"), 14f, ink, true))
+        brand.addView(text(languageText("Mersin Taksi", "Mersin Taxi", "تاكسي مرسين", "Такси Мерсина", "Mersin Taxi"), 14f, ink, true))
         brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
             letterSpacing = .07f
             includeFontPadding = false
