@@ -91,6 +91,23 @@ service cloud.firestore {
           && request.resource.data.status == "cancelled"
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["status", "cancelledAt"]));
+      match /messages/{messageId} {
+        function rideParticipant() {
+          let ride = get(/databases/$(database)/documents/rideRequests/$(rideId)).data;
+          return signedIn()
+            && (ride.customerId == request.auth.uid
+              || ride.driverId == request.auth.uid);
+        }
+        allow read: if rideParticipant();
+        allow create: if rideParticipant()
+          && request.resource.data.keys().hasOnly(["senderId", "text", "createdAt"])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
       allow delete: if isAdmin();
     }
   }
