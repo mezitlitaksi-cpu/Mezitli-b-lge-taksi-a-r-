@@ -39,9 +39,12 @@ jobs:
           fi
           INPUT_APK="customer/build/outputs/apk/debug/customer-debug.apk"
           SIGNED_APK="customer/build/outputs/apk/debug/customer-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 26 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose "$INPUT_APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose "$INPUT_APK" 2>&1)"
+          echo "$VERIFY_OUTPUT"
+          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
 
       - name: Sürücü APK'sını V1 ve V2 ile yeniden imzala
         shell: bash
@@ -51,9 +54,12 @@ jobs:
           KEYSTORE="$HOME/.android/debug.keystore"
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 26 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose "$INPUT_APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose "$INPUT_APK" 2>&1)"
+          echo "$VERIFY_OUTPUT"
+          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
 
       - name: APK kurulum öncesi imza ve paket kontrolleri
         shell: bash
