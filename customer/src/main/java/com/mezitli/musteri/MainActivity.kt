@@ -86,6 +86,8 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var currentRideId: String? = null
     private var customerName: String = ""
+    private var customerPhone: String = ""
+    private lateinit var sharePhoneWithDriverCheck: android.widget.CheckBox
     private var lastDriverCancellationNotifiedId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
@@ -370,8 +372,15 @@ class MainActivity : Activity() {
         routeBox.addView(destinationSuggestions, LinearLayout.LayoutParams(-1, -2))
         dock.addView(routeBox)
 
-        dock.addView(label("🔒 Telefon numaran gizli tutulur. Sürücüyle iletişim bilgilerin paylaşılmaz.", 11f, secondary, false).apply {
-            setPadding(dp(3), dp(8), dp(3), dp(2))
+        sharePhoneWithDriverCheck = android.widget.CheckBox(this).apply {
+            text = "Telefon numaramı bu yolculuk için sürücüyle paylaş"
+            textSize = 12f
+            setTextColor(secondary)
+            isChecked = false
+        }
+        dock.addView(sharePhoneWithDriverCheck)
+        dock.addView(label("Onay verirsen numaran yalnızca yolculuğu kabul eden sürücüye gösterilir.", 11f, secondary, false).apply {
+            setPadding(dp(3), dp(2), dp(3), dp(2))
         })
 
         fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
@@ -776,6 +785,7 @@ class MainActivity : Activity() {
                 val savedPhone = profile.getString("phoneNumber")?.trim().orEmpty()
                 if (savedName.isNotBlank() && savedPhone.matches(Regex("^05\\d{9}$"))) {
                     customerName = savedName
+                    customerPhone = savedPhone
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
                 } else {
                     showPassengerRegistration(uid, savedName, savedPhone)
@@ -861,6 +871,7 @@ class MainActivity : Activity() {
                 }
                     .addOnSuccessListener {
                         customerName = enteredName
+                        customerPhone = enteredPhone
                         rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
                         dialog.dismiss()
                     }
