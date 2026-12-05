@@ -10,6 +10,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.speech.tts.TextToSpeech
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.os.Bundle
@@ -111,6 +112,10 @@ class MainActivity : Activity() {
     private var activeDestinationMarker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private var navigationTts: TextToSpeech? = null
+    private var navigationVoiceReady = false
+    private var navigationVoiceEnabled = true
+    private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
     // Avoid starting a new OSRM request for every GPS snapshot.
     // During an active trip, redraw when the destination or ride phase changes.
@@ -134,8 +139,22 @@ class MainActivity : Activity() {
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
 
+    private data class NavigationInstruction(
+        val latitude: Double,
+        val longitude: Double,
+        val text: String,
+        var announced200m: Boolean = false,
+        var announced100m: Boolean = false,
+        var announcedTurn: Boolean = false
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
+        navigationTts = TextToSpeech(this) { status ->
+            navigationVoiceReady = status == TextToSpeech.SUCCESS &&
+                (navigationTts?.setLanguage(Locale("tr", "TR")) ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
+        }
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
 
@@ -1031,6 +1050,7 @@ class MainActivity : Activity() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
+                updateNavigationVoice(location)
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     val speedKmh = if (location.hasSpeed()) {
@@ -1345,6 +1365,74 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun navigationStepText(type: String, modifier: String, roadName: String): String {
+        val road = roadName.takeIf { it.isNotBlank() }?.let { " $it yönünde" }.orEmpty()
+        return when (type.lowercase(Locale.ROOT)) {
+            "depart" -> "Yola çıkın$road."
+            "arrive" -> "Varış noktasına ulaştınız."
+            "turn" -> when (modifier.lowercase(Locale.ROOT)) {
+                "left" -> "Sola dönün$road."
+                "right" -> "Sağa dönün$road."
+                "slight left" -> "Hafif sola dönün$road."
+                "slight right" -> "Hafif sağa dönün$road."
+                "sharp left" -> "Keskin şekilde sola dönün$road."
+                "sharp right" -> "Keskin şekilde sağa dönün$road."
+                "uturn" -> "U dönüşü yapın$road."
+                else -> "Dönüşe hazırlanın$road."
+            }
+            "continue", "new name" -> "Düz devam edin$road."
+            "merge" -> "Yola katılın$road."
+            "fork" -> when (modifier.lowercase(Locale.ROOT)) {
+                "left" -> "Yol ayrımında soldan devam edin$road."
+                "right" -> "Yol ayrımında sağdan devam edin$road."
+                else -> "Yol ayrımında yönünüzü takip edin$road."
+            }
+            "on ramp" -> "Bağlantı yoluna girin$road."
+            "off ramp" -> "Çıkış yoluna girin$road."
+            "roundabout", "rotary" -> when (modifier.lowercase(Locale.ROOT)) {
+                "left" -> "Dönel kavşakta sola ilerleyin$road."
+                "right" -> "Dönel kavşakta sağa ilerleyin$road."
+                else -> "Dönel kavşağa girin$road."
+            }
+            else -> "Rotayı takip edin$road."
+        }
+    }
+
+    private fun updateNavigationVoice(location: Location) {
+        if (!navigationVoiceEnabled || !navigationVoiceReady || navigationInstructions.isEmpty()) return
+        val instruction = navigationInstructions.firstOrNull { !it.announcedTurn } ?: return
+        val distance = FloatArray(1)
+        Location.distanceBetween(
+            location.latitude, location.longitude,
+            instruction.latitude, instruction.longitude, distance
+        )
+        val meters = distance[0]
+        when {
+            meters <= 30f && !instruction.announcedTurn -> {
+                speakNavigation(instruction.text)
+                instruction.announcedTurn = true
+            }
+            meters <= 100f && !instruction.announced100m -> {
+                speakNavigation("100 metre kaldı.")
+                instruction.announced100m = true
+            }
+            meters <= 200f && !instruction.announced200m -> {
+                speakNavigation("200 metre kaldı.")
+                instruction.announced200m = true
+            }
+        }
+    }
+
+    private fun speakNavigation(message: String) {
+        if (!navigationVoiceEnabled || !navigationVoiceReady) return
+        navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
+    }
+
+    private fun clearNavigationVoice() {
+        navigationInstructions.clear()
+        navigationTts?.stop()
+    }
+
     // Draw the latest road route and fit its complete geometry into the map viewport.
     private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
         val requestId = ++activeRouteRequestId
@@ -1360,7 +1448,32 @@ class MainActivity : Activity() {
                 val root = org.json.JSONObject(body)
                 val routes = root.optJSONArray("routes") ?: return@Thread
                 if (routes.length() == 0) return@Thread
-                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+                val route = routes.getJSONObject(0)
+                val coordinates = route.getJSONObject("geometry").getJSONArray("coordinates")
+                val parsedInstructions = mutableListOf<NavigationInstruction>()
+                val legs = route.optJSONArray("legs")
+                if (legs != null) {
+                    for (legIndex in 0 until legs.length()) {
+                        val steps = legs.getJSONObject(legIndex).optJSONArray("steps") ?: continue
+                        for (stepIndex in 0 until steps.length()) {
+                            val step = steps.getJSONObject(stepIndex)
+                            val maneuver = step.optJSONObject("maneuver") ?: continue
+                            val maneuverLocation = maneuver.optJSONArray("location") ?: continue
+                            if (maneuverLocation.length() < 2) continue
+                            val type = maneuver.optString("type")
+                            val modifier = maneuver.optString("modifier")
+                            val roadName = step.optString("name")
+                            if (type == "arrive") continue
+                            parsedInstructions.add(
+                                NavigationInstruction(
+                                    maneuverLocation.getDouble(1),
+                                    maneuverLocation.getDouble(0),
+                                    navigationStepText(type, modifier, roadName)
+                                )
+                            )
+                        }
+                    }
+                }
                 val points = ArrayList<GeoPoint>(coordinates.length())
                 for (i in 0 until coordinates.length()) {
                     val pair = coordinates.getJSONArray(i)
@@ -1368,6 +1481,8 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
+                    navigationInstructions.clear()
+                    navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
@@ -1608,6 +1723,7 @@ class MainActivity : Activity() {
         activeRouteLineHalo = null
         lastActiveRouteKey = null
         activeRouteRequestId++
+        clearNavigationVoice()
         activeCustomerPhone = ""
         if (::activeCallAction.isInitialized) {
             (activeCallAction.parent as? View)?.visibility = View.GONE
@@ -1722,6 +1838,7 @@ class MainActivity : Activity() {
             activeRouteLineHalo = null
             lastActiveRouteKey = null
             activeRouteRequestId++
+            clearNavigationVoice()
             mapView?.invalidate()
             return
         }
@@ -1754,6 +1871,7 @@ class MainActivity : Activity() {
                 // Yeni hedef geldiğinde eski güzergâhı hemen kaldır; ağ yanıtı beklenirken
                 // haritada önce eski Forum, ardından yeni Marina rotası görünmesin.
                 activeRouteRequestId++
+                clearNavigationVoice()
                 activeRouteLine?.let { mapView?.overlays?.remove(it) }
                 activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                 activeRouteLine = null
@@ -2573,6 +2691,9 @@ class MainActivity : Activity() {
         }
         CallState.onChanged = null
         stopIncomingRideRingtone()
+        navigationTts?.stop()
+        navigationTts?.shutdown()
+        navigationTts = null
         driverDocListener?.remove()
         completedRidesSummaryListener?.remove()
         pendingRidesListener?.remove()
