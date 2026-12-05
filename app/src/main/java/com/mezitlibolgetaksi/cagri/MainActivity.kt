@@ -233,18 +233,19 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(69, 76, 86))
             }
         }
-        rideCard.addView(text("YENİ YOLCULUKLAR", 11f, sari, true))
-        ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        rideCard.addView(ridesContainer)
-        panel.addView(rideCard, genislik(MATCH, 0, dp(10)))
-
         activeRideControls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = arkaPlan(Color.rgb(31, 39, 49), 14)
             visibility = View.GONE
         }
+        // Aktif yolculuk iletişimi, uzun çağrı listesinin altında kaybolmasın.
         panel.addView(activeRideControls, genislik(MATCH, 0, dp(10)))
+
+        rideCard.addView(text("YENİ YOLCULUKLAR", 11f, sari, true))
+        ridesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        rideCard.addView(ridesContainer)
+        panel.addView(rideCard, genislik(MATCH, 0, dp(10)))
 
         val callCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -253,12 +254,12 @@ class MainActivity : Activity() {
                 setColor(Color.rgb(27, 33, 42)); cornerRadius = dp(17).toFloat()
             }
         }
-        callCard.addView(text("TELEFON ÇAĞRISI", 10f, Color.rgb(180, 188, 198), true))
-        numara = text("Henüz çağrı yok", 19f, Color.WHITE, true).apply {
+        callCard.addView(text("MÜŞTERİ İLETİŞİMİ", 10f, Color.rgb(180, 188, 198), true))
+        numara = text("Müşteri telefon numarası gizlidir", 15f, Color.WHITE, true).apply {
             setPadding(0, dp(7), 0, dp(4))
         }
         callCard.addView(numara)
-        musteri = text("Müşteri bilgisi bekleniyor", 13f, Color.rgb(180, 188, 198))
+        musteri = text("Yolculuk boyunca uygulama içi mesajlaşmayı kullanın.", 13f, Color.rgb(180, 188, 198))
         callCard.addView(musteri)
         durum = text("●  ÇAĞRI BEKLENİYOR", 12f, sari, true).apply {
             setPadding(0, dp(8), 0, dp(8))
@@ -272,13 +273,14 @@ class MainActivity : Activity() {
         musteriAra = Button(this).apply {
             text = "MÜŞTERİYİ ARA"; textSize = 11f; isAllCaps = false
             setTextColor(Color.WHITE); background = arkaPlan(Color.rgb(39, 125, 82), 13)
+            visibility = View.GONE
         }
         mesajGonder = Button(this).apply {
-            text = "MESAJ GÖNDER"; textSize = 11f; isAllCaps = false
+            text = "YOLCUYLA MESAJLAŞ"; textSize = 12f; isAllCaps = false
             setTextColor(Color.WHITE); background = arkaPlan(Color.rgb(54, 75, 99), 13)
         }
         callActions.addView(musteriAra, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        callActions.addView(mesajGonder, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) })
+        callActions.addView(mesajGonder, LinearLayout.LayoutParams(MATCH, dp(46)))
         callCard.addView(callActions)
         musteriAra.setOnClickListener { musteriNumarasiniAra() }
         mesajGonder.setOnClickListener {
@@ -289,7 +291,6 @@ class MainActivity : Activity() {
                 startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideId))
             }
         }
-        musteriAra.text = "GELEN ARAMAYI GERİ ARA"
         panel.addView(callCard, genislik(MATCH, 0, dp(10)))
 
         val tuslar = LinearLayout(this).apply {
