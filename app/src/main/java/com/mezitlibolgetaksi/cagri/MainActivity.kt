@@ -2852,8 +2852,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Consistent typography and touch-target polish for the existing screen.
-     * Keeps each control's original action, state, color and drawable intact.
+     * Shared premium control treatment for both Mersin Taksi apps.
+     * Existing click listeners, state, labels and original button colors are preserved.
      */
     private fun applyModernControlStyling(view: View) {
         when (view) {
@@ -2865,17 +2865,36 @@ class MainActivity : Activity() {
                 view.letterSpacing = 0.005f
                 view.stateListAnimator = null
                 view.elevation = dp(2).toFloat()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
+                    view.background !is android.graphics.drawable.RippleDrawable) {
+                    val original = view.background?.constantState?.newDrawable()?.mutate()
+                        ?: view.background?.mutate()
+                    if (original != null) {
+                        view.background = android.graphics.drawable.RippleDrawable(
+                            android.content.res.ColorStateList.valueOf(Color.argb(30, 24, 31, 38)),
+                            original,
+                            null
+                        )
+                    }
+                }
             }
             is EditText -> {
                 view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 view.textSize = maxOf(view.textSize, 14f)
                 view.includeFontPadding = false
                 view.setPadding(
-                    maxOf(view.paddingLeft, dp(10)),
-                    maxOf(view.paddingTop, dp(8)),
-                    maxOf(view.paddingRight, dp(10)),
-                    maxOf(view.paddingBottom, dp(8))
+                    maxOf(view.paddingLeft, dp(12)),
+                    maxOf(view.paddingTop, dp(9)),
+                    maxOf(view.paddingRight, dp(12)),
+                    maxOf(view.paddingBottom, dp(9))
                 )
+                if (view.background == null) {
+                    view.background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        setStroke(dp(1), Color.rgb(224, 231, 232))
+                        cornerRadius = dp(11).toFloat()
+                    }
+                }
             }
         }
         if (view is android.view.ViewGroup) {
@@ -2884,5 +2903,4 @@ class MainActivity : Activity() {
             }
         }
     }
-
 }
