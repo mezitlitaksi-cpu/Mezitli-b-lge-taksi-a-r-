@@ -2053,7 +2053,7 @@ class MainActivity : Activity() {
             }
             "inProgress" -> {
                 if (hasTwoStops && currentStopIndex < 2) {
-                    val stopButtonText = if (currentStopIndex == 0) "1. DURAĞA ULAŞTIM" else "2. DURAĞA ULAŞTIM"
+                    val stopButtonText = if (currentStopIndex == 0) "1. DURAĞA ULAŞTIM · ONAYLA" else "2. DURAĞA ULAŞTIM · ONAYLA"
                     activeRideContainer.addView(Button(this).apply {
                         text = stopButtonText
                         isAllCaps = false
@@ -2061,6 +2061,19 @@ class MainActivity : Activity() {
                         textSize = 14f
                         background = arkaPlan(Color.rgb(135, 95, 190), 13)
                         setOnClickListener {
+                            val driverFix = lastDriverLocation
+                            val stopLat = if (currentStopIndex == 0) stop1Lat else stop2Lat
+                            val stopLon = if (currentStopIndex == 0) stop1Lon else stop2Lon
+                            if (driverFix == null || stopLat == null || stopLon == null) {
+                                firebaseStatus.text = "Durak konumu ve güncel GPS bekleniyor."
+                                return@setOnClickListener
+                            }
+                            val stopDistance = FloatArray(1)
+                            Location.distanceBetween(driverFix.latitude, driverFix.longitude, stopLat, stopLon, stopDistance)
+                            if (stopDistance[0] > 100f) {
+                                firebaseStatus.text = "Durağa henüz 100 metre içinde değilsin. Kalan: ${stopDistance[0].toInt()} m"
+                                return@setOnClickListener
+                            }
                             isEnabled = false
                             rideRef.update("currentStopIndex", currentStopIndex + 1)
                                 .addOnSuccessListener {
@@ -2073,6 +2086,7 @@ class MainActivity : Activity() {
                         }
                     }, genislik(MATCH, dp(50), dp(5)))
                 }
+                if (!hasTwoStops || currentStopIndex >= 2) {
                 addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
                 val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
                 val turquoise = Color.rgb(0, 177, 181)
@@ -2154,6 +2168,7 @@ class MainActivity : Activity() {
                 }
                 confirmationDialog.show()
             }
+                }
             }
         }
         activeRideContainer.addView(Button(this).apply {
