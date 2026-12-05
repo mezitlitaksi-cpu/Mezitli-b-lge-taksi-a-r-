@@ -1553,7 +1553,8 @@ class MainActivity : Activity() {
                 lastObservedRouteUpdateMillis = routeUpdateMillis
             } else if (routeUpdateMillis != null) {
                 val previousRouteUpdateMillis = lastObservedRouteUpdateMillis
-                if (previousRouteUpdateMillis != null && routeUpdateMillis != previousRouteUpdateMillis && status == "inProgress") {
+                // İlk rota değişikliğinde önceki değer null olabilir; null -> zaman damgası da değişikliktir.
+                if (routeUpdateMillis != previousRouteUpdateMillis && status == "inProgress") {
                     showPassengerRouteUpdatedNotification(rideRef.id, snapshot.getString("destination") ?: "Yeni varış noktası", (snapshot.get("estimatedFare") as? Number)?.toInt())
                 }
                 lastObservedRouteUpdateMillis = routeUpdateMillis
@@ -1733,6 +1734,14 @@ class MainActivity : Activity() {
             }
             if (routeKey != null && routeKey != lastActiveRouteKey) {
                 lastActiveRouteKey = routeKey
+                // Yeni hedef geldiğinde eski güzergâhı hemen kaldır; ağ yanıtı beklenirken
+                // haritada önce eski Forum, ardından yeni Marina rotası görünmesin.
+                activeRouteRequestId++
+                activeRouteLine?.let { mapView?.overlays?.remove(it) }
+                activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+                activeRouteLine = null
+                activeRouteLineHalo = null
+                mapView?.invalidate()
                 when (status) {
                     "accepted" -> if (driverLat != null && driverLon != null) {
                         drawActiveRoadRoute(driverLat, driverLon, lat, lon)
