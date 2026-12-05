@@ -63,10 +63,32 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           "customerId", "customerName", "pickup", "destination",
           "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt",
-          "phoneSharingConsent"
+          "phoneSharingConsent", "passengerCount", "stop1", "stop1Location",
+          "stop2", "stop2Location", "currentStopIndex"
         ])
         && (!("phoneSharingConsent" in request.resource.data)
-          || request.resource.data.phoneSharingConsent is bool);
+          || request.resource.data.phoneSharingConsent is bool)
+        && request.resource.data.passengerCount in [1, 2]
+        && (
+          !("stop1Location" in request.resource.data)
+          && !("stop2Location" in request.resource.data)
+          && !("stop1" in request.resource.data)
+          && !("stop2" in request.resource.data)
+          && !("currentStopIndex" in request.resource.data)
+          || (
+            request.resource.data.stop1 is string
+            && request.resource.data.stop1.size() > 0
+            && request.resource.data.stop2 is string
+            && request.resource.data.stop2.size() > 0
+            && request.resource.data.stop1Location is map
+            && request.resource.data.stop1Location.latitude is number
+            && request.resource.data.stop1Location.longitude is number
+            && request.resource.data.stop2Location is map
+            && request.resource.data.stop2Location.latitude is number
+            && request.resource.data.stop2Location.longitude is number
+            && request.resource.data.currentStopIndex == 0
+          )
+        );
       allow read: if signedIn() && (
         resource.data.customerId == request.auth.uid
         || resource.data.driverId == request.auth.uid
@@ -95,6 +117,14 @@ service cloud.firestore {
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
+            )
+            || (
+              resource.data.status == "inProgress"
+              && request.resource.data.status == "inProgress"
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["currentStopIndex"])
+              && request.resource.data.currentStopIndex is int
+              && request.resource.data.currentStopIndex == resource.data.currentStopIndex + 1
+              && request.resource.data.currentStopIndex in [1, 2]
             )
           ))
         || (signedIn()
