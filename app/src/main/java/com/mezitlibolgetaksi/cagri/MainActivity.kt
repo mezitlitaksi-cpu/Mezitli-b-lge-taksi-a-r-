@@ -512,10 +512,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(5))
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(lacivert)
             elevation = dp(20).toFloat()
         }
-        fun addDriverNavItem(icon: String, label: String, onClick: () -> Unit) {
+        fun addDriverNavItem(icon: String, label: String, selected: Boolean = false, onClick: () -> Unit) {
+            val selectedColor = if (selected) sari else Color.WHITE
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -525,19 +526,22 @@ class MainActivity : Activity() {
                 setOnClickListener { onClick() }
                 contentDescription = label
             }
-            item.addView(text(icon, 19f, lacivert, true).apply { gravity = Gravity.CENTER })
-            item.addView(text(label, 9f, lacivert, true).apply {
+            item.addView(text(icon, 22f, selectedColor, true).apply { gravity = Gravity.CENTER })
+            item.addView(text(label, 9f, selectedColor, true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 includeFontPadding = false
             })
+            item.addView(View(this).apply {
+                background = rounded(if (selected) sari else Color.TRANSPARENT, 3)
+            }, LinearLayout.LayoutParams(dp(30), dp(3)).apply { topMargin = dp(3) })
             driverBottomNav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        addDriverNavItem("⌂", "Ana Sayfa") { centerOnDriverLocation() }
+        addDriverNavItem("⌂", "Ana Sayfa", true) { centerOnDriverLocation() }
         addDriverNavItem("▤", "Yolculuklar") {
             AlertDialog.Builder(this)
                 .setTitle("Yolculuklar")
-                .setMessage("Tamamlanan yolculuk: ${completedRideCountValue.text}\nToplam kazanç: ${completedRideFareValue.text}")
+                .setMessage("Tamamlanan yolculuk: ${completedRideCountValue.text}\\nToplam kazanç: ${completedRideFareValue.text}")
                 .setPositiveButton("KAPAT", null)
                 .show()
         }
