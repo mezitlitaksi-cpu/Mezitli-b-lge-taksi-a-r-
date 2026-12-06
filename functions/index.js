@@ -3,6 +3,7 @@ const { onValueDeleted } = require("firebase-functions/v2/database");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getDatabase } = require("firebase-admin/database");
 
 initializeApp();
 
@@ -128,8 +129,25 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
   async (event) => {
     const uid = event.params.uid;
     if (!uid) return;
-    await getFirestore().collection("drivers").doc(uid).update({
+
+    // A brief RTDB reconnect can trigger onDisconnect removal even though
+    // the driver comes back online immediately. Wait, then verify presence
+    // before changing Firestore so a stale delete event cannot force offline.
+    await new Promise((resolve) => setTimeout(resolve, 20000));
+
+    const presenceSnapshot = await getDatabase(
+      undefined,
+      "https://mersin-bc8c1-default-rtdb.firebaseio.com"
+    ).ref("presence/" + uid).get();
+
+    if (presenceSnapshot.exists()) {
+      console.log("Driver presence recovered; keeping driver online:", uid);
+      return;
+    }
+
+    await getFirestore().collection("drivers").doc(uid).set({
       isOnline: false
-    });
+    }, { merge: true });
+    console.log("Driver marked offline after confirmed disconnect:", uid);
   }
 );
