@@ -456,10 +456,6 @@ class MainActivity : Activity() {
         completedRideFareValue = text("0 TL", 22f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(summaryCard, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            setMargins(dp(14), 0, dp(14), dp(282))
-        })
-
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
@@ -482,6 +478,11 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
+
+        // Toplam kazanç kartı çağrı panelinin en altına taşındı.
+        dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(10)
+        })
 
         numara = text("", 1f, ink)
         musteri = text("", 1f, ink)
