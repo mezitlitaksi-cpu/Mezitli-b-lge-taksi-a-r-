@@ -52,30 +52,49 @@ class DriverMessagingService : FirebaseMessagingService() {
                 }
 
                 if (message.data["action"] == "cancelRide") {
-                    // Only online, approved drivers receive ride cancellation alerts.
-                    manager.cancel(rideId.hashCode())
-                    showRideNotification(
-                        "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
-                        "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
-                        rideId
-                    )
+                    // Re-read online status immediately before showing any alert.
+                    FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                        .get()
+                        .addOnSuccessListener { latestDriver ->
+                            if (latestDriver.getBoolean("isOnline") == true &&
+                                latestDriver.getString("approvalStatus") == "approved") {
+                                manager.cancel(rideId.hashCode())
+                                showRideNotification(
+                                    "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
+                                    "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
+                                    rideId
+                                )
+                            } else {
+                                manager.cancel(rideId.hashCode())
+                            }
+                        }
+                        .addOnFailureListener { manager.cancel(rideId.hashCode()) }
                     return@addOnSuccessListener
                 }
 
                 val title = message.data["title"] ?: "Yeni taksi çağrısı"
                 val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
 
-                // FCM delivery may be delayed. Confirm the ride is still pending.
+                // FCM delivery may be delayed. Confirm the ride is still pending,
+                // then re-read online status immediately before showing the alert.
                 FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
                     .get()
                     .addOnSuccessListener { ride ->
-                        if (ride.exists() &&
-                            ride.getString("status") == "pending" &&
-                            driver.getBoolean("isOnline") == true) {
-                            showRideNotification(title, body, rideId)
-                        } else {
+                        if (!ride.exists() || ride.getString("status") != "pending") {
                             manager.cancel(rideId.hashCode())
+                            return@addOnSuccessListener
                         }
+                        FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                            .get()
+                            .addOnSuccessListener { latestDriver ->
+                                if (latestDriver.getBoolean("isOnline") == true &&
+                                    latestDriver.getString("approvalStatus") == "approved") {
+                                    showRideNotification(title, body, rideId)
+                                } else {
+                                    manager.cancel(rideId.hashCode())
+                                }
+                            }
+                            .addOnFailureListener { manager.cancel(rideId.hashCode()) }
                     }
                     .addOnFailureListener {
                         // If status cannot be verified, never show a possibly stale call.
