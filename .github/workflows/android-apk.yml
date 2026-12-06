@@ -1,4 +1,4 @@
-name: Android APK Build
+name: MERSIGO Sürücü APK Oluştur
 
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Sürücü ve müşteri APK'larını oluştur
-        run: gradle :app:assembleDebug :customer:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug --stacktrace
 
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
@@ -51,9 +51,8 @@ jobs:
       - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: mersin-taksi-kalici-imzali-apks
+          name: mersigo-surucu-android-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            customer/build/outputs/apk/debug/customer-debug.apk
           if-no-files-found: error
           retention-days: 7
