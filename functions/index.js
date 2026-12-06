@@ -128,6 +128,14 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
   async (event) => {
     const uid = event.params.uid;
     if (!uid) return;
+
+    // A driver may reconnect and publish a fresh presence record shortly
+    // after a transient network drop. Do not let this older delete event
+    // overwrite that newer online state.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const currentPresence = await event.data.ref.once("value");
+    if (currentPresence.exists()) return;
+
     await getFirestore().collection("drivers").doc(uid).update({
       isOnline: false
     });
