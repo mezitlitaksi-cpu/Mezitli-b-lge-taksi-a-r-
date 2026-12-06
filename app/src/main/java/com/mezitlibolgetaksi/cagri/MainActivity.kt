@@ -374,6 +374,38 @@ class MainActivity : Activity() {
             setMargins(0, 0, dp(16), dp(310))
         })
 
+        // Harita yakınlaştırma kontrolleri: sürücü ekranında daima görünür.
+        val zoomControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            background = rounded(white, 16)
+            elevation = dp(8).toFloat()
+        }
+        val zoomIn = TextView(this).apply {
+            text = "+"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            setOnClickListener { mapView?.controller?.zoomIn(); mapView?.invalidate() }
+            contentDescription = "Haritayı yakınlaştır"
+        }
+        val zoomOut = TextView(this).apply {
+            text = "−"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            setOnClickListener { mapView?.controller?.zoomOut(); mapView?.invalidate() }
+            contentDescription = "Haritayı uzaklaştır"
+        }
+        zoomControls.addView(zoomIn, LinearLayout.LayoutParams(dp(44), dp(46)))
+        zoomControls.addView(View(this).apply { setBackgroundColor(Color.rgb(225, 230, 232)) },
+            LinearLayout.LayoutParams(dp(34), dp(1)))
+        zoomControls.addView(zoomOut, LinearLayout.LayoutParams(dp(44), dp(46)))
+        root.addView(zoomControls, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.BOTTOM).apply {
+            setMargins(0, 0, dp(16), dp(370))
+        })
+
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
