@@ -194,9 +194,9 @@ class MainActivity : Activity() {
         val secondary = Color.rgb(113, 124, 133)
         val white = Color.WHITE
         val pale = Color.rgb(231, 247, 245)
-        window.statusBarColor = white
+        window.statusBarColor = lacivert
         window.navigationBarColor = white
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.decorView.systemUiVisibility = 0
         Configuration.getInstance().userAgentValue = packageName
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
@@ -236,8 +236,8 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(7), dp(10), dp(7))
             clipChildren = true
             clipToPadding = true
-            background = rounded(white, 18)
-            elevation = dp(8).toFloat()
+            background = rounded(lacivert, 18)
+            elevation = dp(10).toFloat()
         }
         val brandMark = ImageView(this).apply {
             setImageResource(R.drawable.driver_profile)
@@ -254,11 +254,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Mersin Taksi", "Mersin Taxi", "تاكسي مرسين", "Такси Мерсина", "Mersin Taxi"), 13f, ink, true).apply {
+        brand.addView(text(languageText("MERSIGO", "MERSIGO", "ميرسيغو", "МЕРСИГО", "MERSIGO"), 15f, white, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 7f, secondary, true).apply {
+        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, Color.rgb(190, 202, 212), true).apply {
             letterSpacing = .04f
             includeFontPadding = false
             maxLines = 1
@@ -286,8 +286,8 @@ class MainActivity : Activity() {
             minHeight = 0
             minWidth = 0
             isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(240, 245, 245), 13)
+            setTextColor(white)
+            background = rounded(Color.rgb(34, 45, 56), 13)
             contentDescription = "Uygulama menüsü"
             setOnClickListener { showMainMenu(this) }
         }
