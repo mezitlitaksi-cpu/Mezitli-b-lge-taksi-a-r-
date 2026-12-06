@@ -21,10 +21,11 @@ jobs:
         with:
           node-version: 20
 
-      - name: Firebase servis hesabiyla kimlik dogrula
+      - name: Google Cloud Workload Identity ile kimlik dogrula
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MERSIN }}
+          workload_identity_provider: projects/553728042290/locations/global/workloadIdentityPools/mersigo-github/providers/github
+          service_account: firebase-adminsdk-fbsvc@mersin-bc8c1.iam.gserviceaccount.com
 
       - name: Firebase CLI kur
         run: npm install --global firebase-tools
