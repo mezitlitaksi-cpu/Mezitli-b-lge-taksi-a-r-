@@ -242,17 +242,20 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(9), dp(12), dp(9))
             clipChildren = true
             clipToPadding = true
-            background = rounded(lacivert, 18)
+            background = GradientDrawable().apply {
+                setColor(lacivert)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(38, 59, 91))
+            }
             elevation = dp(10).toFloat()
         }
-        val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = false
-            setPadding(0, 0, 0, 0)
-            background = rounded(white, 14)
-            clipToOutline = true
-            contentDescription = "Sürücü profil fotoğrafı"
+        val brandMark = TextView(this).apply {
+            text = "🚕"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(lacivert)
+            background = rounded(sari, 15)
+            contentDescription = "Mersigo taksi logosu"
         }
         topBar.addView(brandMark, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = LinearLayout(this).apply {
@@ -409,13 +412,11 @@ class MainActivity : Activity() {
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(12, 34, 64), Color.rgb(4, 15, 34))
-            ).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
                     dp(25).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.rgb(36, 62, 92))
+                setStroke(dp(1), Color.rgb(229, 235, 243))
             }
             elevation = dp(18).toFloat()
         }
@@ -427,13 +428,13 @@ class MainActivity : Activity() {
         dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
             rightMargin = dp(10)
         })
-        dockHeader.addView(text("Çağrı bekleniyor", 19f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
-        dockHeader.addView(text("CANLI", 9f, Color.rgb(80, 230, 125), true).apply {
+        dockHeader.addView(text("Çağrı bekleniyor", 19f, lacivert, true), LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(text("CANLI", 9f, Color.rgb(22, 145, 85), true).apply {
             setPadding(dp(9), dp(6), dp(9), dp(6))
-            background = rounded(Color.rgb(25, 70, 58), 10)
+            background = rounded(Color.rgb(232, 247, 239), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(text("Yeni yolculuk çağrısı için bekleniyor", 11f, secondary).apply {
+        dock.addView(text("Yeni yolculuk çağrısı için bekleniyor", 11f, Color.rgb(129, 144, 163)).apply {
             setPadding(0, dp(5), 0, dp(10))
         })
 
@@ -441,27 +442,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = rounded(Color.rgb(25, 48, 77), 15)
+            background = rounded(Color.rgb(245, 247, 250), 17)
         }
         val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, Color.rgb(190, 202, 212), true))
-        completedRideCountValue = text("0", 22f, white, true)
+        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, Color.rgb(129, 144, 163), true))
+        completedRideCountValue = text("0", 22f, lacivert, true)
         countColumn.addView(completedRideCountValue)
         summaryCard.addView(countColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val fareColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
         }
-        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, Color.rgb(190, 202, 212), true))
-        completedRideFareValue = text("0 TL", 22f, yesil, true)
+        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, Color.rgb(129, 144, 163), true))
+        completedRideFareValue = text("0 TL", 22f, lacivert, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.rgb(25, 48, 77), 16)
+            background = rounded(Color.rgb(245, 247, 250), 17)
         }
-        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, accent, true))
+        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 10f, lacivert, true))
         ridesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(7), 0, 0)
@@ -2001,7 +2002,7 @@ class MainActivity : Activity() {
                         setPadding(0, dp(12), 0, dp(8))
                     }
                     ridesContainer.addView(info)
-                    addSwipeAction(ridesContainer, "YOLCULUĞU KABUL ET", Color.rgb(0, 157, 145)) {
+                    addSwipeAction(ridesContainer, "YOLCULUĞU KABUL ET", sari) {
                         acceptRide(ride.reference)
                     }
 
@@ -2010,8 +2011,8 @@ class MainActivity : Activity() {
                         isAllCaps = false
                         textSize = 15f
                         typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        setTextColor(Color.WHITE)
-                        background = arkaPlan(Color.rgb(210, 45, 55), 14)
+                        setTextColor(Color.rgb(190, 45, 55))
+                        background = arkaPlan(Color.rgb(255, 238, 239), 14)
                         setOnClickListener { rejectRide(ride.reference) }
                     }
                     ridesContainer.addView(reject, genislik(MATCH, dp(50), dp(10)))
@@ -2184,7 +2185,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             textSize = 14f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(lacivert)
             setPadding(0, dp(2), 0, dp(3))
         }, LinearLayout.LayoutParams(MATCH, dp(27)))
         val slider = android.widget.SeekBar(this).apply {
@@ -2195,7 +2196,7 @@ class MainActivity : Activity() {
             minHeight = dp(58)
             splitTrack = false
             progressDrawable = GradientDrawable().apply {
-                setColor(Color.argb(55, 255, 255, 255))
+                setColor(Color.argb(145, 255, 255, 255))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(28), 0, dp(28), 0)
