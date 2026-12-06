@@ -1,4 +1,4 @@
-package com.mezitli.musteri
+package com.mezitlibolgetaksi.musteri
 
 import android.app.Activity
 import android.app.AlertDialog
