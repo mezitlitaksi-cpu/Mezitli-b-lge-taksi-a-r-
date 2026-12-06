@@ -139,7 +139,7 @@ class MainActivity : Activity() {
     private lateinit var activeCallAction: ImageView
 
     private val lacivert = Color.rgb(12, 15, 20)
-    private val sari = Color.rgb(0, 190, 177)
+    private val sari = Color.rgb(255, 205, 0)
     private val mavi = Color.rgb(25, 118, 255)
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
@@ -201,7 +201,7 @@ class MainActivity : Activity() {
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(240, 245, 245))
+            setBackgroundColor(Color.rgb(5, 18, 43))
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
@@ -228,12 +228,18 @@ class MainActivity : Activity() {
             setAlignBottom(true)
             setAlignRight(false)
         })
-        root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+        mapView?.apply {
+            background = rounded(Color.rgb(18, 36, 62), 22)
+            clipToOutline = true
+        }
+        root.addView(mapView, FrameLayout.LayoutParams(-1, dp(430), Gravity.TOP).apply {
+            setMargins(dp(12), dp(88), dp(12), 0)
+        })
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
             clipChildren = true
             clipToPadding = true
             background = rounded(lacivert, 18)
@@ -248,13 +254,13 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(40), dp(40)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("MERSIGO", "MERSIGO", "ميرسيغو", "МЕРСИГО", "MERSIGO"), 15f, white, true).apply {
+        brand.addView(text(languageText("MERSIGO", "MERSIGO", "ميرسيغو", "МЕРСИГО", "MERSIGO"), 20f, white, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -294,7 +300,7 @@ class MainActivity : Activity() {
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(40), dp(42)).apply {
             leftMargin = dp(5)
         })
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
 
@@ -447,8 +453,8 @@ class MainActivity : Activity() {
         completedRideFareValue = text("0 TL", 22f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(9)
+        root.addView(summaryCard, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+            setMargins(dp(14), 0, dp(14), dp(282))
         })
 
         val requestsCard = LinearLayout(this).apply {
@@ -491,7 +497,7 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM)
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(250), Gravity.BOTTOM)
         root.addView(dockScroll, dockLayoutParams)
 
         // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
@@ -501,7 +507,7 @@ class MainActivity : Activity() {
             if (dockExpanded == expanded) return
             dockExpanded = expanded
             val startHeight = dockScroll.layoutParams.height
-            val targetHeight = dp(if (expanded) 270 else 68)
+            val targetHeight = dp(if (expanded) 250 else 68)
             ValueAnimator.ofInt(startHeight, targetHeight).apply {
                 duration = 220L
                 addUpdateListener { animator ->
