@@ -916,17 +916,8 @@ class MainActivity : Activity() {
     private fun continueWithDriverAccount(uid: String) {
         val user = FirebaseAuth.getInstance().currentUser
         logoutButton?.visibility = View.VISIBLE
-        if (user != null &&
-            user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
-            user.isEmailVerified) {
-            driverUid = null
-            driverOnline = false
-            onlineButton.isEnabled = false
-            onlineButton.text = "YÖNETİCİ"
-            firebaseStatus.text = "Yönetici hesabı açık. Bekleyen sürücüleri yönetebilirsiniz."
-            refreshAdminAccess()
-            return
-        }
+        // Yönetici hesabı da mevcut sürücü oturum akışını kullanır.
+        // Yönetici erişimi ayrıca doğrulanır; çevrimiçi/çevrimdışı düğmesi devre dışı bırakılmaz.
         driverUid = uid
         refreshAdminAccess()
         val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
