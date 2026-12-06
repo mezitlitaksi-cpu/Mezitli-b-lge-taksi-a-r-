@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main, feature/moving-test-taxis, redesign/mersigo-surucu-modern ]
+    branches: [ main, feature/moving-test-taxis ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
