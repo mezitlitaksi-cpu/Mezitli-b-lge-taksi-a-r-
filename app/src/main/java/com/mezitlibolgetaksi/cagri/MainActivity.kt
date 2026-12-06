@@ -94,7 +94,6 @@ class MainActivity : Activity() {
     private lateinit var completedRideCountValue: TextView
     private lateinit var completedRideFareValue: TextView
     private var pendingRidesListener: ListenerRegistration? = null
-    private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
@@ -109,6 +108,7 @@ class MainActivity : Activity() {
     private var incomingRideFlashView: TextView? = null
     private val alertedRideIds = mutableSetOf<String>()
     private val pendingRideIds = mutableSetOf<String>()
+    private val ignoredPendingRideIds = mutableSetOf<String>()
     private var hasLoadedPendingRideSnapshot = false
     private val customerMarkers = mutableMapOf<String, Marker>()
     private var activeDestinationMarker: Marker? = null
@@ -1401,11 +1401,6 @@ class MainActivity : Activity() {
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
-            val onlineSince = snapshot.getTimestamp("onlineSince")
-            // Eski profillerde alan yoksa sunucu saatini bir kez yaz; cihaz saatine güvenme.
-            if (approval == "approved" && driverOnline && onlineSince == null) {
-                driverRef.update("onlineSince", FieldValue.serverTimestamp())
-            }
             startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
@@ -1415,6 +1410,10 @@ class MainActivity : Activity() {
                 onlineButton.text = "YÖNETİCİ ONAYI BEKLENİYOR"
                 onlineButton.background = arkaPlan(Color.rgb(120, 130, 140), dp(13))
                 pendingRidesListener?.remove()
+                pendingRidesListener = null
+                pendingRideIds.clear()
+                ignoredPendingRideIds.clear()
+                hasLoadedPendingRideSnapshot = false
                 ridesContainer.removeAllViews()
             } else {
                 registerDriverFcmToken(driverRef)
@@ -1424,14 +1423,15 @@ class MainActivity : Activity() {
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
-                    // Çağrı filtresi, aynı Firebase sunucusunun verdiği oturum zamanını kullanır.
-                    if (onlineSince != null) listenForPendingRides(onlineSince.toDate().time)
+                    listenForPendingRides()
                     if (hasLocationPermission()) startDriverLocationUpdates()
                 } else {
                     stopDriverLocationUpdates()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
-                    pendingRideListeningStartedAtMillis = null
+                    pendingRideIds.clear()
+                    ignoredPendingRideIds.clear()
+                    hasLoadedPendingRideSnapshot = false
                     ridesContainer.removeAllViews()
                 }
             }
@@ -1543,12 +1543,9 @@ class MainActivity : Activity() {
         val next = !driverOnline
         onlineButton.isEnabled = false
         onlineButton.text = languageText("GÜNCELLENİYOR", "UPDATING", "جارٍ التحديث", "ОБНОВЛЕНИЕ", "WIRD AKTUALISIERT")
-        val onlineUpdate = hashMapOf<String, Any>("isOnline" to next)
-        if (next) {
-            onlineUpdate["onlineSince"] = FieldValue.serverTimestamp()
-        } else {
-            onlineUpdate["onlineSince"] = FieldValue.delete()
-        }
+        // Only update isOnline, which is already authorized by the deployed rules.
+        // The first server snapshot below prevents offline-era calls from appearing.
+        val onlineUpdate = mapOf("isOnline" to next)
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update(onlineUpdate)
             .addOnSuccessListener {
@@ -2196,10 +2193,11 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun listenForPendingRides(onlineSinceMillis: Long) {
+    private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
-        // Use Firestore server timestamp from the driver's online session, not device clock.
-        pendingRideListeningStartedAtMillis = onlineSinceMillis
+        pendingRideIds.clear()
+        ignoredPendingRideIds.clear()
+        hasLoadedPendingRideSnapshot = false
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
             .addSnapshotListener { snapshot, error ->
@@ -2207,37 +2205,39 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
+                if (snapshot == null) return@addSnapshotListener
+
+                // İlk sunucu görüntüsündeki bekleyen çağrılar, sürücü çevrimdışıyken
+                // oluşmuş olabilir. Bunları başlangıç listesine alma; yalnızca bundan
+                // sonra oluşturulan yeni çağrıları göster. Önbellek görüntüsü başlangıç
+                // listesi olarak kullanılmaz.
+                if (!hasLoadedPendingRideSnapshot) {
+                    if (snapshot.metadata.isFromCache) return@addSnapshotListener
+                    ignoredPendingRideIds.addAll(snapshot.documents.map { it.id })
+                    hasLoadedPendingRideSnapshot = true
+                }
+
                 ridesContainer.removeAllViews()
-                // Yalnızca bu sürücünün çevrimiçi oturumu başladıktan sonra
-                // oluşturulan çağrıları göster. Çevrimdışıyken gelen çağrılar
-                // daha sonra çevrimiçi olunca da listeye düşmez.
-                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: return@addSnapshotListener
-                val documents = snapshot?.documents.orEmpty().filter { ride ->
-                    val createdAt = ride.getTimestamp("createdAt")
-                    ride.getString("status") == "pending" &&
-                        ride.getString("driverId") == null &&
-                        createdAt != null &&
-                        createdAt.toDate().time >= listeningStartedAt
+                val documents = snapshot.documents.filter { ride ->
+                    ride.id !in ignoredPendingRideIds &&
+                        ride.getString("status") == "pending" &&
+                        ride.getString("driverId") == null
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
-                if (hasLoadedPendingRideSnapshot) {
-                    val removedPendingIds = pendingRideIds - currentPendingIds
-                    removedPendingIds.forEach { removedId ->
-                        FirebaseFirestore.getInstance().collection("rideRequests")
-                            .document(removedId).get()
-                            .addOnSuccessListener { removedRide ->
-                                if (removedRide.exists() &&
-                                    removedRide.getString("status") == "cancelled" &&
-                                    (removedRide.getString("cancelledBy").isNullOrBlank() ||
-                                     removedRide.getString("cancelledBy") == "customer")) {
-                                    handleCustomerCancelledPendingRide(
-                                        FirebaseFirestore.getInstance().collection("rideRequests").document(removedId)
-                                    )
-                                }
+                val removedPendingIds = pendingRideIds - currentPendingIds
+                removedPendingIds.forEach { removedId ->
+                    FirebaseFirestore.getInstance().collection("rideRequests")
+                        .document(removedId).get()
+                        .addOnSuccessListener { removedRide ->
+                            if (removedRide.exists() &&
+                                removedRide.getString("status") == "cancelled" &&
+                                (removedRide.getString("cancelledBy").isNullOrBlank() ||
+                                 removedRide.getString("cancelledBy") == "customer")) {
+                                handleCustomerCancelledPendingRide(
+                                    FirebaseFirestore.getInstance().collection("rideRequests").document(removedId)
+                                )
                             }
-                    }
-                } else {
-                    hasLoadedPendingRideSnapshot = true
+                        }
                 }
                 pendingRideIds.clear()
                 pendingRideIds.addAll(currentPendingIds)
