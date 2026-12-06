@@ -32,33 +32,58 @@ class DriverMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val rideId = message.data["rideId"] ?: return
-        if (message.data["action"] == "cancelRide") {
-            // Remove the original incoming-call alert, then show a distinct cancellation alert.
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: run {
             getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
-            showRideNotification(
-                "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
-                "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
-                rideId
-            )
             return
         }
-        val title = message.data["title"] ?: "Yeni taksi çağrısı"
-        val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
 
-        // FCM teslimatı gecikebilir. Bildirimi göstermeden hemen önce çağrının
-        // hâlâ beklemede olduğunu Firestore'dan doğrula.
-        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+        // FCM may have been queued while the driver was online and delivered
+        // after they switched offline. Re-check the driver's live Firestore
+        // status before showing ANY ride-related alert.
+        FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .get()
-            .addOnSuccessListener { ride ->
+            .addOnSuccessListener { driver ->
                 val manager = getSystemService(NotificationManager::class.java)
-                if (ride.exists() && ride.getString("status") == "pending") {
-                    showRideNotification(title, body, rideId)
-                } else {
+                if (!driver.exists() ||
+                    driver.getBoolean("isOnline") != true ||
+                    driver.getString("approvalStatus") != "approved") {
                     manager.cancel(rideId.hashCode())
+                    return@addOnSuccessListener
                 }
+
+                if (message.data["action"] == "cancelRide") {
+                    // Only online, approved drivers receive ride cancellation alerts.
+                    manager.cancel(rideId.hashCode())
+                    showRideNotification(
+                        "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
+                        "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
+                        rideId
+                    )
+                    return@addOnSuccessListener
+                }
+
+                val title = message.data["title"] ?: "Yeni taksi çağrısı"
+                val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
+
+                // FCM delivery may be delayed. Confirm the ride is still pending.
+                FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+                    .get()
+                    .addOnSuccessListener { ride ->
+                        if (ride.exists() &&
+                            ride.getString("status") == "pending" &&
+                            driver.getBoolean("isOnline") == true) {
+                            showRideNotification(title, body, rideId)
+                        } else {
+                            manager.cancel(rideId.hashCode())
+                        }
+                    }
+                    .addOnFailureListener {
+                        // If status cannot be verified, never show a possibly stale call.
+                        manager.cancel(rideId.hashCode())
+                    }
             }
             .addOnFailureListener {
-                // Durum doğrulanamıyorsa eski/iptal edilmiş çağrı için bildirim gösterme.
+                // If online status cannot be verified, suppress the notification.
                 getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
             }
     }
