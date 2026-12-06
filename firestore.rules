@@ -6,7 +6,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn()
+        && request.auth.token.email == "mezitlitaksi@mezitlitaksiagency.com"
+        && request.auth.token.email_verified == true;
     }
 
     function driverApproved(uid) {
@@ -47,7 +49,11 @@ service cloud.firestore {
         && request.resource.data.isOnline == false
         && request.resource.data.email == request.auth.token.email;
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow update: if isAdmin()
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["approvalStatus", "isOnline"])
+          && request.resource.data.approvalStatus in ["approved", "rejected"]
+          && request.resource.data.isOnline == false)
         || (driverApproved(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["isOnline", "location", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
