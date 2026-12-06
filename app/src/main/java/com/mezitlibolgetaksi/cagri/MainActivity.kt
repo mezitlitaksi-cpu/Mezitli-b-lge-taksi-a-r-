@@ -1577,6 +1577,16 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
+                // Never render cached or late-arriving ride snapshots while offline
+                // or while this device has no validated internet connection.
+                if (!driverOnline || !hasValidatedInternetConnection()) {
+                    ridesContainer.removeAllViews()
+                    customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
+                    customerMarkers.clear()
+                    mapView?.invalidate()
+                    stopIncomingRideRingtone()
+                    return@addSnapshotListener
+                }
                 ridesContainer.removeAllViews()
                 val listeningStartedAt = pendingRideListeningStartedAtMillis ?: System.currentTimeMillis()
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
