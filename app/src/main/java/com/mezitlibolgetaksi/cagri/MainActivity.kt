@@ -2841,10 +2841,10 @@ class MainActivity : Activity() {
             driverUid?.let { uid ->
                 FirebaseFirestore.getInstance().collection("drivers").document(uid)
                     .update("isOnline", false)
+                FirebaseFirestore.getInstance().collection("publicDriverLocations")
+                    .document(uid).delete()
             }
             presenceRef?.removeValue()
-            FirebaseFirestore.getInstance().collection("publicDriverLocations")
-                .document(uid).delete()
             driverOnline = false
         }
         CallState.onChanged = null
