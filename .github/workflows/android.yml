@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main, feature/moving-test-taxis ]
   workflow_dispatch:
+  push_tags:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,23 +32,24 @@ jobs:
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
-      - name: Yolcu APK'sını V2 ile yeniden imzala
+      - name: Yolcu APK'sını kalıcı anahtarla imzala
         shell: bash
+        env:
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 GitHub Actions secret eksik"; exit 1; }
+          test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          KEYSTORE="$HOME/.android/debug.keystore"
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$KEYSTORE" ]; then
-            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          KEYSTORE="$RUNNER_TEMP/mersin-taksi-yolcu.jks"
+          printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           INPUT_APK="customer/build/outputs/apk/debug/customer-debug.apk"
           SIGNED_APK="customer/build/outputs/apk/debug/customer-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose "$INPUT_APK" 2>&1)"
-          echo "$VERIFY_OUTPUT"
-          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
+          rm -f "$KEYSTORE"
 
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
@@ -88,3 +94,18 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             customer/build/outputs/apk/debug/customer-debug.apk
           if-no-files-found: error
+
+      - name: Güncelleme APK dosya adlarını hazırla
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk driver.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk passenger.apk
+
+      - name: GitHub sürümünü yayımla
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            driver.apk
+            passenger.apk
