@@ -84,6 +84,7 @@ class MainActivity : Activity() {
     private var locationListener: LocationListener? = null
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
+    private var adminButton: Button? = null
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
@@ -303,6 +304,20 @@ class MainActivity : Activity() {
         topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(122), dp(44)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
+        })
+        adminButton = Button(this).apply {
+            text = "YÖNETİCİ • ONAYLAR"
+            textSize = 11f
+            minHeight = dp(40)
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(35, 91, 150), 12)
+            visibility = View.GONE
+            elevation = dp(8).toFloat()
+            setOnClickListener { showAdminPendingDrivers() }
+        }
+        root.addView(adminButton, FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(78), dp(12), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -804,6 +819,7 @@ class MainActivity : Activity() {
 
     private fun continueWithDriverAccount(uid: String) {
         driverUid = uid
+        refreshAdminAccess()
         val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
         driverRef.get()
             .addOnSuccessListener { snapshot ->
@@ -840,6 +856,99 @@ class MainActivity : Activity() {
                 firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
                 onlineButton.isEnabled = false
             }
+    }
+
+    private fun refreshAdminAccess() {
+        val authUser = FirebaseAuth.getInstance().currentUser
+        if (authUser == null) {
+            adminButton?.visibility = View.GONE
+            return
+        }
+        authUser.reload().addOnSuccessListener {
+            val refreshedUser = FirebaseAuth.getInstance().currentUser
+            if (refreshedUser == null ||
+                !refreshedUser.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) ||
+                !refreshedUser.isEmailVerified) {
+                adminButton?.visibility = View.GONE
+                return@addOnSuccessListener
+            }
+            refreshedUser.getIdToken(true).addOnSuccessListener {
+                adminButton?.visibility = View.VISIBLE
+            }.addOnFailureListener {
+                adminButton?.visibility = View.GONE
+                firebaseStatus.text = "Yönetici doğrulaması yenilenemedi. Tekrar giriş yapın."
+            }
+        }.addOnFailureListener {
+            adminButton?.visibility = View.GONE
+        }
+    }
+
+    private fun showAdminPendingDrivers() {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null ||
+            !user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) ||
+            !user.isEmailVerified) {
+            firebaseStatus.text = "Yönetici erişimi için doğrulanmış yönetici e-postasıyla giriş yapın."
+            adminButton?.visibility = View.GONE
+            return
+        }
+        FirebaseFirestore.getInstance().collection("drivers")
+            .whereEqualTo("approvalStatus", "pending")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                if (snapshot.isEmpty) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Sürücü onayları")
+                        .setMessage("Onay bekleyen sürücü bulunmuyor.")
+                        .setPositiveButton("KAPAT", null)
+                        .show()
+                    return@addOnSuccessListener
+                }
+                val drivers = snapshot.documents
+                val rows = drivers.map { doc ->
+                    val name = doc.getString("displayName") ?: "İsimsiz sürücü"
+                    val email = doc.getString("email") ?: "E-posta yok"
+                    "$name\n$email"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("Onay bekleyen sürücüler (${drivers.size})")
+                    .setItems(rows) { _, which -> showAdminDriverDecision(drivers[which]) }
+                    .setNegativeButton("KAPAT", null)
+                    .show()
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Bekleyen sürücüler alınamadı: ${error.localizedMessage}"
+            }
+    }
+
+    private fun showAdminDriverDecision(driver: com.google.firebase.firestore.DocumentSnapshot) {
+        val name = driver.getString("displayName") ?: "İsimsiz sürücü"
+        val email = driver.getString("email") ?: "E-posta yok"
+        AlertDialog.Builder(this)
+            .setTitle(name)
+            .setMessage("$email\n\nBu sürücü hesabı için işlem seçin.")
+            .setPositiveButton("ONAYLA") { _, _ ->
+                driver.reference.update(
+                    mapOf("approvalStatus" to "approved", "isOnline" to false)
+                ).addOnSuccessListener {
+                    firebaseStatus.text = "$name onaylandı. Artık çevrimiçi olabilir."
+                    showAdminPendingDrivers()
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Sürücü onaylanamadı: ${error.localizedMessage}"
+                }
+            }
+            .setNegativeButton("REDDET") { _, _ ->
+                driver.reference.update(
+                    mapOf("approvalStatus" to "rejected", "isOnline" to false)
+                ).addOnSuccessListener {
+                    firebaseStatus.text = "$name başvurusu reddedildi."
+                    showAdminPendingDrivers()
+                }.addOnFailureListener { error ->
+                    firebaseStatus.text = "Başvuru reddedilemedi: ${error.localizedMessage}"
+                }
+            }
+            .setNeutralButton("GERİ", null)
+            .show()
     }
 
     private fun observeDriverProfile(driverRef: com.google.firebase.firestore.DocumentReference) {
