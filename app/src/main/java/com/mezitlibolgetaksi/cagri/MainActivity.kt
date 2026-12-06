@@ -232,8 +232,8 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(18, 36, 62), 22)
             clipToOutline = true
         }
-        root.addView(mapView, FrameLayout.LayoutParams(-1, dp(430), Gravity.TOP).apply {
-            setMargins(dp(12), dp(88), dp(12), 0)
+        root.addView(mapView, FrameLayout.LayoutParams(-1, -1).apply {
+            setMargins(dp(8), dp(84), dp(8), 0)
         })
 
         val topBar = LinearLayout(this).apply {
@@ -409,10 +409,13 @@ class MainActivity : Activity() {
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
-            background = GradientDrawable().apply {
-                setColor(lacivert)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(12, 34, 64), Color.rgb(4, 15, 34))
+            ).apply {
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
                     dp(25).toFloat(), 0f, 0f, 0f, 0f)
+                setStroke(dp(1), Color.rgb(36, 62, 92))
             }
             elevation = dp(18).toFloat()
         }
