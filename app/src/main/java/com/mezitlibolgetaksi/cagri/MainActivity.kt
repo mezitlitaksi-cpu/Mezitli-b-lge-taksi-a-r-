@@ -919,14 +919,19 @@ class MainActivity : Activity() {
 
     private fun showMainMenu(anchor: View) {
         // Mersigo yolcu uygulamasıyla aynı lacivert-sarı görsel dilinde özel açılır menü.
-        val menuItems = listOf(
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        val isAdmin = currentUser != null &&
+            currentUser.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+            currentUser.isEmailVerified
+        val menuItems = mutableListOf(
             "Hesap bilgileri" to "●",
             "Uygulama bilgileri" to "ⓘ",
             "Dil seçimi" to "文",
             "Harita görünümü" to "⌖",
-            "Ayarlar" to "⚙",
-            "Çıkış yap" to "↪"
+            "Ayarlar" to "⚙"
         )
+        if (isAdmin) menuItems.add("Sürücü onayları" to "✓")
+        menuItems.add("Çıkış yap" to "↪")
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -984,13 +989,14 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
             row.setOnClickListener {
                 popup.dismiss()
-                when (index) {
-                    0 -> showDriverProfile()
-                    1 -> showAppInformation()
-                    2 -> showLanguagePicker()
-                    3 -> showMapAppearancePicker()
-                    4 -> ayarlariGoster()
-                    5 -> confirmDriverSignOut()
+                when (item.first) {
+                    "Hesap bilgileri" -> showDriverProfile()
+                    "Uygulama bilgileri" -> showAppInformation()
+                    "Dil seçimi" -> showLanguagePicker()
+                    "Harita görünümü" -> showMapAppearancePicker()
+                    "Ayarlar" -> ayarlariGoster()
+                    "Sürücü onayları" -> showAdminPendingDrivers()
+                    "Çıkış yap" -> confirmDriverSignOut()
                 }
             }
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
