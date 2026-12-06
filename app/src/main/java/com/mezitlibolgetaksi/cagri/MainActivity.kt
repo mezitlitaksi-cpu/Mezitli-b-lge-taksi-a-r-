@@ -850,7 +850,6 @@ class MainActivity : Activity() {
     }
 
     private fun showMainMenu() {
-        val accountLabel = FirebaseAuth.getInstance().currentUser?.email ?: "Giriş yapılmamış"
         val items = arrayOf(
             "Hesap bilgileri",
             "Uygulama bilgileri",
@@ -862,7 +861,6 @@ class MainActivity : Activity() {
 
         AlertDialog.Builder(this)
             .setTitle("MERSIGO MENÜ")
-            .setMessage("Aktif hesap: $accountLabel")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> showDriverProfile()
