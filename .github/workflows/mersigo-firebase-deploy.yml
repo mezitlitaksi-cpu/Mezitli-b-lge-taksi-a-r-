@@ -1,6 +1,12 @@
 name: MERSIGO Firebase Functions Deploy
 
 on:
+  push:
+    branches:
+      - redesign/mersigo-surucu-modern
+    paths:
+      - "functions/**"
+      - ".github/workflows/mersigo-firebase-deploy.yml"
   workflow_dispatch:
 
 permissions:
