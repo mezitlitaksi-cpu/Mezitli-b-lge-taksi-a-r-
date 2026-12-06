@@ -1401,6 +1401,11 @@ class MainActivity : Activity() {
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
+            val onlineSince = snapshot.getTimestamp("onlineSince")
+            // Eski profillerde alan yoksa sunucu saatini bir kez yaz; cihaz saatine güvenme.
+            if (approval == "approved" && driverOnline && onlineSince == null) {
+                driverRef.update("onlineSince", FieldValue.serverTimestamp())
+            }
             startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
@@ -1419,7 +1424,8 @@ class MainActivity : Activity() {
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
-                    listenForPendingRides()
+                    // Çağrı filtresi, aynı Firebase sunucusunun verdiği oturum zamanını kullanır.
+                    if (onlineSince != null) listenForPendingRides(onlineSince.toDate().time)
                     if (hasLocationPermission()) startDriverLocationUpdates()
                 } else {
                     stopDriverLocationUpdates()
@@ -1537,8 +1543,14 @@ class MainActivity : Activity() {
         val next = !driverOnline
         onlineButton.isEnabled = false
         onlineButton.text = languageText("GÜNCELLENİYOR", "UPDATING", "جارٍ التحديث", "ОБНОВЛЕНИЕ", "WIRD AKTUALISIERT")
+        val onlineUpdate = hashMapOf<String, Any>("isOnline" to next)
+        if (next) {
+            onlineUpdate["onlineSince"] = FieldValue.serverTimestamp()
+        } else {
+            onlineUpdate["onlineSince"] = FieldValue.delete()
+        }
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
-            .update("isOnline", next)
+            .update(onlineUpdate)
             .addOnSuccessListener {
                 driverOnline = next
                 onlineButton.isEnabled = true
@@ -2184,10 +2196,10 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun listenForPendingRides() {
+    private fun listenForPendingRides(onlineSinceMillis: Long) {
         if (pendingRidesListener != null) return
-        // Only show calls created after this driver session became online.
-        pendingRideListeningStartedAtMillis = System.currentTimeMillis()
+        // Use Firestore server timestamp from the driver's online session, not device clock.
+        pendingRideListeningStartedAtMillis = onlineSinceMillis
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
             .addSnapshotListener { snapshot, error ->
@@ -2199,7 +2211,7 @@ class MainActivity : Activity() {
                 // Yalnızca bu sürücünün çevrimiçi oturumu başladıktan sonra
                 // oluşturulan çağrıları göster. Çevrimdışıyken gelen çağrılar
                 // daha sonra çevrimiçi olunca da listeye düşmez.
-                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: System.currentTimeMillis()
+                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: return@addSnapshotListener
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
                     val createdAt = ride.getTimestamp("createdAt")
                     ride.getString("status") == "pending" &&
