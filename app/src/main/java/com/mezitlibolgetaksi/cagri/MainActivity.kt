@@ -289,7 +289,7 @@ class MainActivity : Activity() {
             setTextColor(ink)
             background = rounded(Color.rgb(240, 245, 245), 13)
             contentDescription = "Uygulama menüsü"
-            setOnClickListener { showMainMenu() }
+            setOnClickListener { showMainMenu(this) }
         }
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(40), dp(42)).apply {
             leftMargin = dp(5)
@@ -849,30 +849,27 @@ class MainActivity : Activity() {
             }
     }
 
-    private fun showMainMenu() {
-        val items = arrayOf(
-            "Hesap bilgileri",
-            "Uygulama bilgileri",
-            "Dil seçimi",
-            "Harita görünümü",
-            "Ayarlar",
-            "Çıkış yap"
-        )
-
-        AlertDialog.Builder(this)
-            .setTitle("MERSIGO MENÜ")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> showDriverProfile()
-                    1 -> showAppInformation()
-                    2 -> showLanguagePicker()
-                    3 -> showMapAppearancePicker()
-                    4 -> ayarlariGoster()
-                    5 -> confirmDriverSignOut()
-                }
+    private fun showMainMenu(anchor: View) {
+        // Menüyü ekranın ortasında diyalog olarak değil, menü düğmesinin altında aç.
+        val popup = android.widget.PopupMenu(this, anchor, Gravity.END)
+        popup.menu.add(0, 0, 0, "Hesap bilgileri")
+        popup.menu.add(0, 1, 1, "Uygulama bilgileri")
+        popup.menu.add(0, 2, 2, "Dil seçimi")
+        popup.menu.add(0, 3, 3, "Harita görünümü")
+        popup.menu.add(0, 4, 4, "Ayarlar")
+        popup.menu.add(0, 5, 5, "Çıkış yap")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                0 -> showDriverProfile()
+                1 -> showAppInformation()
+                2 -> showLanguagePicker()
+                3 -> showMapAppearancePicker()
+                4 -> ayarlariGoster()
+                5 -> confirmDriverSignOut()
             }
-            .setNegativeButton("KAPAT", null)
-            .show()
+            true
+        }
+        popup.show()
     }
 
     private fun showAppInformation() {
