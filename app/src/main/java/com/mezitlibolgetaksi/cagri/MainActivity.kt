@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         val white = Color.WHITE
         val pale = Color.rgb(25, 48, 77)
         window.statusBarColor = lacivert
-        window.navigationBarColor = white
+        window.navigationBarColor = lacivert
         window.decorView.systemUiVisibility = 0
         Configuration.getInstance().userAgentValue = packageName
 
