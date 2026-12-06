@@ -905,7 +905,7 @@ class MainActivity : Activity() {
         val uid = driverUid
         if (isAdmin || uid == null) {
             AlertDialog.Builder(this).setTitle("Profilim")
-                .setMessage("E-posta: ${user.email ?: "-"}\\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
+                .setMessage("E-posta: ${user.email ?: "-"}\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
                 .setPositiveButton("KAPAT", null).show()
             return
         }
@@ -914,7 +914,7 @@ class MainActivity : Activity() {
                 val name = profile.getString("displayName") ?: user.displayName ?: "Belirtilmemiş"
                 val email = profile.getString("email") ?: user.email ?: "-"
                 AlertDialog.Builder(this).setTitle("Profilim")
-                    .setMessage("Ad soyad: $name\\nE-posta: $email")
+                    .setMessage("Ad soyad: $name\nE-posta: $email")
                     .setPositiveButton("KAPAT", null).show()
             }
             .addOnFailureListener {
@@ -952,7 +952,7 @@ class MainActivity : Activity() {
                 }
                 val online = if (profile.getBoolean("isOnline") == true) "Çevrimiçi" else "Çevrimdışı"
                 AlertDialog.Builder(this).setTitle("Hesap durumum")
-                    .setMessage("$status\\nSürücü durumu: $online")
+                    .setMessage("$status\nSürücü durumu: $online")
                     .setPositiveButton("KAPAT", null).show()
             }
             .addOnFailureListener {
@@ -965,7 +965,7 @@ class MainActivity : Activity() {
     private fun showDriverHelp() {
         AlertDialog.Builder(this)
             .setTitle("Yardım ve İletişim")
-            .setMessage("Mersigo sürücü uygulamasıyla ilgili destek için uygulama yöneticisine e-posta gönderebilirsin.\\n\\nmezitlitaksi@mezitlitaksiagency.com")
+            .setMessage("Mersigo sürücü uygulamasıyla ilgili destek için uygulama yöneticisine e-posta gönderebilirsin.\n\nmezitlitaksi@mezitlitaksiagency.com")
             .setNegativeButton("KAPAT", null)
             .setPositiveButton("E-POSTA GÖNDER") { _, _ ->
                 try {
