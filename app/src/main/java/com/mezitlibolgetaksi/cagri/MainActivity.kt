@@ -22,6 +22,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
@@ -945,11 +947,24 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun hasValidatedInternetConnection(): Boolean {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
     private fun toggleDriverOnline() {
         val uid = driverUid ?: return
         if (!driverOnline && !hasLocationPermission()) {
             ensureLocationPermission()
             firebaseStatus.text = "Çevrimiçi olmak için konum izni gerekiyor."
+            return
+        }
+        if (!hasValidatedInternetConnection()) {
+            firebaseStatus.text = "İnternet bağlantısı yok. Durum değiştirilmedi."
             return
         }
         val next = !driverOnline
