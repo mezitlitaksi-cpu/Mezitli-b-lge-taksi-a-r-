@@ -132,7 +132,9 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     // A driver may reconnect and publish a fresh presence record shortly
     // after a transient network drop. Do not let this older delete event
     // overwrite that newer online state.
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+    // Allow Android Firebase clients time to reconnect and republish presence
+    // after short network handoffs before declaring an active driver offline.
+    await new Promise((resolve) => setTimeout(resolve, 20000));
     const currentPresence = await event.data.ref.once("value");
     if (currentPresence.exists()) return;
 
