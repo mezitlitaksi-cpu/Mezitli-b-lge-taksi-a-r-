@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private var adminButton: Button? = null
+    private var logoutButton: Button? = null
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
@@ -318,6 +319,21 @@ class MainActivity : Activity() {
         }
         root.addView(adminButton, FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(78), dp(12), 0)
+        })
+
+        logoutButton = Button(this).apply {
+            text = "HESAPTAN ÇIK"
+            textSize = 10f
+            minHeight = dp(36)
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(95, 105, 115), 11)
+            visibility = View.GONE
+            elevation = dp(8).toFloat()
+            setOnClickListener { confirmDriverSignOut() }
+        }
+        root.addView(logoutButton, FrameLayout.LayoutParams(-2, dp(38), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(126), dp(12), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -818,6 +834,19 @@ class MainActivity : Activity() {
     }
 
     private fun continueWithDriverAccount(uid: String) {
+        val user = FirebaseAuth.getInstance().currentUser
+        logoutButton?.visibility = View.VISIBLE
+        if (user != null &&
+            user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+            user.isEmailVerified) {
+            driverUid = null
+            driverOnline = false
+            onlineButton.isEnabled = false
+            onlineButton.text = "YÖNETİCİ"
+            firebaseStatus.text = "Yönetici hesabı açık. Bekleyen sürücüleri yönetebilirsiniz."
+            refreshAdminAccess()
+            return
+        }
         driverUid = uid
         refreshAdminAccess()
         val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
@@ -856,6 +885,38 @@ class MainActivity : Activity() {
                 firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
                 onlineButton.isEnabled = false
             }
+    }
+
+    private fun confirmDriverSignOut() {
+        AlertDialog.Builder(this)
+            .setTitle("Hesaptan çıkış")
+            .setMessage("Mevcut hesaptan çıkış yapmak istiyor musun?")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("ÇIKIŞ YAP") { _, _ ->
+                val uid = driverUid
+                val firestore = FirebaseFirestore.getInstance()
+                val batch = firestore.batch()
+                if (uid != null) {
+                    batch.update(firestore.collection("drivers").document(uid), "isOnline", false)
+                    batch.delete(firestore.collection("publicDriverLocations").document(uid))
+                }
+                batch.commit().addOnCompleteListener {
+                    presenceRef?.removeValue()
+                    driverDocListener?.remove()
+                    pendingRidesListener?.remove()
+                    activeRideListener?.remove()
+                    driverUid = null
+                    driverOnline = false
+                    adminButton?.visibility = View.GONE
+                    logoutButton?.visibility = View.GONE
+                    onlineButton.isEnabled = false
+                    onlineButton.text = "GİRİŞ BEKLENİYOR"
+                    FirebaseAuth.getInstance().signOut()
+                    firebaseStatus.text = "Hesaptan çıkış yapıldı."
+                    showDriverLogin("Giriş yapmak için e-posta ve şifreni kullan.")
+                }
+            }
+            .show()
     }
 
     private fun refreshAdminAccess() {
