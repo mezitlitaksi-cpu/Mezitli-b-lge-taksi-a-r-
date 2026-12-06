@@ -850,47 +850,57 @@ class MainActivity : Activity() {
     }
 
     private fun showMainMenu() {
-        val user = FirebaseAuth.getInstance().currentUser
-        val isAdmin = user != null &&
-            user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
-            user.isEmailVerified
-        val accountLabel = user?.email ?: "Giriş yapılmamış"
-        val items = mutableListOf<String>()
-        if (isAdmin) items.add("Yönetici • Sürücü onayları")
-        items.addAll(listOf(
-            "Profilim",
-            "Hesap durumum",
-            "Çevrimiçi / Çevrimdışı",
-            "Yardım ve İletişim",
-            "Çıkış Yap"
-        ))
+        val accountLabel = FirebaseAuth.getInstance().currentUser?.email ?: "Giriş yapılmamış"
+        val items = arrayOf(
+            "Hesap bilgileri",
+            "Uygulama bilgileri",
+            "Dil seçimi",
+            "Harita görünümü",
+            "Ayarlar",
+            "Çıkış yap"
+        )
 
         AlertDialog.Builder(this)
             .setTitle("MERSIGO MENÜ")
             .setMessage("Aktif hesap: $accountLabel")
-            .setItems(items.toTypedArray()) { _, which ->
-                when (items[which]) {
-                    "Yönetici • Sürücü onayları" -> showAdminPendingDrivers()
-                    "Profilim" -> showDriverProfile()
-                    "Hesap durumum" -> showDriverAccountStatus()
-                    "Çevrimiçi / Çevrimdışı" -> {
-                        if (isAdmin) {
-                            AlertDialog.Builder(this)
-                                .setMessage("Yönetici hesabı sürücü olarak çevrimiçi olamaz.")
-                                .setPositiveButton("KAPAT", null)
-                                .show()
-                        } else if (driverUid == null || !onlineButton.isEnabled) {
-                            AlertDialog.Builder(this)
-                                .setMessage("Çevrimiçi olmak için onaylı sürücü hesabı gerekir.")
-                                .setPositiveButton("KAPAT", null)
-                                .show()
-                        } else {
-                            toggleDriverOnline()
-                        }
-                    }
-                    "Yardım ve İletişim" -> showDriverHelp()
-                    "Çıkış Yap" -> confirmDriverSignOut()
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showDriverProfile()
+                    1 -> showAppInformation()
+                    2 -> showLanguagePicker()
+                    3 -> showMapAppearancePicker()
+                    4 -> ayarlariGoster()
+                    5 -> confirmDriverSignOut()
                 }
+            }
+            .setNegativeButton("KAPAT", null)
+            .show()
+    }
+
+    private fun showAppInformation() {
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "Bilinmiyor"
+        } catch (_: Exception) {
+            "Bilinmiyor"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Uygulama bilgileri")
+            .setMessage("Mersigo Sürücü\nSürüm: $versionName\n\nSürücü yolculuk ve çağrı uygulaması.")
+            .setPositiveButton("KAPAT", null)
+            .show()
+    }
+
+    private fun showMapAppearancePicker() {
+        val choices = arrayOf("Açık görünüm", "Koyu görünüm")
+        val selected = if (nightMapMode) 1 else 0
+        AlertDialog.Builder(this)
+            .setTitle("Harita görünümü")
+            .setSingleChoiceItems(choices, selected) { dialog, which ->
+                nightMapMode = which == 1
+                getSharedPreferences("map_theme", MODE_PRIVATE)
+                    .edit().putBoolean("night", nightMapMode).apply()
+                mapView?.invalidate()
+                dialog.dismiss()
             }
             .setNegativeButton("KAPAT", null)
             .show()
