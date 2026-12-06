@@ -1194,6 +1194,23 @@ class MainActivity : Activity() {
             if (last != null) {
                 lastDriverLocation = last
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                // Publish the last known fix immediately; do not wait for the next GPS callback.
+                publishPublicDriverLocation(last)
+                val driverRef = driverUid?.let {
+                    FirebaseFirestore.getInstance().collection("drivers").document(it)
+                }
+                driverRef?.update(
+                    mapOf(
+                        "location" to mapOf("latitude" to last.latitude, "longitude" to last.longitude),
+                        "latitude" to last.latitude,
+                        "longitude" to last.longitude,
+                        "locationUpdatedAt" to FieldValue.serverTimestamp()
+                    )
+                )?.addOnFailureListener { error ->
+                    runOnUiThread {
+                        firebaseStatus.text = "Sürücü konumu kaydedilemedi: ${error.localizedMessage}"
+                    }
+                }
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, last)
                     checkPickupArrivalProximity(rideId, last)
@@ -1221,6 +1238,16 @@ class MainActivity : Activity() {
         )
         FirebaseFirestore.getInstance().collection("publicDriverLocations")
             .document(uid).set(publicLocation)
+            .addOnSuccessListener {
+                runOnUiThread {
+                    if (driverOnline) firebaseStatus.text = "Konumun yolcu haritasına gönderiliyor."
+                }
+            }
+            .addOnFailureListener { error ->
+                runOnUiThread {
+                    firebaseStatus.text = "Konum Firebase'e gönderilemedi: ${error.localizedMessage}"
+                }
+            }
     }
 
     // Publish the driver's current GPS fix to the active ride document.
