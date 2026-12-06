@@ -1674,26 +1674,33 @@ class MainActivity : Activity() {
         }
         startIncomingRideFlash()
         try {
-            // Yeni, daha net ayırt edilen altı notalı çift vuruşlu çağrı melodisi.
+            // Modern, kısa ve yumuşak iki tonlu dijital çağrı bildirimi.
             val sampleRate = 44100
-            val noteDuration = 0.24
-            val phraseDuration = noteDuration * 6.0
+            val noteDuration = 0.18
+            val gapDuration = 0.055
+            val phraseDuration = noteDuration * 2.0 + gapDuration + 0.30
             val sampleCount = (sampleRate * phraseDuration).toInt()
             val samples = ShortArray(sampleCount)
-            val notes = doubleArrayOf(783.99, 1046.50, 1318.51, 1046.50, 987.77, 1567.98)
+            val notes = doubleArrayOf(880.0, 1174.66)
             for (i in samples.indices) {
                 val t = i.toDouble() / sampleRate
-                val localTime = t % noteDuration
-                val noteIndex = (t / noteDuration).toInt().coerceIn(0, notes.lastIndex)
+                val firstNoteEnd = noteDuration
+                val secondNoteStart = noteDuration + gapDuration
+                val secondNoteEnd = secondNoteStart + noteDuration
+                val noteIndex = when {
+                    t < firstNoteEnd -> 0
+                    t in secondNoteStart..secondNoteEnd -> 1
+                    else -> -1
+                }
+                if (noteIndex < 0) continue
+                val localTime = if (noteIndex == 0) t else t - secondNoteStart
                 val frequency = notes[noteIndex]
-                val attack = (localTime / 0.012).coerceIn(0.0, 1.0)
-                val release = ((noteDuration - localTime) / 0.045).coerceIn(0.0, 1.0)
+                val attack = (localTime / 0.018).coerceIn(0.0, 1.0)
+                val release = ((noteDuration - localTime) / 0.055).coerceIn(0.0, 1.0)
                 val envelope = attack * release
-                val bellDecay = kotlin.math.exp(-localTime * 4.2)
                 val fundamental = kotlin.math.sin(2.0 * Math.PI * frequency * t)
-                val brightPartial = kotlin.math.sin(2.0 * Math.PI * frequency * 2.76 * t) * 0.30 * bellDecay
-                val sparkle = kotlin.math.sin(2.0 * Math.PI * frequency * 4.08 * t) * 0.11 * bellDecay
-                val value = ((fundamental * 0.78 + brightPartial + sparkle) * envelope * 27000.0).toInt()
+                val softHarmonic = kotlin.math.sin(2.0 * Math.PI * frequency * 2.0 * t) * 0.12
+                val value = ((fundamental * 0.88 + softHarmonic) * envelope * 15500.0).toInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 samples[i] = value.toShort()
             }
