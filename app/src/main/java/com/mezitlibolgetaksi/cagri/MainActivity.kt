@@ -99,6 +99,7 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    private var mapZoomedForActiveRideId: String? = null
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
     private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
@@ -2227,8 +2228,20 @@ class MainActivity : Activity() {
             lastActiveRouteKey = null
             activeRouteRequestId++
             clearNavigationVoice()
+            mapZoomedForActiveRideId = null
             mapView?.invalidate()
             return
+        }
+        // Yolculuk ilk kez başladığında sürücü haritasını bir kademe yakınlaştır.
+        // Aynı yolculuğun Firestore güncellemelerinde yakınlaştırmayı tekrarlama.
+        if (status == "inProgress" && mapZoomedForActiveRideId != rideRef.id) {
+            mapZoomedForActiveRideId = rideRef.id
+            val currentZoom = mapView?.zoomLevelDouble ?: 17.5
+            mapView?.controller?.setZoom(maxOf(currentZoom, 18.5))
+            lastDriverLocation?.let {
+                mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude))
+            }
+            mapView?.invalidate()
         }
         activeRideContainer.visibility = View.VISIBLE
         activeRideContainer.removeAllViews()
