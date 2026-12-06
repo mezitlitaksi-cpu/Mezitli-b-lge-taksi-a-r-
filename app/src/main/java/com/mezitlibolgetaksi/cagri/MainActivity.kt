@@ -138,7 +138,7 @@ class MainActivity : Activity() {
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
 
-    private val lacivert = Color.rgb(12, 15, 20)
+    private val lacivert = Color.rgb(5, 18, 43)
     private val sari = Color.rgb(255, 205, 0)
     private val mavi = Color.rgb(25, 118, 255)
     private val yesil = Color.rgb(0, 190, 90)
