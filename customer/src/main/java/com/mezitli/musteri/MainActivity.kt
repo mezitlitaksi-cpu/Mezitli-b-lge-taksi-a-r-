@@ -122,7 +122,7 @@ class MainActivity : Activity() {
 
     private fun startPassengerVehicleOverlay() {
         if (!::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
-        val overlay = passengerVehicleOverlay ?: PassengerVehicleOverlay(this, mapView, BuildConfig.DEBUG).also {
+        val overlay = passengerVehicleOverlay ?: PassengerVehicleOverlay(this, mapView, (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0).also {
             passengerVehicleOverlay = it
         }
         overlay.start()
