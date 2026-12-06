@@ -306,34 +306,19 @@ class MainActivity : Activity() {
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
             setMargins(dp(11), dp(10), dp(11), 0)
         })
-        adminButton = Button(this).apply {
-            text = "YÖNETİCİ • ONAYLAR"
-            textSize = 11f
-            minHeight = dp(40)
+        val menuButton = Button(this).apply {
+            text = "☰"
+            textSize = 21f
+            minHeight = 0
+            minWidth = 0
             isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(35, 91, 150), 12)
-            visibility = View.GONE
-            elevation = dp(8).toFloat()
-            setOnClickListener { showAdminPendingDrivers() }
+            setTextColor(ink)
+            background = rounded(Color.rgb(240, 245, 245), 13)
+            contentDescription = "Uygulama menüsü"
+            setOnClickListener { showMainMenu() }
         }
-        root.addView(adminButton, FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(78), dp(12), 0)
-        })
-
-        logoutButton = Button(this).apply {
-            text = "HESAPTAN ÇIK"
-            textSize = 10f
-            minHeight = dp(36)
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(95, 105, 115), 11)
-            visibility = View.GONE
-            elevation = dp(8).toFloat()
-            setOnClickListener { confirmDriverSignOut() }
-        }
-        root.addView(logoutButton, FrameLayout.LayoutParams(-2, dp(38), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(126), dp(12), 0)
+        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+            leftMargin = dp(5)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -885,6 +870,46 @@ class MainActivity : Activity() {
                 firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
                 onlineButton.isEnabled = false
             }
+    }
+
+    private fun showMainMenu() {
+        val user = FirebaseAuth.getInstance().currentUser
+        val isAdmin = user != null &&
+            user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+            user.isEmailVerified
+        val accountLabel = user?.email ?: "Giriş yapılmamış"
+        val items = mutableListOf<String>()
+        if (isAdmin) items.add("Yönetici • Sürücü onayları")
+        items.add("Hesap bilgileri")
+        items.add("Hesap değiştir / Çıkış yap")
+        items.add("Dil seçimi")
+        items.add("Ayarlar")
+        items.add("Uygulama bilgileri")
+
+        AlertDialog.Builder(this)
+            .setTitle("MERSİN TAKSİ MENÜ")
+            .setMessage("Aktif hesap: $accountLabel")
+            .setItems(items.toTypedArray()) { _, which ->
+                val selected = items[which]
+                when (selected) {
+                    "Yönetici • Sürücü onayları" -> showAdminPendingDrivers()
+                    "Hesap bilgileri" -> AlertDialog.Builder(this)
+                        .setTitle("Hesap bilgileri")
+                        .setMessage("E-posta: $accountLabel\\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
+                        .setPositiveButton("KAPAT", null)
+                        .show()
+                    "Hesap değiştir / Çıkış yap" -> confirmDriverSignOut()
+                    "Dil seçimi" -> showLanguagePicker()
+                    "Ayarlar" -> ayarlariGoster()
+                    "Uygulama bilgileri" -> AlertDialog.Builder(this)
+                        .setTitle("Mersin Taksi • Sürücü")
+                        .setMessage("Sürücü uygulaması")
+                        .setPositiveButton("KAPAT", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("KAPAT", null)
+            .show()
     }
 
     private fun confirmDriverSignOut() {
