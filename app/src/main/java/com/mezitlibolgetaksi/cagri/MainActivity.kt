@@ -502,8 +502,61 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(250), Gravity.BOTTOM)
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(250), Gravity.BOTTOM).apply {
+            bottomMargin = dp(68)
+        }
         root.addView(dockScroll, dockLayoutParams)
+
+        // Yolcu uygulamasıyla aynı beş sekmeli alt gezinme çubuğu.
+        val driverBottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setBackgroundColor(Color.WHITE)
+            elevation = dp(20).toFloat()
+        }
+        fun addDriverNavItem(icon: String, label: String, onClick: () -> Unit) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+                setOnClickListener { onClick() }
+                contentDescription = label
+            }
+            item.addView(text(icon, 19f, lacivert, true).apply { gravity = Gravity.CENTER })
+            item.addView(text(label, 9f, lacivert, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                includeFontPadding = false
+            })
+            driverBottomNav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        addDriverNavItem("⌂", "Ana Sayfa") { centerOnDriverLocation() }
+        addDriverNavItem("▤", "Yolculuklar") {
+            AlertDialog.Builder(this)
+                .setTitle("Yolculuklar")
+                .setMessage("Tamamlanan yolculuk: ${completedRideCountValue.text}\nToplam kazanç: ${completedRideFareValue.text}")
+                .setPositiveButton("KAPAT", null)
+                .show()
+        }
+        addDriverNavItem("☆", "Favoriler") {
+            AlertDialog.Builder(this)
+                .setTitle("Favoriler")
+                .setMessage("Sürücü favorileri bölümü henüz etkinleştirilmedi.")
+                .setPositiveButton("KAPAT", null)
+                .show()
+        }
+        addDriverNavItem("₺", "Ödeme") {
+            AlertDialog.Builder(this)
+                .setTitle("Ödeme")
+                .setMessage("Ödeme geçmişi ve ödeme ayarları sonraki aşamada bağlanacak.")
+                .setPositiveButton("KAPAT", null)
+                .show()
+        }
+        addDriverNavItem("●", "Hesabım") { showDriverProfile() }
+        root.addView(driverBottomNav, FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM))
 
         // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
         var dockExpanded = true
