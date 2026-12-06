@@ -254,47 +254,24 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Mersin Taksi", "Mersin Taxi", "تاكسي مرسين", "Такси Мерсина", "Mersin Taxi"), 14f, ink, true))
-        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
-            letterSpacing = .07f
+        brand.addView(text(languageText("Mersin Taksi", "Mersin Taxi", "تاكسي مرسين", "Такси Мерсина", "Mersin Taxi"), 13f, ink, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 7f, secondary, true).apply {
+            letterSpacing = .04f
             includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        topBar.addView(Button(this).apply {
-            text = currentLanguage.uppercase(Locale.ROOT)
-            textSize = 9f
-            minHeight = 0
-            minWidth = 0
-            setPadding(0, 0, 0, 0)
-            isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(240, 245, 245), 13)
-            setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
-        val mapThemeButton = Button(this).apply {
-            text = if (nightMapMode) "☀" else "☾"
-            textSize = 17f
-            minHeight = 0
-            minWidth = 0
-            setPadding(0, 0, 0, 0)
-            isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(240, 245, 245), 13)
-            setOnClickListener {
-                nightMapMode = !nightMapMode
-                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
-                applyMapTheme()
-                text = if (nightMapMode) "☀" else "☾"
-            }
-        }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
         onlineButton = Button(this).apply {
             text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
-            textSize = 12f
-            minHeight = dp(44)
-            minWidth = dp(122)
-            setPadding(dp(6), 0, dp(6), 0)
+            textSize = 11f
+            minHeight = dp(42)
+            minWidth = 0
+            setPadding(dp(4), 0, dp(4), 0)
             isAllCaps = false
             isEnabled = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -302,10 +279,7 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(122), dp(44)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
-            setMargins(dp(11), dp(10), dp(11), 0)
-        })
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(104), dp(42)))
         val menuButton = Button(this).apply {
             text = "☰"
             textSize = 21f
@@ -317,8 +291,11 @@ class MainActivity : Activity() {
             contentDescription = "Uygulama menüsü"
             setOnClickListener { showMainMenu() }
         }
-        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(40), dp(42)).apply {
             leftMargin = dp(5)
+        })
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
+            setMargins(dp(11), dp(10), dp(11), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -883,6 +860,7 @@ class MainActivity : Activity() {
         items.add("Hesap bilgileri")
         items.add("Hesap değiştir / Çıkış yap")
         items.add("Dil seçimi")
+        items.add("Harita görünümünü değiştir")
         items.add("Ayarlar")
         items.add("Uygulama bilgileri")
 
@@ -900,6 +878,11 @@ class MainActivity : Activity() {
                         .show()
                     "Hesap değiştir / Çıkış yap" -> confirmDriverSignOut()
                     "Dil seçimi" -> showLanguagePicker()
+                    "Harita görünümünü değiştir" -> {
+                        nightMapMode = !nightMapMode
+                        getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
+                        applyMapTheme()
+                    }
                     "Ayarlar" -> ayarlariGoster()
                     "Uygulama bilgileri" -> AlertDialog.Builder(this)
                         .setTitle("Mersin Taksi • Sürücü")
