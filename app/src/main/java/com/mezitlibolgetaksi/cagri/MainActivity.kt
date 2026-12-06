@@ -1132,7 +1132,7 @@ class MainActivity : Activity() {
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
-                onlineButton.background = arkaPlan(if (driverOnline) kirmizi else yesil, dp(13))
+                onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
                     listenForPendingRides()
@@ -1259,7 +1259,7 @@ class MainActivity : Activity() {
                 driverOnline = next
                 onlineButton.isEnabled = true
                 onlineButton.text = if (next) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
-                onlineButton.background = arkaPlan(if (next) kirmizi else yesil, dp(13))
+                onlineButton.background = arkaPlan(if (next) yesil else kirmizi, dp(13))
                 startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
