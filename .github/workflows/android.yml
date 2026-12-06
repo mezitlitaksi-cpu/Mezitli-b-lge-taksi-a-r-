@@ -3,9 +3,8 @@ name: Android APK Oluştur
 on:
   push:
     branches: [ main, feature/moving-test-taxis ]
-  workflow_dispatch:
-  push_tags:
     tags: [ 'v*' ]
+  workflow_dispatch:
 
 permissions:
   contents: write
