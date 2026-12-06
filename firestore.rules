@@ -56,8 +56,10 @@ service cloud.firestore {
           && request.resource.data.isOnline == false)
         || (driverApproved(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["isOnline", "location", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
-          && request.resource.data.isOnline is bool);
+            .hasOnly(["isOnline", "onlineSince", "location", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
+          && request.resource.data.isOnline is bool
+          && (!("onlineSince" in request.resource.data)
+            || request.resource.data.onlineSince is timestamp));
       allow delete: if isAdmin();
     }
 
