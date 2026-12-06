@@ -918,75 +918,149 @@ class MainActivity : Activity() {
     }
 
     private fun showMainMenu(anchor: View) {
-        // Mersigo yolcu uygulamasıyla aynı lacivert-sarı görsel dilinde özel açılır menü.
+        // Premium Mersigo menüsü: mevcut lacivert-sarı kimlik ve tüm mevcut işlemler korunur.
         val currentUser = FirebaseAuth.getInstance().currentUser
         val isAdmin = currentUser != null &&
             currentUser.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
             currentUser.isEmailVerified
+
         val menuItems = mutableListOf(
-            "Hesap bilgileri" to "●",
-            "Uygulama bilgileri" to "ⓘ",
-            "Dil seçimi" to "文",
-            "Harita görünümü" to "⌖",
-            "Ayarlar" to "⚙"
+            Triple("Hesap bilgileri", "●", "Profilini ve hesap ayrıntılarını görüntüle"),
+            Triple("Uygulama bilgileri", "ⓘ", "Mersigo sürümü ve uygulama hakkında"),
+            Triple("Dil seçimi", "文", "Uygulama dilini tercihine göre belirle"),
+            Triple("Harita görünümü", "⌖", "Açık veya koyu harita temasını seç"),
+            Triple("Ayarlar", "⚙", "Uygulama izinleri ve tercihleri")
         )
-        if (isAdmin) menuItems.add("Sürücü onayları" to "✓")
-        menuItems.add("Çıkış yap" to "↪")
+        if (isAdmin) {
+            menuItems.add(Triple("Sürücü onayları", "✓", "Yeni sürücü başvurularını yönet"))
+        }
+        menuItems.add(Triple("Çıkış yap", "↪", "Hesabından güvenli şekilde çıkış yap"))
+
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
-                cornerRadius = dp(19).toFloat()
+                cornerRadius = dp(22).toFloat()
                 setStroke(dp(1), Color.rgb(225, 232, 241))
             }
-            elevation = dp(18).toFloat()
+            elevation = dp(20).toFloat()
         }
-        panel.addView(TextView(this).apply {
-            text = "MERSIGO MENÜ"
-            textSize = 11f
-            letterSpacing = .12f
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(12))
+            background = GradientDrawable().apply {
+                setColor(lacivert)
+                cornerRadius = dp(16).toFloat()
+            }
+        }
+        header.addView(TextView(this).apply {
+            text = "M"
+            textSize = 22f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setTextColor(Color.rgb(105, 120, 140))
-            setPadding(dp(11), dp(7), dp(11), dp(10))
+            gravity = Gravity.CENTER
+            setTextColor(lacivert)
+            background = GradientDrawable().apply {
+                setColor(sari)
+                cornerRadius = dp(11).toFloat()
+            }
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val headerCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(11), 0, 0, 0)
+        }
+        headerCopy.addView(TextView(this).apply {
+            text = "MERSIGO"
+            textSize = 16f
+            letterSpacing = .08f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.WHITE)
         })
+        headerCopy.addView(TextView(this).apply {
+            text = if (isAdmin) "YÖNETİCİ MENÜSÜ" else "SÜRÜCÜ MENÜSÜ"
+            textSize = 10f
+            letterSpacing = .07f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(202, 214, 230))
+            setPadding(0, dp(3), 0, 0)
+        })
+        header.addView(headerCopy, LinearLayout.LayoutParams(0, -2, 1f))
+        panel.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(11)
+        })
+
+        panel.addView(TextView(this).apply {
+            text = "HIZLI ERİŞİM"
+            textSize = 10f
+            letterSpacing = .13f
+            typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+            setTextColor(Color.rgb(115, 130, 150))
+            setPadding(dp(5), dp(2), dp(5), dp(8))
+        })
+
         val popup = android.widget.PopupWindow(
-            panel, dp(248), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true
+            panel, dp(292), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true
         ).apply {
             isOutsideTouchable = true
             setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
-            if (Build.VERSION.SDK_INT >= 21) elevation = dp(18).toFloat()
+            if (Build.VERSION.SDK_INT >= 21) elevation = dp(20).toFloat()
         }
+
         menuItems.forEachIndexed { index, item ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(9), dp(9), dp(9), dp(9))
+                setPadding(dp(9), dp(9), dp(8), dp(9))
                 background = GradientDrawable().apply {
                     setColor(Color.rgb(247, 249, 252))
-                    cornerRadius = dp(13).toFloat()
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.rgb(238, 242, 247))
                 }
                 isClickable = true
                 isFocusable = true
             }
             row.addView(TextView(this).apply {
                 text = item.second
-                textSize = 17f
+                textSize = 18f
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
                 setTextColor(lacivert)
                 background = GradientDrawable().apply {
-                    setColor(sari)
-                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.rgb(255, 239, 166))
+                    cornerRadius = dp(11).toFloat()
                 }
-            }, LinearLayout.LayoutParams(dp(36), dp(36)))
-            row.addView(TextView(this).apply {
+            }, LinearLayout.LayoutParams(dp(39), dp(39)))
+
+            val copy = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(11), 0, dp(4), 0)
+            }
+            copy.addView(TextView(this).apply {
                 text = item.first
-                textSize = 15f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
                 setTextColor(lacivert)
-                setPadding(dp(12), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+                maxLines = 1
+            })
+            copy.addView(TextView(this).apply {
+                text = item.third
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(Color.rgb(112, 126, 145))
+                maxLines = 2
+                setPadding(0, dp(3), 0, 0)
+            })
+            row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply {
+                text = "›"
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(145, 158, 176))
+            }, LinearLayout.LayoutParams(dp(20), dp(36)))
+
             row.setOnClickListener {
                 popup.dismiss()
                 when (item.first) {
@@ -1000,9 +1074,10 @@ class MainActivity : Activity() {
                 }
             }
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = if (index == menuItems.lastIndex) 0 else dp(6)
+                bottomMargin = if (index == menuItems.lastIndex) 0 else dp(7)
             })
         }
+
         popup.showAsDropDown(anchor, 0, dp(7), Gravity.END)
     }
 
