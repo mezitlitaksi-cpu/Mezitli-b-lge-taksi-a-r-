@@ -918,26 +918,117 @@ class MainActivity : Activity() {
     }
 
     private fun showMainMenu(anchor: View) {
-        // Menüyü ekranın ortasında diyalog olarak değil, menü düğmesinin altında aç.
-        val popup = android.widget.PopupMenu(this, anchor, Gravity.END)
-        popup.menu.add(0, 0, 0, "Hesap bilgileri")
-        popup.menu.add(0, 1, 1, "Uygulama bilgileri")
-        popup.menu.add(0, 2, 2, "Dil seçimi")
-        popup.menu.add(0, 3, 3, "Harita görünümü")
-        popup.menu.add(0, 4, 4, "Ayarlar")
-        popup.menu.add(0, 5, 5, "Çıkış yap")
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                0 -> showDriverProfile()
-                1 -> showAppInformation()
-                2 -> showLanguagePicker()
-                3 -> showMapAppearancePicker()
-                4 -> ayarlariGoster()
-                5 -> confirmDriverSignOut()
+        // Mersigo yolcu uygulamasıyla aynı lacivert-sarı görsel dilinde özel açılır menü.
+        val menuItems = listOf(
+            "Hesap bilgileri" to "●",
+            "Uygulama bilgileri" to "ⓘ",
+            "Dil seçimi" to "文",
+            "Harita görünümü" to "⌖",
+            "Ayarlar" to "⚙",
+            "Çıkış yap" to "↪"
+        )
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), Color.rgb(225, 232, 241))
             }
-            true
+            elevation = dp(18).toFloat()
         }
-        popup.show()
+        panel.addView(TextView(this).apply {
+            text = "MERSIGO MENÜ"
+            textSize = 11f
+            letterSpacing = .12f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.rgb(105, 120, 140))
+            setPadding(dp(11), dp(7), dp(11), dp(10))
+        })
+        val popup = android.widget.PopupWindow(
+            panel, dp(248), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true
+        ).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+            if (Build.VERSION.SDK_INT >= 21) elevation = dp(18).toFloat()
+        }
+        menuItems.forEachIndexed { index, item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(247, 249, 252))
+                    cornerRadius = dp(13).toFloat()
+                }
+                isClickable = true
+                isFocusable = true
+            }
+            row.addView(TextView(this).apply {
+                text = item.second
+                textSize = 17f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+                setTextColor(lacivert)
+                background = GradientDrawable().apply {
+                    setColor(sari)
+                    cornerRadius = dp(10).toFloat()
+                }
+            }, LinearLayout.LayoutParams(dp(36), dp(36)))
+            row.addView(TextView(this).apply {
+                text = item.first
+                textSize = 15f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(lacivert)
+                setPadding(dp(12), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.setOnClickListener {
+                popup.dismiss()
+                when (index) {
+                    0 -> showDriverProfile()
+                    1 -> showAppInformation()
+                    2 -> showLanguagePicker()
+                    3 -> showMapAppearancePicker()
+                    4 -> ayarlariGoster()
+                    5 -> confirmDriverSignOut()
+                }
+            }
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = if (index == menuItems.lastIndex) 0 else dp(6)
+            })
+        }
+        popup.showAsDropDown(anchor, 0, dp(7), Gravity.END)
+    }
+
+    private fun showMersigoDialog(builder: AlertDialog.Builder) {
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(229, 235, 243))
+            })
+            val titleId = resources.getIdentifier("alertTitle", "id", "android")
+            dialog.findViewById<TextView>(titleId)?.apply {
+                setTextColor(lacivert)
+                textSize = 19f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            }
+            dialog.findViewById<TextView>(android.R.id.message)?.apply {
+                setTextColor(Color.rgb(65, 78, 94))
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+                .forEach { which ->
+                    dialog.getButton(which)?.apply {
+                        setTextColor(lacivert)
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        isAllCaps = false
+                    }
+                }
+        }
+        dialog.show()
     }
 
     private fun showAppInformation() {
@@ -946,17 +1037,16 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             "Bilinmiyor"
         }
-        AlertDialog.Builder(this)
+        showMersigoDialog(AlertDialog.Builder(this)
             .setTitle("Uygulama bilgileri")
             .setMessage("Mersigo Sürücü\nSürüm: $versionName\n\nSürücü yolculuk ve çağrı uygulaması.")
-            .setPositiveButton("KAPAT", null)
-            .show()
+            .setPositiveButton("KAPAT", null))
     }
 
     private fun showMapAppearancePicker() {
         val choices = arrayOf("Açık görünüm", "Koyu görünüm")
         val selected = if (nightMapMode) 1 else 0
-        AlertDialog.Builder(this)
+        showMersigoDialog(AlertDialog.Builder(this)
             .setTitle("Harita görünümü")
             .setSingleChoiceItems(choices, selected) { dialog, which ->
                 nightMapMode = which == 1
@@ -965,39 +1055,38 @@ class MainActivity : Activity() {
                 mapView?.invalidate()
                 dialog.dismiss()
             }
-            .setNegativeButton("KAPAT", null)
-            .show()
+            .setNegativeButton("KAPAT", null))
     }
 
     private fun showDriverProfile() {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
-            AlertDialog.Builder(this).setTitle("Profilim")
+            showMersigoDialog(AlertDialog.Builder(this).setTitle("Profilim")
                 .setMessage("Giriş yapılmış bir hesap bulunmuyor.")
-                .setPositiveButton("KAPAT", null).show()
+                .setPositiveButton("KAPAT", null))
             return
         }
         val isAdmin = user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
             user.isEmailVerified
         val uid = driverUid
         if (isAdmin || uid == null) {
-            AlertDialog.Builder(this).setTitle("Profilim")
+            showMersigoDialog(AlertDialog.Builder(this).setTitle("Profilim")
                 .setMessage("E-posta: ${user.email ?: "-"}\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
-                .setPositiveButton("KAPAT", null).show()
+                .setPositiveButton("KAPAT", null))
             return
         }
         FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
             .addOnSuccessListener { profile ->
                 val name = profile.getString("displayName") ?: user.displayName ?: "Belirtilmemiş"
                 val email = profile.getString("email") ?: user.email ?: "-"
-                AlertDialog.Builder(this).setTitle("Profilim")
+                showMersigoDialog(AlertDialog.Builder(this).setTitle("Profilim")
                     .setMessage("Ad soyad: $name\nE-posta: $email")
-                    .setPositiveButton("KAPAT", null).show()
+                    .setPositiveButton("KAPAT", null))
             }
             .addOnFailureListener {
-                AlertDialog.Builder(this).setTitle("Profilim")
+                showMersigoDialog(AlertDialog.Builder(this).setTitle("Profilim")
                     .setMessage("Profil bilgileri şu anda alınamadı. İnternet bağlantını kontrol et.")
-                    .setPositiveButton("KAPAT", null).show()
+                    .setPositiveButton("KAPAT", null))
             }
     }
 
