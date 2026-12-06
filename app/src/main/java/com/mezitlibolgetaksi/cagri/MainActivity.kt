@@ -189,11 +189,11 @@ class MainActivity : Activity() {
             cornerRadius = dp(radius).toFloat()
         }
 
-        val accent = Color.rgb(0, 157, 145)
+        val accent = Color.rgb(255, 205, 0)
         val ink = Color.rgb(24, 31, 38)
-        val secondary = Color.rgb(113, 124, 133)
+        val secondary = Color.rgb(190, 202, 212)
         val white = Color.WHITE
-        val pale = Color.rgb(231, 247, 245)
+        val pale = Color.rgb(25, 48, 77)
         window.statusBarColor = lacivert
         window.navigationBarColor = white
         window.decorView.systemUiVisibility = 0
@@ -404,7 +404,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
             background = GradientDrawable().apply {
-                setColor(white)
+                setColor(lacivert)
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
                     dp(25).toFloat(), 0f, 0f, 0f, 0f)
             }
@@ -414,17 +414,17 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val handle = View(this).apply { background = rounded(Color.rgb(215, 223, 225), 4) }
+        val handle = View(this).apply { background = rounded(Color.rgb(105, 125, 150), 4) }
         dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
             rightMargin = dp(10)
         })
-        dockHeader.addView(text("Yolculuk talepleri", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        dockHeader.addView(text("CANLI", 9f, accent, true).apply {
+        dockHeader.addView(text("Çağrı bekleniyor", 19f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(text("CANLI", 9f, Color.rgb(80, 230, 125), true).apply {
             setPadding(dp(9), dp(6), dp(9), dp(6))
-            background = rounded(pale, 10)
+            background = rounded(Color.rgb(25, 70, 58), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
+        dock.addView(text("Yeni yolculuk çağrısı için bekleniyor", 11f, secondary).apply {
             setPadding(0, dp(5), 0, dp(10))
         })
 
@@ -432,18 +432,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = rounded(Color.rgb(231, 247, 245), 15)
+            background = rounded(Color.rgb(25, 48, 77), 15)
         }
         val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, secondary, true))
-        completedRideCountValue = text("0", 22f, ink, true)
+        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, Color.rgb(190, 202, 212), true))
+        completedRideCountValue = text("0", 22f, white, true)
         countColumn.addView(completedRideCountValue)
         summaryCard.addView(countColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val fareColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
         }
-        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, secondary, true))
+        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, Color.rgb(190, 202, 212), true))
         completedRideFareValue = text("0 TL", 22f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
@@ -454,9 +454,9 @@ class MainActivity : Activity() {
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.rgb(246, 249, 249), 16)
+            background = rounded(Color.rgb(25, 48, 77), 16)
         }
-        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, secondary, true))
+        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, accent, true))
         ridesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(7), 0, 0)
@@ -469,7 +469,7 @@ class MainActivity : Activity() {
         activeRideContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.WHITE, 16)
+            background = rounded(Color.rgb(25, 48, 77), 16)
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
