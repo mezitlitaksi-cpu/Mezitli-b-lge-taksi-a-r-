@@ -25,6 +25,25 @@
           "other_platform_oauth_client": []
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553728042290:android:2d759a3f98fe8352baa32b",
+        "android_client_info": {
+          "package_name": "com.mezitlibolgetaksi.musteri.yeni"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBK_uHHiqfi90DcdnpNpvBQrKanLvQdGr4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
     }
   ]
 }
