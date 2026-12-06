@@ -475,7 +475,7 @@ class MainActivity : Activity() {
         activeRideContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.rgb(25, 48, 77), 16)
+            background = rounded(Color.rgb(245, 247, 250), 17)
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
