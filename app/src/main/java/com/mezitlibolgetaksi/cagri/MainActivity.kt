@@ -682,13 +682,63 @@ class MainActivity : Activity() {
         val auth = FirebaseAuth.getInstance()
         val current = auth.currentUser
 
-        // Sürücü hesabı anonim olmamalı; yönetici tarafından onaylanan e-posta hesabı kullanılmalı.
+        // Yönetici hesabı e-posta doğrulaması tamamlanana kadar sürücü oturumuna düşürülmez.
         if (current != null && !current.isAnonymous) {
-            continueWithDriverAccount(current.uid)
+            if (current.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+                !current.isEmailVerified) {
+                showAdminEmailVerification()
+            } else {
+                continueWithDriverAccount(current.uid)
+            }
         } else {
             if (current?.isAnonymous == true) auth.signOut()
             showDriverLogin()
         }
+    }
+
+    private fun showAdminEmailVerification() {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null ||
+            !user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true)) {
+            showDriverLogin()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Yönetici e-posta doğrulaması")
+            .setMessage("Yönetici hesabı açık, ancak e-posta adresi henüz doğrulanmamış. Yönetici menüsünü etkinleştirmek için doğrulama bağlantısı gönderin.")
+            .setPositiveButton("DOĞRULAMA E-POSTASI GÖNDER") { _, _ ->
+                user.sendEmailVerification()
+                    .addOnSuccessListener {
+                        firebaseStatus.text = "Doğrulama bağlantısı e-posta adresine gönderildi. Gelen kutunu ve spam klasörünü kontrol et."
+                        AlertDialog.Builder(this)
+                            .setTitle("E-posta gönderildi")
+                            .setMessage("E-postadaki doğrulama bağlantısını açtıktan sonra buraya dön ve YENİDEN KONTROL ET seçeneğine dokun.")
+                            .setPositiveButton("YENİDEN KONTROL ET") { _, _ ->
+                                FirebaseAuth.getInstance().currentUser?.reload()
+                                    ?.addOnSuccessListener {
+                                        val refreshed = FirebaseAuth.getInstance().currentUser
+                                        if (refreshed?.isEmailVerified == true) {
+                                            continueWithDriverAccount(refreshed.uid)
+                                        } else {
+                                            firebaseStatus.text = "Doğrulama henüz tamamlanmadı. E-postadaki bağlantıyı açıp tekrar kontrol et."
+                                            showAdminEmailVerification()
+                                        }
+                                    }
+                                    ?.addOnFailureListener {
+                                        firebaseStatus.text = "Doğrulama durumu kontrol edilemedi. İnternet bağlantını kontrol et."
+                                    }
+                            }
+                            .setNegativeButton("KAPAT", null)
+                            .show()
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Doğrulama e-postası gönderilemedi: ${error.localizedMessage}"
+                        showAdminEmailVerification()
+                    }
+            }
+            .setNegativeButton("DAHA SONRA", null)
+            .show()
     }
 
     private fun showDriverLogin(message: String? = null) {
