@@ -3,7 +3,7 @@ name: Android APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, redesign/mersigo-surucu-modern]
 
 permissions:
   contents: read
