@@ -854,43 +854,127 @@ class MainActivity : Activity() {
             user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
             user.isEmailVerified
         val accountLabel = user?.email ?: "Giriş yapılmamış"
-        val items = mutableListOf<String>()
-        if (isAdmin) items.add("Yönetici • Sürücü onayları")
-        items.add("Hesap bilgileri")
-        items.add("Hesap değiştir / Çıkış yap")
-        items.add("Dil seçimi")
-        items.add("Harita görünümünü değiştir")
-        items.add("Ayarlar")
-        items.add("Uygulama bilgileri")
+        val items = arrayOf(
+            "Profilim",
+            "Hesap durumum",
+            "Çevrimiçi / Çevrimdışı",
+            "Yardım ve İletişim",
+            "Çıkış Yap"
+        )
 
         AlertDialog.Builder(this)
-            .setTitle("MERSİN TAKSİ MENÜ")
+            .setTitle("MERSIGO MENÜ")
             .setMessage("Aktif hesap: $accountLabel")
-            .setItems(items.toTypedArray()) { _, which ->
-                val selected = items[which]
-                when (selected) {
-                    "Yönetici • Sürücü onayları" -> showAdminPendingDrivers()
-                    "Hesap bilgileri" -> AlertDialog.Builder(this)
-                        .setTitle("Hesap bilgileri")
-                        .setMessage("E-posta: $accountLabel\\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
-                        .setPositiveButton("KAPAT", null)
-                        .show()
-                    "Hesap değiştir / Çıkış yap" -> confirmDriverSignOut()
-                    "Dil seçimi" -> showLanguagePicker()
-                    "Harita görünümünü değiştir" -> {
-                        nightMapMode = !nightMapMode
-                        getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
-                        applyMapTheme()
+            .setItems(items) { _, which ->
+                when (items[which]) {
+                    "Profilim" -> showDriverProfile()
+                    "Hesap durumum" -> showDriverAccountStatus()
+                    "Çevrimiçi / Çevrimdışı" -> {
+                        if (isAdmin) {
+                            AlertDialog.Builder(this)
+                                .setMessage("Yönetici hesabı sürücü olarak çevrimiçi olamaz.")
+                                .setPositiveButton("KAPAT", null)
+                                .show()
+                        } else if (driverUid == null || !onlineButton.isEnabled) {
+                            AlertDialog.Builder(this)
+                                .setMessage("Çevrimiçi olmak için onaylı sürücü hesabı gerekir.")
+                                .setPositiveButton("KAPAT", null)
+                                .show()
+                        } else {
+                            toggleDriverOnline()
+                        }
                     }
-                    "Ayarlar" -> ayarlariGoster()
-                    "Uygulama bilgileri" -> AlertDialog.Builder(this)
-                        .setTitle("Mersin Taksi • Sürücü")
-                        .setMessage("Sürücü uygulaması")
-                        .setPositiveButton("KAPAT", null)
-                        .show()
+                    "Yardım ve İletişim" -> showDriverHelp()
+                    "Çıkış Yap" -> confirmDriverSignOut()
                 }
             }
             .setNegativeButton("KAPAT", null)
+            .show()
+    }
+
+    private fun showDriverProfile() {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            AlertDialog.Builder(this).setTitle("Profilim")
+                .setMessage("Giriş yapılmış bir hesap bulunmuyor.")
+                .setPositiveButton("KAPAT", null).show()
+            return
+        }
+        val isAdmin = user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+            user.isEmailVerified
+        val uid = driverUid
+        if (isAdmin || uid == null) {
+            AlertDialog.Builder(this).setTitle("Profilim")
+                .setMessage("E-posta: ${user.email ?: "-"}\\nHesap türü: ${if (isAdmin) "Yönetici" else "Sürücü"}")
+                .setPositiveButton("KAPAT", null).show()
+            return
+        }
+        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+            .addOnSuccessListener { profile ->
+                val name = profile.getString("displayName") ?: user.displayName ?: "Belirtilmemiş"
+                val email = profile.getString("email") ?: user.email ?: "-"
+                AlertDialog.Builder(this).setTitle("Profilim")
+                    .setMessage("Ad soyad: $name\\nE-posta: $email")
+                    .setPositiveButton("KAPAT", null).show()
+            }
+            .addOnFailureListener {
+                AlertDialog.Builder(this).setTitle("Profilim")
+                    .setMessage("Profil bilgileri şu anda alınamadı. İnternet bağlantını kontrol et.")
+                    .setPositiveButton("KAPAT", null).show()
+            }
+    }
+
+    private fun showDriverAccountStatus() {
+        val user = FirebaseAuth.getInstance().currentUser
+        val isAdmin = user != null &&
+            user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
+            user.isEmailVerified
+        if (isAdmin) {
+            AlertDialog.Builder(this).setTitle("Hesap durumum")
+                .setMessage("Yönetici hesabı doğrulandı.")
+                .setPositiveButton("KAPAT", null).show()
+            return
+        }
+        val uid = driverUid
+        if (uid == null) {
+            AlertDialog.Builder(this).setTitle("Hesap durumum")
+                .setMessage("Sürücü hesabına giriş yapılmamış.")
+                .setPositiveButton("KAPAT", null).show()
+            return
+        }
+        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+            .addOnSuccessListener { profile ->
+                val approval = profile.getString("approvalStatus") ?: "pending"
+                val status = when (approval) {
+                    "approved" -> "Hesabın yönetici tarafından onaylandı."
+                    "rejected" -> "Hesabın onaylanmadı. Yöneticiyle iletişime geç."
+                    else -> "Hesabın yönetici onayı bekliyor."
+                }
+                val online = if (profile.getBoolean("isOnline") == true) "Çevrimiçi" else "Çevrimdışı"
+                AlertDialog.Builder(this).setTitle("Hesap durumum")
+                    .setMessage("$status\\nSürücü durumu: $online")
+                    .setPositiveButton("KAPAT", null).show()
+            }
+            .addOnFailureListener {
+                AlertDialog.Builder(this).setTitle("Hesap durumum")
+                    .setMessage("Hesap durumu şu anda alınamadı. İnternet bağlantını kontrol et.")
+                    .setPositiveButton("KAPAT", null).show()
+            }
+    }
+
+    private fun showDriverHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Yardım ve İletişim")
+            .setMessage("Mersigo sürücü uygulamasıyla ilgili destek için uygulama yöneticisine e-posta gönderebilirsin.\\n\\nmezitlitaksi@mezitlitaksiagency.com")
+            .setNegativeButton("KAPAT", null)
+            .setPositiveButton("E-POSTA GÖNDER") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_SENDTO,
+                        Uri.parse("mailto:mezitlitaksi@mezitlitaksiagency.com")))
+                } catch (_: Exception) {
+                    firebaseStatus.text = "E-posta uygulaması açılamadı."
+                }
+            }
             .show()
     }
 
