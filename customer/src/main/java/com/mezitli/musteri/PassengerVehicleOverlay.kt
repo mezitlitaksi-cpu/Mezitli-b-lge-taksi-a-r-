@@ -113,7 +113,7 @@ internal class PassengerVehicleOverlay(
             testMarker = Marker(mapView).also {
                 it.title = "TEST ARACI"
                 it.snippet = "Yalnızca test sürümünde çalışan simülasyon"
-                it.icon = BitmapDrawable(context.resources, createCarBitmap())
+                it.icon = BitmapDrawable(context.resources, createCarBitmap(Color.rgb(255, 193, 7)))
                 it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 it.position = testRoute.first()
                 mapView.overlays.add(it)
@@ -156,10 +156,10 @@ internal class PassengerVehicleOverlay(
         return ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
     }
 
-    private fun createCarBitmap(): Bitmap {
+    private fun createCarBitmap(bodyColor: Int = Color.rgb(0, 157, 145)): Bitmap {
         val bitmap = Bitmap.createBitmap(84, 120, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0, 157, 145) }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bodyColor }
         val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(218, 241, 245) }
         val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
