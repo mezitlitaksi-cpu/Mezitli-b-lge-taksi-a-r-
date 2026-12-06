@@ -118,20 +118,35 @@ class MainActivity : Activity() {
     private var lastApproachRouteRequestAt = 0L
     private var approachRouteRequestId = 0
     private var nightMapMode = false
+    private var passengerVehicleOverlay: PassengerVehicleOverlay? = null
+
+    private fun startPassengerVehicleOverlay() {
+        if (!::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
+        val overlay = passengerVehicleOverlay ?: PassengerVehicleOverlay(this, mapView, BuildConfig.DEBUG).also {
+            passengerVehicleOverlay = it
+        }
+        overlay.start()
+    }
 
     override fun onResume() {
         super.onResume()
-        if (::mapView.isInitialized) mapView.onResume()
+        if (::mapView.isInitialized) {
+            mapView.onResume()
+            startPassengerVehicleOverlay()
+        }
         if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
     }
 
     override fun onPause() {
+        passengerVehicleOverlay?.stop()
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        passengerVehicleOverlay?.release()
+        passengerVehicleOverlay = null
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         rideListener?.remove()
@@ -1041,6 +1056,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadPassengerProfile(uid: String) {
+        startPassengerVehicleOverlay()
         FirebaseFirestore.getInstance().collection("users").document(uid).get()
             .addOnSuccessListener { profile ->
                 val savedName = profile.getString("displayName")?.trim().orEmpty()
