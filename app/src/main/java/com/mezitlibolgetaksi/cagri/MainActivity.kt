@@ -2196,10 +2196,16 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
-                // Bekleyen tüm çağrıları göster. Çevrimiçi oturumundan önce
-                // oluşturulmuş ancak hâlâ kabul edilmemiş çağrılar da kaybolmamalı.
+                // Yalnızca bu sürücünün çevrimiçi oturumu başladıktan sonra
+                // oluşturulan çağrıları göster. Çevrimdışıyken gelen çağrılar
+                // daha sonra çevrimiçi olunca da listeye düşmez.
+                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: System.currentTimeMillis()
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
-                    ride.getString("status") == "pending" && ride.getString("driverId") == null
+                    val createdAt = ride.getTimestamp("createdAt")
+                    ride.getString("status") == "pending" &&
+                        ride.getString("driverId") == null &&
+                        createdAt != null &&
+                        createdAt.toDate().time >= listeningStartedAt
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
