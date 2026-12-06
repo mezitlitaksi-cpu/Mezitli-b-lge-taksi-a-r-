@@ -55,6 +55,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Public map projection: deliberately contains coordinates and freshness only.
+    // Never expose private driver documents or profile fields to passenger clients.
+    match /publicDriverLocations/{uid} {
+      allow read: if signedIn();
+      allow create, update: if driverApproved(uid)
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["latitude", "longitude", "updatedAt"])
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if driverApproved(uid) && request.auth.uid == uid;
+    }
+
     match /rideRequests/{rideId} {
       allow create: if signedIn()
         && request.resource.data.customerId == request.auth.uid
