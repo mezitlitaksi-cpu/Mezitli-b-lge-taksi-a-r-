@@ -968,6 +968,8 @@ class MainActivity : Activity() {
                     if (hasLocationPermission()) startDriverLocationUpdates()
                 } else {
                     presenceRef?.removeValue()
+                    FirebaseFirestore.getInstance().collection("publicDriverLocations")
+                        .document(uid).delete()
                     stopDriverLocationUpdates()
                 }
             }
@@ -1107,6 +1109,7 @@ class MainActivity : Activity() {
                     mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
+                publishPublicDriverLocation(location)
                 val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
                 ref.update(
                     mapOf(
@@ -1171,6 +1174,20 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             // Son bilinen konum alınamasa da canlı konum güncellemeleri çalışmaya devam eder.
         }
+    }
+
+    // Publish only the minimum map-safe fields in a separate collection.
+    // Customer apps cannot read private driver profiles (email, FCM tokens, etc.).
+    private fun publishPublicDriverLocation(location: Location) {
+        val uid = driverUid ?: return
+        if (!driverOnline) return
+        val publicLocation = mapOf(
+            "latitude" to location.latitude,
+            "longitude" to location.longitude,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        FirebaseFirestore.getInstance().collection("publicDriverLocations")
+            .document(uid).set(publicLocation)
     }
 
     // Publish the driver's current GPS fix to the active ride document.
@@ -2826,6 +2843,8 @@ class MainActivity : Activity() {
                     .update("isOnline", false)
             }
             presenceRef?.removeValue()
+            FirebaseFirestore.getInstance().collection("publicDriverLocations")
+                .document(uid).delete()
             driverOnline = false
         }
         CallState.onChanged = null
