@@ -854,19 +854,22 @@ class MainActivity : Activity() {
             user.email.equals("mezitlitaksi@mezitlitaksiagency.com", ignoreCase = true) &&
             user.isEmailVerified
         val accountLabel = user?.email ?: "Giriş yapılmamış"
-        val items = arrayOf(
+        val items = mutableListOf<String>()
+        if (isAdmin) items.add("Yönetici • Sürücü onayları")
+        items.addAll(listOf(
             "Profilim",
             "Hesap durumum",
             "Çevrimiçi / Çevrimdışı",
             "Yardım ve İletişim",
             "Çıkış Yap"
-        )
+        ))
 
         AlertDialog.Builder(this)
             .setTitle("MERSIGO MENÜ")
             .setMessage("Aktif hesap: $accountLabel")
-            .setItems(items) { _, which ->
+            .setItems(items.toTypedArray()) { _, which ->
                 when (items[which]) {
+                    "Yönetici • Sürücü onayları" -> showAdminPendingDrivers()
                     "Profilim" -> showDriverProfile()
                     "Hesap durumum" -> showDriverAccountStatus()
                     "Çevrimiçi / Çevrimdışı" -> {
