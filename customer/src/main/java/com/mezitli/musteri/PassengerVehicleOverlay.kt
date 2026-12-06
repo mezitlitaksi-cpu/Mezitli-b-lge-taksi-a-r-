@@ -156,7 +156,7 @@ internal class PassengerVehicleOverlay(
         return ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
     }
 
-    private fun createCarBitmap(bodyColor: Int = Color.rgb(0, 157, 145)): Bitmap {
+    private fun createCarBitmap(bodyColor: Int = Color.rgb(255, 193, 7)): Bitmap {
         val bitmap = Bitmap.createBitmap(84, 120, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bodyColor }
