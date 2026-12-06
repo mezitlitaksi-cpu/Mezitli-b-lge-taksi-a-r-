@@ -791,13 +791,17 @@ class MainActivity : Activity() {
                         org.json.JSONObject(body).optJSONArray("features") ?: JSONArray()
                     } catch (_: Exception) { JSONArray() }
 
-                    // Nominatim is used when Photon has no usable matches. The full regional
-                    // context and Turkish language preference help resolve incomplete queries.
-                    val features = if (photonFeatures.length() > 0) {
-                        photonFeatures
-                    } else {
+                    // Photon genel adresleri hızlı bulur. Sayısal kapı/sokak numarası
+                    // içeren sorgularda Nominatim'i de ek kaynak olarak sorgula; böylece
+                    // Photon yalnızca caddeyi döndürse bile numaralı adres eşleşmeleri kaybolmaz.
+                    val features = JSONArray()
+                    for (i in 0 until photonFeatures.length()) {
+                        photonFeatures.optJSONObject(i)?.let { features.put(it) }
+                    }
+                    val queryHasNumber = Regex("\\d+").containsMatchIn(regionalQuery)
+                    if (photonFeatures.length() == 0 || queryHasNumber) {
                         val fallbackEncoded = URLEncoder.encode(regionalQuery, "UTF-8")
-                        val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=15&countrycodes=tr&accept-language=tr&q=$fallbackEncoded"
+                        val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&countrycodes=tr&accept-language=tr&q=$fallbackEncoded"
                         val connection = (URL(fallbackUrl).openConnection() as HttpURLConnection).apply {
                             connectTimeout = 12000
                             readTimeout = 12000
@@ -809,7 +813,6 @@ class MainActivity : Activity() {
                             connection.inputStream.bufferedReader().use { it.readText() }
                         } finally { connection.disconnect() }
                         val results = JSONArray(body)
-                        val normalized = JSONArray()
                         for (i in 0 until results.length()) {
                             val item = results.optJSONObject(i) ?: continue
                             val lat = item.optDouble("lat", Double.NaN)
@@ -824,9 +827,8 @@ class MainActivity : Activity() {
                                 .put("city", address?.optString("city").orEmpty().ifBlank { address?.optString("town").orEmpty() })
                                 .put("state", address?.optString("state").orEmpty())
                             val geometry = org.json.JSONObject().put("coordinates", JSONArray().put(lon).put(lat))
-                            normalized.put(org.json.JSONObject().put("properties", properties).put("geometry", geometry))
+                            features.put(org.json.JSONObject().put("properties", properties).put("geometry", geometry))
                         }
-                        normalized
                     }
 
                     runOnUiThread {
