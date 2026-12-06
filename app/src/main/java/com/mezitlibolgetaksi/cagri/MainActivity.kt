@@ -97,6 +97,8 @@ class MainActivity : Activity() {
     private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
+    // Keep the user's confirmed toggle state until a server-backed snapshot acknowledges it.
+    private var pendingOnlineState: Boolean? = null
     private var activeRideId: String? = null
     private var mapZoomedForActiveRideId: String? = null
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
@@ -1400,7 +1402,14 @@ class MainActivity : Activity() {
             }
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
-            driverOnline = snapshot.getBoolean("isOnline") == true
+            val observedOnline = snapshot.getBoolean("isOnline") == true
+            val pendingState = pendingOnlineState
+            if (pendingState != null) {
+                // Ignore cached/older snapshots that could flip the button back after a successful tap.
+                if (snapshot.metadata.isFromCache || observedOnline != pendingState) return@addSnapshotListener
+                pendingOnlineState = null
+            }
+            driverOnline = observedOnline
             startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
@@ -1541,6 +1550,7 @@ class MainActivity : Activity() {
             return
         }
         val next = !driverOnline
+        pendingOnlineState = next
         onlineButton.isEnabled = false
         onlineButton.text = languageText("GÜNCELLENİYOR", "UPDATING", "جارٍ التحديث", "ОБНОВЛЕНИЕ", "WIRD AKTUALISIERT")
         // Only update isOnline, which is already authorized by the deployed rules.
@@ -1565,6 +1575,7 @@ class MainActivity : Activity() {
                 }
             }
             .addOnFailureListener { error ->
+                pendingOnlineState = null
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
