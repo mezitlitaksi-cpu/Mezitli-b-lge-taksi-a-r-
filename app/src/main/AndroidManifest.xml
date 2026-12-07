@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="Mersigo Sürücü" android:icon="@drawable/ic_mersin_surucu">
+        android:label="MERSİGO Sürücü" android:icon="@drawable/ic_mersin_surucu">
 
         <activity
             android:name=".MainActivity"

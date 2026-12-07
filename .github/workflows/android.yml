@@ -70,7 +70,10 @@ jobs:
           set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          for APK in app/build/outputs/apk/debug/app-debug.apk customer/build/outputs/apk/debug/customer-debug.apk; do
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v7.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v8.apk
+          for APK in dist/*.apk; do
             echo "===== $APK ====="
             test -s "$APK"
             ls -lh "$APK"
@@ -79,12 +82,13 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v7.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v8.apk | grep -q "package: name='com.mersigo.yolcu'"
 
-      - name: APK dosyalarını sakla
+      - name: Güncel MERSİGO APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: main-son-surum-apkleri
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            customer/build/outputs/apk/debug/customer-debug.apk
+          name: MERSIGO-APK-${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 30
           if-no-files-found: error

@@ -13,8 +13,8 @@ android {
         applicationId = "com.mezitlibolgetaksi.surucu.yeni"
         minSdk = 26
         targetSdk = 33
-        versionCode = 6
-        versionName = "2.2"
+        versionCode = 7
+        versionName = "2.3"
     }
 
     compileOptions {

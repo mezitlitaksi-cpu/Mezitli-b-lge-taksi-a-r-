@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Mersigo Yolcu"
+        android:label="MERSİGO Yolcu"
         android:icon="@drawable/ic_mersin_yolcu"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
