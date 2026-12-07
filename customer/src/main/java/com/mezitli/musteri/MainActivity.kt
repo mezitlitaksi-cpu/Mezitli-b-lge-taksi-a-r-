@@ -1888,30 +1888,22 @@ class MainActivity : Activity() {
 
     private fun showRideRatingPrompt(rideId: String, rateeId: String, rateeRole: String) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests")
-            .document(rideId).collection("ratings").document(uid)
-        ratingRef.get().addOnSuccessListener { existing ->
-            if (existing.exists()) return@addOnSuccessListener
-            val form = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), dp(4))
-            }
+        val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .collection("ratings").document(uid)
+        // Okuma hatası puanlama penceresinin açılmasını engellemesin.
+        ratingRef.get().addOnCompleteListener { task ->
+            if (task.isSuccessful && task.result?.exists() == true) return@addOnCompleteListener
+            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
             form.addView(TextView(this).apply {
-                text = if (rateeRole == "driver") "Sürücünü 1 ile 5 yıldız arasında değerlendir." else "Yolcuyu 1 ile 5 yıldız arasında değerlendir."
+                text = "Sürücünü 1 ile 5 yıldız arasında değerlendir."
                 textSize = 14f
                 setTextColor(Color.WHITE)
             })
-            val stars = android.widget.RadioGroup(this).apply {
-                orientation = android.widget.RadioGroup.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
+            val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL; gravity = Gravity.CENTER }
             var selectedStars = 5
             (1..5).forEach { value ->
                 stars.addView(android.widget.RadioButton(this).apply {
-                    text = "★"
-                    textSize = 25f
-                    id = value
-                    isChecked = value == 5
+                    text = "★"; textSize = 25f; id = value; isChecked = value == 5
                     setTextColor(Color.rgb(255, 196, 45))
                 })
             }
@@ -1919,46 +1911,28 @@ class MainActivity : Activity() {
             form.addView(stars)
             val tagOptions = listOf("Dakik", "Güvenli sürüş", "Nazik", "Temiz araç", "İyi iletişim")
             val selectedTags = mutableSetOf<String>()
-            tagOptions.forEach { tag ->
-                form.addView(android.widget.CheckBox(this).apply {
-                    text = tag
-                    setTextColor(Color.WHITE)
-                    setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
-                })
-            }
-            val comment = EditText(this).apply {
-                hint = "Yorum (isteğe bağlı)"
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.LTGRAY)
-                maxLines = 3
-            }
+            tagOptions.forEach { tag -> form.addView(android.widget.CheckBox(this).apply {
+                text = tag; setTextColor(Color.WHITE)
+                setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
+            }) }
+            val comment = EditText(this).apply { hint = "Yorum (isteğe bağlı)"; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); maxLines = 3 }
             form.addView(comment)
-            val dialog = android.app.AlertDialog.Builder(this)
-                .setTitle("Yolculuğu değerlendir")
-                .setView(form)
-                .setNegativeButton("ŞİMDİ DEĞİL", null)
-                .setPositiveButton("PUANI GÖNDER", null)
-                .create()
+            val dialog = android.app.AlertDialog.Builder(this).setTitle("Yolculuğu değerlendir")
+                .setView(form).setNegativeButton("ŞİMDİ DEĞİL", null).setPositiveButton("PUANI GÖNDER", null).create()
             dialog.setOnShowListener {
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    val sendButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                    sendButton.isEnabled = false
                     val data = hashMapOf<String, Any>(
-                        "raterId" to uid,
-                        "rateeId" to rateeId,
-                        "raterRole" to "passenger",
-                        "rateeRole" to rateeRole,
-                        "stars" to selectedStars,
-                        "tags" to selectedTags.toList(),
-                        "comment" to comment.text.toString().trim().take(300),
-                        "createdAt" to FieldValue.serverTimestamp()
+                        "raterId" to uid, "rateeId" to rateeId, "raterRole" to "passenger", "rateeRole" to rateeRole,
+                        "stars" to selectedStars, "tags" to selectedTags.toList(),
+                        "comment" to comment.text.toString().trim().take(300), "createdAt" to FieldValue.serverTimestamp()
                     )
                     ratingRef.set(data).addOnSuccessListener {
                         dialog.dismiss()
-                        loadRatingSummary(uid) { average, count ->
-                            rideStatusLabel.text = "Yolculuk tamamlandı. Profil puanın: ★ %.1f (%d değerlendirme)".format(Locale.US, average, count)
-                        }
+                        loadRatingSummary(uid) { average, count -> rideStatusLabel.text = "Yolculuk tamamlandı. Profil puanın: ★ %.1f (%d değerlendirme)".format(Locale.US, average, count) }
                     }.addOnFailureListener { error ->
-                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        sendButton.isEnabled = true
                         rideStatusLabel.text = "Puan kaydedilemedi: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
                     }
                 }
