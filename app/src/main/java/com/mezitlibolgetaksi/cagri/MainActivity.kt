@@ -8,6 +8,10 @@ import android.app.PendingIntent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.speech.tts.TextToSpeech
@@ -1277,6 +1281,16 @@ class MainActivity : Activity() {
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
+    private fun playOnlineStatusTone(isOnline: Boolean) {
+        // Durum sesi yalnızca kullanıcı isteği Firebase'e başarıyla yazılınca çalar.
+        val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
+        val toneType = if (isOnline) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK
+        tone.startTone(toneType, 190)
+        Handler(Looper.getMainLooper()).postDelayed({
+            tone.release()
+        }, 300L)
+    }
+
     private fun toggleDriverOnline() {
         val uid = driverUid ?: return
         if (!driverOnline && !hasLocationPermission()) {
@@ -1295,6 +1309,7 @@ class MainActivity : Activity() {
             .update("isOnline", next)
             .addOnSuccessListener {
                 driverOnline = next
+                playOnlineStatusTone(next)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (next) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
                 onlineButton.background = arkaPlan(if (next) yesil else kirmizi, dp(13))
