@@ -677,14 +677,14 @@ class MainActivity : Activity() {
             }
             cell.addView(TextView(this).apply {
                 text = symbols[index]
-                textSize = 28f
+                textSize = 30f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
             }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 12f
+                textSize = 13f
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 maxLines = 1
