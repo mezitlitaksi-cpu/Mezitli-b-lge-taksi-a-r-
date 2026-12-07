@@ -136,6 +136,7 @@ service cloud.firestore {
         || (signedIn()
           && resource.data.status == "pending"
           && resource.data.driverId == null
+          && resource.data.targetDriverId == request.auth.uid
           && driverApproved(request.auth.uid)
           && request.resource.data.driverId == request.auth.uid
           && request.resource.data.status == "accepted"
