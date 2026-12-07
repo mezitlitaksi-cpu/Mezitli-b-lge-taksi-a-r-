@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(25, 31, 40)
     private val field = Color.rgb(38, 45, 55)
     private val gold = Color.rgb(246, 190, 79)
-    private val muted = Color.rgb(165, 174, 186)
+    private val muted = Color.rgb(220, 232, 247)
     private lateinit var locationLabel: TextView
     private lateinit var pickupAddress: EditText
     private lateinit var pickupSuggestions: LinearLayout
@@ -174,7 +174,7 @@ class MainActivity : Activity() {
         Configuration.getInstance().userAgentValue = packageName
         val accent = Color.rgb(255, 196, 45)
         val ink = Color.WHITE
-        val secondary = Color.rgb(165, 174, 186)
+        val secondary = Color.rgb(220, 232, 247)
         val surface = Color.rgb(16, 27, 43)
         val mapBackdrop = Color.rgb(8, 15, 28)
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
@@ -245,7 +245,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .08f
         })
-        brandText.addView(label("YOLCU", 9f, Color.rgb(165, 174, 186), true).apply {
+        brandText.addView(label("YOLCU", 9f, Color.rgb(220, 232, 247), true).apply {
             letterSpacing = .16f
             setPadding(0, dp(2), 0, 0)
         })
@@ -274,7 +274,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(44), dp(42)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(43, 57, 75), 13)
+            background = rounded(Color.rgb(39, 67, 101), 13)
         }, LinearLayout.LayoutParams(dp(52), dp(38)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
@@ -325,10 +325,10 @@ class MainActivity : Activity() {
         dockHeader.addView(label(textForLanguage("Yolculuğunu başlat", "Start your ride", "ابدأ رحلتك", "Начать поездку", "Fahrt starten"), 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         dockHeader.addView(label(textForLanguage("GÜVENLİ YOLCULUK", "SAFE RIDE", "رحلة آمنة", "БЕЗОПАСНАЯ ПОЕЗДКА", "SICHERE FAHRT"), 8f, accent, true).apply {
             setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = rounded(Color.rgb(43, 57, 75), 10)
+            background = rounded(Color.rgb(39, 67, 101), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(165, 174, 186), false).apply {
+        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(220, 232, 247), false).apply {
             setPadding(0, dp(7), 0, dp(11))
         })
 
@@ -346,7 +346,7 @@ class MainActivity : Activity() {
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
-            setHintTextColor(Color.rgb(165, 174, 186))
+            setHintTextColor(Color.rgb(220, 232, 247))
             setTextColor(Color.WHITE)
             textSize = 13f
             isSingleLine = true
@@ -408,7 +408,7 @@ class MainActivity : Activity() {
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
-            setHintTextColor(Color.rgb(165, 174, 186))
+            setHintTextColor(Color.rgb(220, 232, 247))
             setTextColor(Color.WHITE)
             textSize = 14f
             isSingleLine = true
@@ -1311,7 +1311,7 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = "Adını ve telefon numaranı gir. Telefon numaran yolcu profilinde gizli tutulur."
                 textSize = 13f
-                setTextColor(Color.rgb(90, 103, 110))
+                setTextColor(Color.rgb(205, 220, 239))
                 setPadding(0, 0, 0, dp(10))
             })
             addView(nameInput, LinearLayout.LayoutParams(-1, dp(52)))
