@@ -604,31 +604,37 @@ class MainActivity : Activity() {
             setMargins(0, 0, 0, dp(78))
         })
 
-        // Yolcu menüsü, başlık alanından aşağı/yukarı kaydırılarak daraltılıp açılabilir.
+        // Yolcu menüsü: başlıkta veya menü penceresinin boş alanlarında aşağı/yukarı kaydır.
         var dockTouchStartY = 0f
-        dockHeader.setOnTouchListener { _, event ->
-            when (event.action) {
+        fun handleDockSwipe(event: android.view.MotionEvent): Boolean {
+            when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     dockTouchStartY = event.rawY
-                    true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     val deltaY = event.rawY - dockTouchStartY
+                    val params = dockScroll.layoutParams as FrameLayout.LayoutParams
                     if (deltaY > dp(45)) {
-                        dockScroll.layoutParams = (dockScroll.layoutParams as FrameLayout.LayoutParams).apply {
-                            height = dp(76)
-                        }
+                        params.height = dp(76)
+                        dockScroll.layoutParams = params
+                        dockScroll.smoothScrollTo(0, 0)
                         dockScroll.requestLayout()
                     } else if (deltaY < -dp(45)) {
-                        dockScroll.layoutParams = (dockScroll.layoutParams as FrameLayout.LayoutParams).apply {
-                            height = dp(365)
-                        }
+                        params.height = dp(365)
+                        dockScroll.layoutParams = params
                         dockScroll.requestLayout()
                     }
-                    true
                 }
-                else -> true
             }
+            return true
+        }
+        dockHeader.setOnTouchListener { _, event -> handleDockSwipe(event) }
+        dockScroll.setOnTouchListener { _, event ->
+            val handled = handleDockSwipe(event)
+            // Kaydırma görünümünün kendi dokunma davranışını koru.
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
+                event.actionMasked == android.view.MotionEvent.ACTION_MOVE) false
+            else handled
         }
 
         val bottomBar = LinearLayout(this).apply {
