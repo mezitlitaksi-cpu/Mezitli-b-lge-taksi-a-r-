@@ -225,7 +225,14 @@ service cloud.firestore {
             && parentRide().data.driverId == request.auth.uid
             && parentRide().data.customerId == request.resource.data.rateeId)
         );
-      allow read: if signedIn()
+      // Kendi puan belgesini henüz oluşturulmamış olsa bile okuyabilsin;
+      // böylece uygulama "daha önce puan verdi mi?" kontrolünde permission hatasına düşmez.
+      allow get: if signedIn()
+        && raterId == request.auth.uid
+        && parentRide().data.status == "completed"
+        && (parentRide().data.customerId == request.auth.uid
+          || parentRide().data.driverId == request.auth.uid);
+      allow list: if signedIn()
         && (resource.data.raterId == request.auth.uid
           || resource.data.rateeId == request.auth.uid);
       allow update, delete: if false;
