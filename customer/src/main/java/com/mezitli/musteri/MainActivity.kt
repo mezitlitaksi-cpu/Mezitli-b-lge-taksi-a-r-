@@ -672,28 +672,31 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setPadding(dp(2), dp(3), dp(2), dp(3))
                 isClickable = true
                 isFocusable = true
             }
             cell.addView(TextView(this).apply {
                 text = symbols[index]
-                textSize = 24f
+                textSize = 28f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(31)))
+            }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 11f
+                textSize = 12f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 maxLines = 1
+                includeFontPadding = false
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(23)))
+            }, LinearLayout.LayoutParams(-1, dp(25)))
             cell.setOnClickListener { openTab(index) }
             cells.add(cell)
             bottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM))
+        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         setContentView(root)
     }
 
