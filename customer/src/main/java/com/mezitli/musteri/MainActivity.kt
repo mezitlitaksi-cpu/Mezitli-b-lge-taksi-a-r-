@@ -245,6 +245,10 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .08f
         })
+        brandText.addView(label("YOLCU", 9f, Color.rgb(165, 174, 186), true).apply {
+            letterSpacing = .16f
+            setPadding(0, dp(2), 0, 0)
+        })
         topBar.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         val mapThemeButton = Button(this).apply {
             text = if (nightMapMode) "☀" else "☾"
@@ -282,7 +286,7 @@ class MainActivity : Activity() {
             elevation = dp(5).toFloat()
         }
         root.addView(areaChip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(84)
+            topMargin = dp(104)
         })
 
         val locateButton = TextView(this).apply {
@@ -599,6 +603,33 @@ class MainActivity : Activity() {
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(78))
         })
+
+        // Yolcu menüsü, başlık alanından aşağı/yukarı kaydırılarak daraltılıp açılabilir.
+        var dockTouchStartY = 0f
+        dockHeader.setOnTouchListener { _, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    dockTouchStartY = event.rawY
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val deltaY = event.rawY - dockTouchStartY
+                    if (deltaY > dp(45)) {
+                        dockScroll.layoutParams = (dockScroll.layoutParams as FrameLayout.LayoutParams).apply {
+                            height = dp(76)
+                        }
+                        dockScroll.requestLayout()
+                    } else if (deltaY < -dp(45)) {
+                        dockScroll.layoutParams = (dockScroll.layoutParams as FrameLayout.LayoutParams).apply {
+                            height = dp(365)
+                        }
+                        dockScroll.requestLayout()
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
 
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
