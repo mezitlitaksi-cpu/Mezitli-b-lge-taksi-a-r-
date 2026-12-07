@@ -2804,7 +2804,7 @@ class MainActivity : Activity() {
                 // Yalnızca aktif yolculukta panel içerik kadar yer kaplar ve ekranın altına oturur.
                 // Ana ekranın 270dp panel düzeni aynen korunur.
                 params.height = if (enabled) FrameLayout.LayoutParams.WRAP_CONTENT else dp(270)
-                params.bottomMargin = 0
+                params.bottomMargin = dp(14)
                 scroll.isFillViewport = !enabled
                 scroll.layoutParams = params
                 if (enabled) {
