@@ -376,7 +376,7 @@ class MainActivity : Activity() {
             contentDescription = "Konumuma git"
         }
         root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(16), dp(310))
+            setMargins(0, 0, dp(16), dp(390))
         })
 
         val dock = LinearLayout(this).apply {
@@ -470,7 +470,9 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM)
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
+            bottomMargin = dp(78)
+        }
         root.addView(dockScroll, dockLayoutParams)
 
         // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
@@ -526,6 +528,120 @@ class MainActivity : Activity() {
                 else -> true
             }
         }
+        val driverBottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(6), dp(5), dp(6))
+            setBackgroundColor(surface)
+            elevation = dp(22).toFloat()
+        }
+        val driverTabCells = ArrayList<LinearLayout>()
+        val driverTabTitles = listOf("Ana Sayfa", "Ücret", "Favoriler", "Hesap", "Yolculuk")
+        val driverTabSymbols = listOf("⌂", "₺", "♡", "●", "▣")
+        fun openDriverTab(index: Int) {
+            driverTabCells.forEachIndexed { i, cell ->
+                val selected = i == index
+                cell.background = rounded(if (selected) Color.rgb(39, 55, 76) else Color.TRANSPARENT, 12)
+                (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
+                (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
+            }
+            when (index) {
+                0 -> {
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                    dockScroll.smoothScrollTo(0, 0)
+                    firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
+                }
+                1 -> AlertDialog.Builder(this)
+                    .setTitle("Ücret tarifesi")
+                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
+                    .setPositiveButton("TAMAM", null)
+                    .show()
+                2 -> {
+                    val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
+                    val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
+                    val builder = AlertDialog.Builder(this).setTitle("Favori konumlar")
+                    if (saved.isEmpty()) {
+                        builder.setMessage("Henüz favori konum kaydedilmedi.")
+                    } else {
+                        builder.setItems(saved.toTypedArray()) { _, which ->
+                            val parts = saved[which].split(",")
+                            val lat = parts.getOrNull(0)?.toDoubleOrNull()
+                            val lon = parts.getOrNull(1)?.toDoubleOrNull()
+                            if (lat != null && lon != null) mapView?.controller?.animateTo(GeoPoint(lat, lon))
+                        }
+                    }
+                    builder.setPositiveButton("HARİTA MERKEZİNİ KAYDET") { _, _ ->
+                        val center = mapView?.mapCenter
+                        if (center != null) {
+                            val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
+                            next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
+                            prefs.edit().putStringSet("locations", next).apply()
+                            Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                        }
+                    }.setNegativeButton("KAPAT", null).show()
+                }
+                3 -> {
+                    val uid = driverUid
+                    if (uid == null) {
+                        AlertDialog.Builder(this).setTitle("Hesap bilgilerim")
+                            .setMessage("Sürücü hesabı henüz yüklenmedi.")
+                            .setPositiveButton("KAPAT", null).show()
+                    } else {
+                        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+                            .addOnSuccessListener { profile ->
+                                val name = profile.getString("displayName") ?: "Belirtilmedi"
+                                val email = profile.getString("email") ?: FirebaseAuth.getInstance().currentUser?.email ?: "Belirtilmedi"
+                                val plate = profile.getString("plateNumber") ?: profile.getString("plate") ?: "Belirtilmedi"
+                                val approval = profile.getString("approvalStatus") ?: "Belirtilmedi"
+                                AlertDialog.Builder(this)
+                                    .setTitle("Hesap bilgilerim")
+                                    .setMessage("Ad soyad: $name\nE-posta: $email\nPlaka: $plate\nOnay durumu: $approval")
+                                    .setPositiveButton("KAPAT", null).show()
+                            }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
+                            }
+                    }
+                }
+                4 -> {
+                    if (activeRideId != null) {
+                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                        dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
+                        firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
+                    } else {
+                        AlertDialog.Builder(this).setTitle("Yolculuk")
+                            .setMessage("Şu anda aktif yolculuğun yok. Yeni müşteri çağrıları ana sayfadaki panelde görünür.")
+                            .setPositiveButton("TAMAM", null).show()
+                    }
+                }
+            }
+        }
+        driverTabTitles.forEachIndexed { index, title ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                isClickable = true
+                isFocusable = true
+            }
+            cell.addView(TextView(this).apply {
+                text = driverTabSymbols[index]
+                textSize = 24f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 0) accent else secondary)
+            }, LinearLayout.LayoutParams(-1, dp(31)))
+            cell.addView(TextView(this).apply {
+                text = title
+                textSize = 11f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(if (index == 0) accent else secondary)
+            }, LinearLayout.LayoutParams(-1, dp(23)))
+            cell.setOnClickListener { openDriverTab(index) }
+            driverTabCells.add(cell)
+            driverBottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
             !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
@@ -1591,10 +1707,12 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
-                val listeningStartedAt = pendingRideListeningStartedAtMillis ?: System.currentTimeMillis()
+                // Show all still-pending requests while this approved driver is online.
+                // Do not require the request to be newer than the driver's online session:
+                // that hid valid passenger calls created just before the driver connected.
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
                     val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null && createdAt.toDate().time >= listeningStartedAt
+                    createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 15 * 60 * 1000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
