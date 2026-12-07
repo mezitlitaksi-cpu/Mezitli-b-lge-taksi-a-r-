@@ -137,8 +137,8 @@ class MainActivity : Activity() {
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
 
-    private val lacivert = Color.rgb(12, 15, 20)
-    private val sari = Color.rgb(0, 190, 177)
+    private val lacivert = Color.rgb(12, 16, 22)
+    private val sari = Color.rgb(246, 190, 79)
     private val mavi = Color.rgb(25, 118, 255)
     private val yesil = Color.rgb(0, 190, 90)
     private val kirmizi = Color.rgb(235, 35, 45)
@@ -188,19 +188,22 @@ class MainActivity : Activity() {
             cornerRadius = dp(radius).toFloat()
         }
 
-        val accent = Color.rgb(0, 157, 145)
-        val ink = Color.rgb(24, 31, 38)
-        val secondary = Color.rgb(113, 124, 133)
+        val accent = Color.rgb(246, 190, 79)
+        val ink = Color.WHITE
+        val secondary = Color.rgb(165, 174, 186)
         val white = Color.WHITE
-        val pale = Color.rgb(231, 247, 245)
-        window.statusBarColor = white
-        window.navigationBarColor = white
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val pale = Color.rgb(43, 57, 75)
+        val surface = Color.rgb(16, 27, 43)
+        val field = Color.rgb(29, 42, 60)
+        val mapBackdrop = Color.rgb(8, 15, 28)
+        window.statusBarColor = surface
+        window.navigationBarColor = surface
+        window.decorView.systemUiVisibility = 0
         Configuration.getInstance().userAgentValue = packageName
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(240, 245, 245))
+            setBackgroundColor(mapBackdrop)
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
@@ -235,7 +238,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(7), dp(10), dp(7))
             clipChildren = true
             clipToPadding = true
-            background = rounded(white, 18)
+            background = rounded(surface, 18)
             elevation = dp(8).toFloat()
         }
         val brandMark = ImageView(this).apply {
@@ -243,7 +246,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
-            background = rounded(white, 14)
+            background = rounded(surface, 14)
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
@@ -253,7 +256,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Mersin Taksi", "Mersin Taxi", "تاكسي مرسين", "Такси Мерсина", "Mersin Taxi"), 14f, ink, true))
+        brand.addView(text(languageText("Vertigo Sürücü", "Vertigo Driver", "Vertigo سائق", "Vertigo Водитель", "Vertigo Fahrer"), 14f, ink, true))
         brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
             letterSpacing = .07f
             includeFontPadding = false
@@ -268,7 +271,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
             isAllCaps = false
             setTextColor(ink)
-            background = rounded(Color.rgb(240, 245, 245), 13)
+            background = rounded(field, 13)
             setOnClickListener { showLanguagePicker() }
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
         val mapThemeButton = Button(this).apply {
@@ -325,7 +328,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = rounded(Color.WHITE, 16)
+            background = rounded(surface, 16)
             elevation = dp(8).toFloat()
             visibility = View.GONE
         }
@@ -355,7 +358,7 @@ class MainActivity : Activity() {
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(white, 13)
+            background = rounded(surface, 13)
             elevation = dp(4).toFloat()
         }
         root.addView(firebaseStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
@@ -367,7 +370,7 @@ class MainActivity : Activity() {
             textSize = 26f
             gravity = Gravity.CENTER
             setTextColor(ink)
-            background = rounded(white, 17)
+            background = rounded(surface, 17)
             elevation = dp(7).toFloat()
             setOnClickListener { centerOnDriverLocation() }
             contentDescription = "Konumuma git"
@@ -380,7 +383,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
             background = GradientDrawable().apply {
-                setColor(white)
+                setColor(surface)
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
                     dp(25).toFloat(), 0f, 0f, 0f, 0f)
             }
@@ -390,7 +393,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val handle = View(this).apply { background = rounded(Color.rgb(215, 223, 225), 4) }
+        val handle = View(this).apply { background = rounded(Color.rgb(75, 91, 112), 4) }
         dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
             rightMargin = dp(10)
         })
@@ -408,7 +411,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = rounded(Color.rgb(231, 247, 245), 15)
+            background = rounded(field, 15)
         }
         val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, secondary, true))
@@ -430,7 +433,7 @@ class MainActivity : Activity() {
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.rgb(246, 249, 249), 16)
+            background = rounded(field, 16)
         }
         requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, secondary, true))
         ridesContainer = LinearLayout(this).apply {
@@ -2180,7 +2183,7 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, dp(18))
                     }, LinearLayout.LayoutParams(MATCH, -2))
                     addView(View(this@MainActivity).apply {
-                        setBackgroundColor(Color.rgb(220, 242, 241))
+                        setBackgroundColor(field)
                     }, LinearLayout.LayoutParams(MATCH, dp(2)))
                     addView(TextView(this@MainActivity).apply {
                         text = "MÜŞTERİDEN ALINACAK ÜCRET"

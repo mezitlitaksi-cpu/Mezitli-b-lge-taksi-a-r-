@@ -18,7 +18,7 @@
 <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="Mersin Taksi" android:icon="@drawable/ic_mersin_surucu">
+        android:label="Vertigo Sürücü" android:icon="@drawable/ic_mersin_surucu">
 
         <activity
             android:name=".MainActivity"
