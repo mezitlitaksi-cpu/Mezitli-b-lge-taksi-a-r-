@@ -2732,7 +2732,7 @@ class MainActivity : Activity() {
                     }, genislik(MATCH, dp(50), dp(5)))
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
-                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
+                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105), completionThreshold = 55) {
                 val actualDistanceKm = ((snapshot.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0) / 1000.0
                 if (actualDistanceKm < 0.05) {
                     firebaseStatus.text = "Gerçek GPS mesafesi henüz oluşmadı. Konum bağlantısı geldikten sonra tekrar dene."
