@@ -1988,7 +1988,38 @@ class MainActivity : Activity() {
                         setPadding(0, dp(12), 0, dp(8))
                     }
                     ridesContainer.addView(info)
-                    addSwipeAction(ridesContainer, "YOLCULUĞU KABUL ET", Color.rgb(0, 157, 145)) {
+
+                    // Kabul işlemi diğer çağrı kontrollerinden ayrı, belirgin bir premium kartta gösterilir.
+                    // Firestore sorgusu yalnızca status=pending kayıtlarını dinlediği için kabul edilince
+                    // bu kart otomatik kaldırılır; kabul edilen yolculuk aktif yolculuk paneline taşınır.
+                    val acceptCard = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(13), dp(11), dp(13), dp(12))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(13, 29, 48))
+                            cornerRadius = dp(18).toFloat()
+                            setStroke(dp(1), Color.rgb(218, 166, 45))
+                        }
+                        elevation = dp(4).toFloat()
+                    }
+                    acceptCard.addView(TextView(this).apply {
+                        text = "YENİ ÇAĞRI"
+                        textSize = 11f
+                        letterSpacing = .12f
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(Color.rgb(255, 198, 65))
+                        gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(MATCH, dp(22)))
+                    acceptCard.addView(TextView(this).apply {
+                        text = "Yolculuğu kabul etmek için kaydırın"
+                        textSize = 12f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(Color.rgb(225, 232, 240))
+                        gravity = Gravity.CENTER
+                        setPadding(0, 0, 0, dp(7))
+                    }, LinearLayout.LayoutParams(MATCH, WRAP))
+                    ridesContainer.addView(acceptCard, genislik(MATCH, WRAP, dp(10)))
+                    addSwipeAction(acceptCard, "YOLCULUĞU KABUL ET", Color.rgb(0, 157, 145)) {
                         acceptRide(ride.reference)
                     }
 
