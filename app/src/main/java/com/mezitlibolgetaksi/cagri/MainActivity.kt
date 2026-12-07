@@ -153,6 +153,9 @@ class MainActivity : Activity() {
     private var rideFocusDock: LinearLayout? = null
     private var rideFocusDockScroll: ScrollView? = null
     private var rideFocusBottomBar: View? = null
+    private var rideDestinationCard: LinearLayout? = null
+    private var rideDestinationAddress: TextView? = null
+    private var rideDestinationExpanded = true
 
     private val lacivert = Color.rgb(12, 16, 22)
     private val sari = Color.rgb(246, 190, 79)
@@ -368,6 +371,52 @@ class MainActivity : Activity() {
         rideFocusTopBar = topBar
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
+        })
+
+        // Yolculuk başladıktan sonra haritanın üstünde yalnızca varış adresini göster.
+        val destinationCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(11), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 27, 43))
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), Color.rgb(47, 91, 145))
+            }
+            elevation = dp(12).toFloat()
+            visibility = View.GONE
+        }
+        val destinationCardHeader = TextView(this).apply {
+            text = "⌄   VARIŞ ADRESİ"
+            textSize = 10f
+            letterSpacing = .10f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(117, 183, 255))
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(22)
+            contentDescription = "Varış adresi penceresini aç veya gizle"
+        }
+        destinationCard.addView(destinationCardHeader, LinearLayout.LayoutParams(-1, -2))
+        val destinationAddressView = TextView(this).apply {
+            text = "Varış adresi yükleniyor..."
+            textSize = 16f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(5), 0, 0)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        destinationCard.addView(destinationAddressView, LinearLayout.LayoutParams(-1, -2))
+        destinationCardHeader.setOnClickListener {
+            rideDestinationExpanded = !rideDestinationExpanded
+            destinationAddressView.visibility = if (rideDestinationExpanded) View.VISIBLE else View.GONE
+            destinationCardHeader.text = if (rideDestinationExpanded) "⌄   VARIŞ ADRESİ" else "⌃   VARIŞ ADRESİ"
+            destinationCard.setPadding(dp(16), dp(if (rideDestinationExpanded) 11 else 8),
+                dp(16), dp(if (rideDestinationExpanded) 12 else 8))
+        }
+        rideDestinationCard = destinationCard
+        rideDestinationAddress = destinationAddressView
+        root.addView(destinationCard, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+            setMargins(dp(14), dp(17), dp(14), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -2669,6 +2718,7 @@ class MainActivity : Activity() {
         rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         rideFocusTopBar?.visibility = normalVisibility
+        rideDestinationCard?.visibility = if (enabled) View.VISIBLE else View.GONE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
         if (enabled) rideFocusContactActions?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
@@ -2854,26 +2904,26 @@ class MainActivity : Activity() {
         val stopSummary = if (hasTwoStops) {
             "\n1. Durak: ${snapshot.getString("stop1").orEmpty()}\n2. Durak: ${snapshot.getString("stop2").orEmpty()}"
         } else ""
-        val title = TextView(this).apply {
-            text = "AKTİF YOLCULUK"
-            textSize = 12f
-            setTextColor(Color.rgb(25, 118, 255))
-            typeface = Typeface.DEFAULT_BOLD
+        rideDestinationAddress?.text = destination.ifBlank { "Varış adresi belirtilmedi" }
+        rideDestinationCard?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
+        if (status != "inProgress") {
+            val title = TextView(this).apply {
+                text = "AKTİF YOLCULUK"
+                textSize = 12f
+                setTextColor(Color.rgb(25, 118, 255))
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            activeRideContainer.addView(title)
+            activeRideContainer.addView(TextView(this).apply {
+                text = "Durum: " + if (status == "accepted") "Müşteriye doğru yoldasın" else "Müşteriye ulaştın" +
+                    "\nYolcu sayısı: $passengerCount kişi" + stopSummary +
+                    "\nVarış: $destination" +
+                    (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
+                textSize = 14f
+                setTextColor(Color.rgb(24, 31, 38))
+                setPadding(0, dp(7), 0, dp(8))
+            })
         }
-        activeRideContainer.addView(title)
-        activeRideContainer.addView(TextView(this).apply {
-            text = "Durum: " + when (status) {
-                "accepted" -> "Müşteriye doğru yoldasın"
-                "arrived" -> "Müşteriye ulaştın"
-                "inProgress" -> "Yolculuk devam ediyor"
-                else -> status
-            } + "\nYolcu sayısı: $passengerCount kişi" + stopSummary +
-                "\n" + (if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki durak: $targetLabel" else "Varış: $destination") +
-                (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
-            textSize = 14f
-            setTextColor(Color.rgb(24, 31, 38))
-            setPadding(0, dp(7), 0, dp(8))
-        })
         // Numara yalnızca yolcu açıkça izin verdiyse ve bu sürücü yolculuğu kabul ettiyse alınır.
         activeCustomerPhone = ""
         (activeCallAction.parent as? View)?.visibility = View.GONE
