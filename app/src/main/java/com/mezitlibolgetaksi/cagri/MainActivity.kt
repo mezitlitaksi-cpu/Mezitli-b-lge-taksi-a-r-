@@ -169,8 +169,36 @@ class MainActivity : Activity() {
         var announcedTurn: Boolean = false
     )
 
+    private fun openIncomingRideFromIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("openIncomingRide", false) != true) return
+        val rideId = intent.getStringExtra("incomingRideId") ?: return
+        intent.removeExtra("openIncomingRide")
+        intent.removeExtra("incomingRideId")
+        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .get()
+            .addOnSuccessListener { ride ->
+                val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return@addOnSuccessListener
+                if (!ride.exists() || ride.getString("status") != "pending") return@addOnSuccessListener
+                FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+                    .addOnSuccessListener { driver ->
+                        if (driver.getBoolean("isOnline") == true &&
+                            driver.getString("approvalStatus") == "approved") {
+                            showIncomingRideDialog(ride)
+                            startIncomingRideRingtone()
+                        }
+                    }
+            }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIncomingRideFromIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openIncomingRideFromIntent(intent)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
             val selectedLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
