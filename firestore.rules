@@ -75,8 +75,14 @@ service cloud.firestore {
           "customerId", "customerName", "pickup", "destination",
           "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt",
           "phoneSharingConsent", "passengerCount", "stop1", "stop1Location",
-          "stop2", "stop2Location", "currentStopIndex"
+          "stop2", "stop2Location", "currentStopIndex", "targetDriverId"
         ])
+        && request.resource.data.targetDriverId is string
+        && driverApproved(request.resource.data.targetDriverId)
+        && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
+        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true
+        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt is timestamp
+        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt > request.time - duration.value(90, "s")
         && (!("phoneSharingConsent" in request.resource.data)
           || request.resource.data.phoneSharingConsent is bool)
         && (!("passengerCount" in request.resource.data)
@@ -106,7 +112,9 @@ service cloud.firestore {
         || resource.data.driverId == request.auth.uid
         || isAdmin()
         || (resource.data.status == "pending"
-          && driverApproved(request.auth.uid))
+          && driverApproved(request.auth.uid)
+          && (!("targetDriverId" in resource.data)
+            || resource.data.targetDriverId == request.auth.uid))
       );
       allow update: if isAdmin()
         || (signedIn()
