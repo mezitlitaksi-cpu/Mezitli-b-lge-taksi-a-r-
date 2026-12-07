@@ -590,7 +590,7 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(190), Gravity.BOTTOM).apply {
             bottomMargin = dp(84)
         }
         rideFocusDockScroll = dockScroll
@@ -672,7 +672,7 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> {
-                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(190) }
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
@@ -728,7 +728,7 @@ class MainActivity : Activity() {
                 }
                 4 -> {
                     if (activeRideId != null) {
-                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(190) }
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
@@ -2795,7 +2795,7 @@ class MainActivity : Activity() {
                 params.height = if (enabled) {
                     (resources.displayMetrics.heightPixels * 0.84f)
                         .toInt().coerceAtMost(dp(680))
-                } else dp(270)
+                } else dp(190)
                 params.bottomMargin = if (enabled) 0 else dp(84)
                 scroll.layoutParams = params
                 if (enabled) {
