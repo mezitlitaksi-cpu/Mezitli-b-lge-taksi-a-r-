@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
+    private lateinit var callTaxiButton: Button
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
@@ -537,7 +538,7 @@ class MainActivity : Activity() {
             bottomMargin = dp(7)
         })
 
-        val call = Button(this).apply {
+        callTaxiButton = Button(this).apply {
             text = textForLanguage("TAKSİ ÇAĞIR  →", "REQUEST TAXI  →", "اطلب سيارة أجرة  ←", "ВЫЗВАТЬ ТАКСИ  →", "TAXI RUFEN  →")
             textSize = 14f
             isAllCaps = false
@@ -546,7 +547,7 @@ class MainActivity : Activity() {
             background = rounded(accent, 15)
             setOnClickListener { requestTaxi() }
         }
-        dock.addView(call, LinearLayout.LayoutParams(-1, dp(51)))
+        dock.addView(callTaxiButton, LinearLayout.LayoutParams(-1, dp(51)))
 
         rideStatusLabel = label("Güvenli bağlantı hazırlanıyor...", 10f, secondary, false).apply {
             gravity = Gravity.CENTER
@@ -630,13 +631,6 @@ class MainActivity : Activity() {
             return true
         }
         dockHeader.setOnTouchListener { _, event -> handleDockSwipe(event) }
-        dockScroll.setOnTouchListener { _, event ->
-            val handled = handleDockSwipe(event)
-            // Kaydırma görünümünün kendi dokunma davranışını koru.
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
-                event.actionMasked == android.view.MotionEvent.ACTION_MOVE) false
-            else handled
-        }
 
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -755,16 +749,16 @@ class MainActivity : Activity() {
                     if (now - updatedAt > 90000L || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
                     visibleIds.add(doc.id)
                     val marker = publicDriverMarkers[doc.id] ?: Marker(mapView).apply {
-                        title = "Mersigo Taksi"
-                        snippet = "Çevrimiçi sürücü"
+                        title = ""
+                        snippet = ""
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         icon = BitmapDrawable(resources, createYellowTaxiIcon())
+                        setInfoWindow(null)
                         setOnMarkerClickListener { _, _ ->
                             selectedDriverId = doc.id
-                            rideStatusLabel.text = "Taksi seçildi. Alış ve varış noktalarını kontrol edip TAKSİ ÇAĞIR düğmesine bas."
-                            publicDriverMarkers.forEach { (id, taxi) ->
-                                taxi.snippet = if (id == doc.id) "SEÇİLDİ • Çağrı bu taksiye gönderilecek" else "Çevrimiçi sürücü"
-                            }
+                            callTaxiButton.text = "SEÇİLEN TAKSİYİ ÇAĞIR  →"
+                            rideStatusLabel.text = "Taksi seçildi. Alış ve varış noktalarını kontrol et."
+                            publicDriverMarkers.values.forEach { taxi -> taxi.closeInfoWindow() }
                             mapView.invalidate()
                             true
                         }
@@ -778,6 +772,7 @@ class MainActivity : Activity() {
                 removedIds.forEach { id ->
                     if (selectedDriverId == id) {
                         selectedDriverId = null
+                        callTaxiButton.text = "TAKSİ ÇAĞIR  →"
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
@@ -1719,7 +1714,13 @@ class MainActivity : Activity() {
                             val completedRideId = snapshot.id
                             val driverId = snapshot.getString("driverId").orEmpty()
                             if (driverId.isNotBlank()) showRideRatingPrompt(completedRideId, driverId, "driver")
-                            clearCancelledRideUi("Yolculuk tamamlandı.")
+                            val finalFare = (snapshot.get("finalFare") as? Number)?.toInt()
+                            val finalDistance = (snapshot.get("actualDistanceKm") as? Number)?.toDouble()
+                            val completedMessage = if (finalFare != null) {
+                                "Yolculuk tamamlandı. Kesin ücret: $finalFare TL" +
+                                    (if (finalDistance != null) " • Gerçek mesafe: %.2f km".format(Locale("tr", "TR"), finalDistance) else "")
+                            } else "Yolculuk tamamlandı."
+                            clearCancelledRideUi(completedMessage)
                         }
                         "cancelled" -> {
                             val cancelledBy = snapshot.getString("cancelledBy")
@@ -1886,12 +1887,15 @@ class MainActivity : Activity() {
                 textSize = 14f
                 setTextColor(Color.WHITE)
             })
-            val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
+            val stars = android.widget.RadioGroup(this).apply {
+                orientation = android.widget.RadioGroup.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
             var selectedStars = 5
             (1..5).forEach { value ->
                 stars.addView(android.widget.RadioButton(this).apply {
-                    text = "★$value"
-                    textSize = 13f
+                    text = "★"
+                    textSize = 25f
                     id = value
                     isChecked = value == 5
                     setTextColor(Color.rgb(255, 196, 45))
@@ -1966,6 +1970,7 @@ class MainActivity : Activity() {
         currentRideId = null
         currentRideStatus = null
         selectedDriverId = null
+        if (::callTaxiButton.isInitialized) callTaxiButton.text = "TAKSİ ÇAĞIR  →"
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
