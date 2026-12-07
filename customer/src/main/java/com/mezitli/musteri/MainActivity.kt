@@ -1899,6 +1899,15 @@ class MainActivity : Activity() {
             }
             stars.setOnCheckedChangeListener { _, checkedId -> if (checkedId in 1..5) selectedStars = checkedId }
             form.addView(stars)
+            val tagOptions = listOf("Dakik", "Güvenli sürüş", "Nazik", "Temiz araç", "İyi iletişim")
+            val selectedTags = mutableSetOf<String>()
+            tagOptions.forEach { tag ->
+                form.addView(android.widget.CheckBox(this).apply {
+                    text = tag
+                    setTextColor(Color.WHITE)
+                    setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
+                })
+            }
             val comment = EditText(this).apply {
                 hint = "Yorum (isteğe bağlı)"
                 setTextColor(Color.WHITE)
@@ -1921,6 +1930,7 @@ class MainActivity : Activity() {
                         "raterRole" to "passenger",
                         "rateeRole" to rateeRole,
                         "stars" to selectedStars,
+                        "tags" to selectedTags.toList(),
                         "comment" to comment.text.toString().trim().take(300),
                         "createdAt" to FieldValue.serverTimestamp()
                     )
