@@ -2019,6 +2019,7 @@ class MainActivity : Activity() {
         pendingRideListeningStartedAtMillis = System.currentTimeMillis()
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
+            .whereEqualTo("targetDriverId", driverUid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
