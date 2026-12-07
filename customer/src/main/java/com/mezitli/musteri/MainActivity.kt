@@ -606,8 +606,18 @@ class MainActivity : Activity() {
             setMargins(0, 0, 0, dp(78))
         })
 
-        // Yolcu menüsü: başlıkta veya menü penceresinin boş alanlarında aşağı/yukarı kaydır.
+        // Yolcu paneli: başlığa dokununca aç/kapat, yukarı-aşağı kaydırınca da boyutunu değiştir.
         var dockTouchStartY = 0f
+        var dockExpanded = true
+        dockHeader.minimumHeight = dp(40)
+        fun setDockExpanded(expanded: Boolean) {
+            dockExpanded = expanded
+            val params = dockScroll.layoutParams as FrameLayout.LayoutParams
+            params.height = dp(if (expanded) 365 else 76)
+            dockScroll.layoutParams = params
+            if (!expanded) dockScroll.smoothScrollTo(0, 0)
+            dockScroll.requestLayout()
+        }
         fun handleDockSwipe(event: android.view.MotionEvent): Boolean {
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -615,16 +625,10 @@ class MainActivity : Activity() {
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     val deltaY = event.rawY - dockTouchStartY
-                    val params = dockScroll.layoutParams as FrameLayout.LayoutParams
-                    if (deltaY > dp(45)) {
-                        params.height = dp(76)
-                        dockScroll.layoutParams = params
-                        dockScroll.smoothScrollTo(0, 0)
-                        dockScroll.requestLayout()
-                    } else if (deltaY < -dp(45)) {
-                        params.height = dp(365)
-                        dockScroll.layoutParams = params
-                        dockScroll.requestLayout()
+                    when {
+                        deltaY > dp(45) -> setDockExpanded(false)
+                        deltaY < -dp(45) -> setDockExpanded(true)
+                        kotlin.math.abs(deltaY) < dp(12) -> setDockExpanded(!dockExpanded)
                     }
                 }
             }
