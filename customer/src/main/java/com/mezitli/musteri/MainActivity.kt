@@ -755,11 +755,7 @@ class MainActivity : Activity() {
                         icon = BitmapDrawable(resources, createYellowTaxiIcon())
                         setInfoWindow(null)
                         setOnMarkerClickListener { _, _ ->
-                            selectedDriverId = doc.id
-                            callTaxiButton.text = "SEÇİLEN TAKSİYİ ÇAĞIR  →"
-                            rideStatusLabel.text = "Taksi seçildi. Alış ve varış noktalarını kontrol et."
-                            publicDriverMarkers.values.forEach { taxi -> taxi.closeInfoWindow() }
-                            mapView.invalidate()
+                            // Taksi simgesi yalnızca haritada konum gösterir; çağrı otomatik yönlendirilir.
                             true
                         }
                         publicDriverMarkers[doc.id] = this
@@ -773,7 +769,6 @@ class MainActivity : Activity() {
                     if (selectedDriverId == id) {
                         selectedDriverId = null
                         callTaxiButton.text = "TAKSİ ÇAĞIR  →"
-                        rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
@@ -1575,25 +1570,44 @@ class MainActivity : Activity() {
     }
 
     private fun requestTaxi() {
-        val selected = selectedDriverId
-        if (selected.isNullOrBlank()) {
-            rideStatusLabel.text = "Önce haritadaki çevrimiçi taksilerden birini seç."
+        // Yolcu haritadaki taksi simgesine dokunmak zorunda değildir.
+        // Alış konumuna en yakın, konumu güncel ve çevrimiçi sürücü otomatik seçilir.
+        val pickup = pickupLocation
+        if (pickup == null) {
+            rideStatusLabel.text = "Alış konumun belirleniyor. Konum iznini kontrol et."
+            getMyLocation()
             return
         }
-        rideStatusLabel.text = "Seçtiğin taksinin çevrimiçi olduğu kontrol ediliyor..."
-        FirebaseFirestore.getInstance().collection("publicDriverLocations").document(selected).get()
-            .addOnSuccessListener { driver ->
-                val updatedAt = driver.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
-                val isFresh = System.currentTimeMillis() - updatedAt <= 90000L
-                if (!driver.exists() || driver.getBoolean("isOnline") != true || !isFresh) {
-                    selectedDriverId = null
-                    rideStatusLabel.text = "Seçtiğin taksi artık çevrimiçi değil. Haritadan başka taksi seç."
+        if (currentRideId != null) {
+            rideStatusLabel.text = "Zaten açık bir taksi çağrın var."
+            return
+        }
+        rideStatusLabel.text = "Alış konumuna en yakın çevrimiçi taksi aranıyor..."
+        FirebaseFirestore.getInstance().collection("publicDriverLocations")
+            .whereEqualTo("isOnline", true)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val now = System.currentTimeMillis()
+                val nearestDriverId = snapshot.documents.mapNotNull { driver ->
+                    val updatedAt = driver.getTimestamp("updatedAt")?.toDate()?.time ?: return@mapNotNull null
+                    if (now - updatedAt > 90000L || updatedAt > now + 30000L) return@mapNotNull null
+                    val lat = (driver.get("latitude") as? Number)?.toDouble() ?: return@mapNotNull null
+                    val lon = (driver.get("longitude") as? Number)?.toDouble() ?: return@mapNotNull null
+                    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+                    val distance = FloatArray(1)
+                    Location.distanceBetween(pickup.latitude, pickup.longitude, lat, lon, distance)
+                    driver.id to distance[0]
+                }.minByOrNull { it.second }?.first
+
+                if (nearestDriverId == null) {
+                    rideStatusLabel.text = "Şu anda konumu güncel çevrimiçi taksi bulunamadı. Biraz sonra tekrar dene."
                     return@addOnSuccessListener
                 }
-                createTaxiRequest(selected)
+                selectedDriverId = nearestDriverId
+                createTaxiRequest(nearestDriverId)
             }
-            .addOnFailureListener {
-                rideStatusLabel.text = "Taksi durumu doğrulanamadı. Bağlantını kontrol et."
+            .addOnFailureListener { error ->
+                rideStatusLabel.text = "Çevrimiçi taksiler kontrol edilemedi: ${error.localizedMessage}"
             }
     }
 
