@@ -241,10 +241,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
         }
-        brandText.addView(label("Mersigo Yolcu", 18f, ink, true))
-        brandText.addView(label("MERSIGO  •  7/24", 10f, secondary, true).apply {
-            letterSpacing = .10f
-            setPadding(0, dp(2), 0, 0)
+        brandText.addView(label("MERSIGO", 20f, Color.RED, true).apply {
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            letterSpacing = .08f
         })
         topBar.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         val mapThemeButton = Button(this).apply {
