@@ -583,8 +583,10 @@ class MainActivity : Activity() {
         mesajGonder.visibility = View.GONE
 
         val dockScroll = ScrollView(this).apply {
-            isFillViewport = false
+            isFillViewport = true
             clipToPadding = false
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
@@ -598,6 +600,8 @@ class MainActivity : Activity() {
         var dockExpanded = true
         var dockTouchStartY = 0f
         fun setDockExpanded(expanded: Boolean) {
+            // Aktif yolculukta işlem kartı daraltılamaz; sonlandır/iptal kontrolleri açık kalır.
+            if (rideFocusModeActive) return
             if (dockExpanded == expanded) return
             dockExpanded = expanded
             val startHeight = dockScroll.layoutParams.height
@@ -614,6 +618,7 @@ class MainActivity : Activity() {
         }
         dockHeader.contentDescription = "Paneli aşağı kaydırarak gizle, yukarı kaydırarak aç"
         dockHeader.setOnTouchListener { _, event ->
+            if (rideFocusModeActive) return@setOnTouchListener true
             when (event.action) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     dockTouchStartY = event.rawY
@@ -631,6 +636,7 @@ class MainActivity : Activity() {
             }
         }
         handle.setOnTouchListener { _, event ->
+            if (rideFocusModeActive) return@setOnTouchListener true
             when (event.action) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     dockTouchStartY = event.rawY
@@ -2756,8 +2762,8 @@ class MainActivity : Activity() {
                 // Yolculuk ekranında panel sabit 300dp kalırsa sonlandır/iptal
                 // düğmeleri ekranın altında kesiliyor. Ekran yüksekliğine göre büyüt.
                 params.height = if (enabled) {
-                    (resources.displayMetrics.heightPixels * 0.58f)
-                        .toInt().coerceAtMost(dp(520)).coerceAtLeast(dp(360))
+                    (resources.displayMetrics.heightPixels * 0.84f)
+                        .toInt().coerceAtMost(dp(680))
                 } else dp(270)
                 params.bottomMargin = if (enabled) 0 else dp(84)
                 scroll.layoutParams = params
