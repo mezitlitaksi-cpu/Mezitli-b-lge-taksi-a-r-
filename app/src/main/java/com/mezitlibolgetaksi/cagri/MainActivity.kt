@@ -920,52 +920,155 @@ class MainActivity : Activity() {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
             .collection("ratings").document(uid)
-        // Okuma hatası puanlama penceresinin açılmasını engellemesin.
         ratingRef.get().addOnCompleteListener { task ->
             if (task.isSuccessful && task.result?.exists() == true) return@addOnCompleteListener
-            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
-            form.addView(TextView(this).apply {
-                text = "Yolcuyu 1 ile 5 yıldız arasında değerlendir."
-                textSize = 14f
-                setTextColor(Color.WHITE)
-            })
-            val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL; gravity = Gravity.CENTER }
-            var selectedStars = 5
-            (1..5).forEach { value ->
-                stars.addView(android.widget.RadioButton(this).apply {
-                    text = "★"; textSize = 25f; id = value; isChecked = value == 5
-                    setTextColor(Color.rgb(255, 196, 45))
-                })
+
+            val accent = Color.rgb(255, 196, 45)
+            val surface = Color.rgb(16, 27, 43)
+            val tile = Color.rgb(29, 42, 60)
+            val softText = Color.rgb(210, 222, 238)
+            val form = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(16), dp(18), dp(12))
+                background = rounded(surface, 20)
             }
-            stars.setOnCheckedChangeListener { _, checkedId -> if (checkedId in 1..5) selectedStars = checkedId }
-            form.addView(stars)
-            val tagOptions = listOf("Dakik", "Nazik", "İyi iletişim", "Bekleme noktasında hazır", "Kurallara uygun")
-            val selectedTags = mutableSetOf<String>()
-            tagOptions.forEach { tag -> form.addView(android.widget.CheckBox(this).apply {
-                text = tag; setTextColor(Color.WHITE)
-                setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
-            }) }
-            val comment = EditText(this).apply { hint = "Yorum (isteğe bağlı)"; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); maxLines = 3 }
-            form.addView(comment)
-            val dialog = android.app.AlertDialog.Builder(this).setTitle("Yolculuğu değerlendir")
-                .setView(form).setNegativeButton("ŞİMDİ DEĞİL", null).setPositiveButton("PUANI GÖNDER", null).create()
-            dialog.setOnShowListener {
-                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val sendButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
-                    sendButton.isEnabled = false
-                    val data = hashMapOf<String, Any>(
-                        "raterId" to uid, "rateeId" to rateeId, "raterRole" to "driver", "rateeRole" to rateeRole,
-                        "stars" to selectedStars, "tags" to selectedTags.toList(),
-                        "comment" to comment.text.toString().trim().take(300), "createdAt" to FieldValue.serverTimestamp()
-                    )
-                    ratingRef.set(data).addOnSuccessListener {
-                        dialog.dismiss()
-                        firebaseStatus.text = "Değerlendirmen kaydedildi."
-                    }.addOnFailureListener { error ->
-                        sendButton.isEnabled = true
-                        firebaseStatus.text = "Puan kaydedilemedi: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
+            form.addView(TextView(this).apply {
+                text = "YOLCULUK DEĞERLENDİRMESİ"
+                textSize = 10f
+                letterSpacing = .14f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(accent)
+            })
+            form.addView(TextView(this).apply {
+                text = "Yolcunu değerlendir ⭐"
+                textSize = 21f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(5), 0, dp(3))
+            })
+            form.addView(TextView(this).apply {
+                text = "Yolcu deneyimini 1–5 yıldız arasında puanla.\nGörüşün diğer kullanıcıların doğru seçim yapmasına yardımcı olur."
+                textSize = 12f
+                setTextColor(softText)
+                setPadding(0, 0, 0, dp(12))
+            })
+            form.addView(TextView(this).apply {
+                text = "PUANIN"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(softText)
+                setPadding(0, dp(3), 0, dp(5))
+            })
+
+            var selectedStars = 5
+            val starRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(7), dp(5), dp(7))
+                background = rounded(tile, 14)
+            }
+            val starViews = mutableListOf<TextView>()
+            fun refreshStars() {
+                starViews.forEachIndexed { index, view ->
+                    val active = index < selectedStars
+                    view.setTextColor(if (active) accent else Color.rgb(111, 128, 150))
+                    view.background = rounded(if (index + 1 == selectedStars) Color.rgb(67, 57, 31) else Color.TRANSPARENT, 10)
+                }
+            }
+            (1..5).forEach { value ->
+                val star = TextView(this).apply {
+                    text = "★"
+                    textSize = 29f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(3), dp(8), dp(3))
+                    contentDescription = "$value yıldız"
+                    setOnClickListener {
+                        selectedStars = value
+                        refreshStars()
                     }
                 }
+                starViews.add(star)
+                starRow.addView(star, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            form.addView(starRow)
+            refreshStars()
+
+            form.addView(TextView(this).apply {
+                text = "Neyi beğendin? (İsteğe bağlı)"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(14), 0, dp(7))
+            })
+            val tagOptions = listOf("Dakik", "Nazik", "İyi iletişim", "Bekleme noktasında hazır", "Kurallara uygun")
+            val selectedTags = mutableSetOf<String>()
+            tagOptions.forEach { tag ->
+                val check = android.widget.CheckBox(this).apply {
+                    text = tag
+                    textSize = 14f
+                    minHeight = dp(48)
+                    setTextColor(Color.WHITE)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
+                    background = rounded(tile, 12)
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selectedTags.add(tag) else selectedTags.remove(tag)
+                    }
+                }
+                form.addView(check, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+
+            form.addView(TextView(this).apply {
+                text = "EK NOT"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(softText)
+                setPadding(0, dp(9), 0, dp(5))
+            })
+            val comment = EditText(this).apply {
+                hint = "Yorumunu yazabilirsin (isteğe bağlı)"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.rgb(157, 171, 190))
+                maxLines = 3
+                minLines = 2
+                gravity = Gravity.TOP
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = rounded(tile, 12)
+            }
+            form.addView(comment, LinearLayout.LayoutParams(-1, -2))
+
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setView(form)
+                .setNegativeButton("ŞİMDİ DEĞİL", null)
+                .setPositiveButton("PUANI GÖNDER", null)
+                .create()
+            dialog.setOnShowListener {
+                dialog.window?.setBackgroundDrawable(rounded(surface, 22))
+                dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                    setTextColor(accent)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setOnClickListener {
+                        isEnabled = false
+                        val data = hashMapOf<String, Any>(
+                            "raterId" to uid, "rateeId" to rateeId, "raterRole" to "driver", "rateeRole" to rateeRole,
+                            "stars" to selectedStars, "tags" to selectedTags.toList(),
+                            "comment" to comment.text.toString().trim().take(300),
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                        ratingRef.set(data).addOnSuccessListener {
+                            dialog.dismiss()
+                            firebaseStatus.text = "Değerlendirmen kaydedildi."
+                        }.addOnFailureListener { error ->
+                            isEnabled = true
+                            firebaseStatus.text = "Puan kaydedilemedi: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
+                        }
+                    }
+                }
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(softText)
             }
             dialog.show()
         }
