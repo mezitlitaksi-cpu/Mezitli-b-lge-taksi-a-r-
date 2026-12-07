@@ -2049,16 +2049,52 @@ class MainActivity : Activity() {
                         gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(MATCH, dp(22)))
                     acceptCard.addView(TextView(this).apply {
-                        text = "Yolculuğu kabul etmek için kaydırın"
+                        text = "Yeni yolculuk talebi"
                         textSize = 12f
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setTextColor(Color.rgb(225, 232, 240))
                         gravity = Gravity.CENTER
-                        setPadding(0, 0, 0, dp(7))
+                        setPadding(0, 0, 0, dp(2))
                     }, LinearLayout.LayoutParams(MATCH, WRAP))
                     ridesContainer.addView(acceptCard, genislik(MATCH, WRAP, dp(10)))
-                    addSwipeAction(acceptCard, "KABUL ET", Color.rgb(0, 157, 145)) {
-                        acceptRide(ride.reference)
+
+                    // Kabul düğmesi kaydırma alanından ayrı, parlak ve doğrudan dokunulabilir.
+                    val acceptButton = TextView(this).apply {
+                        text = "✦  KABUL ET  ✦"
+                        gravity = Gravity.CENTER
+                        textSize = 17f
+                        letterSpacing = .08f
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(Color.rgb(10, 35, 28))
+                        setPadding(dp(12), 0, dp(12), 0)
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.LEFT_RIGHT,
+                            intArrayOf(Color.rgb(255, 218, 76), Color.rgb(255, 178, 35), Color.rgb(255, 218, 76))
+                        ).apply {
+                            cornerRadius = dp(17).toFloat()
+                            setStroke(dp(2), Color.rgb(255, 239, 160))
+                        }
+                        elevation = dp(12).toFloat()
+                        setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.rgb(255, 190, 45))
+                        isClickable = true
+                        isFocusable = true
+                        contentDescription = "Yolculuğu kabul et"
+                        setOnClickListener {
+                            isEnabled = false
+                            alpha = 0.75f
+                            acceptRide(ride.reference)
+                            postDelayed({
+                                isEnabled = true
+                                alpha = 1f
+                            }, 1800L)
+                        }
+                    }
+                    ridesContainer.addView(acceptButton, genislik(MATCH, dp(58), dp(9)))
+                    android.animation.ObjectAnimator.ofFloat(acceptButton, View.ALPHA, 1f, 0.78f, 1f).apply {
+                        duration = 900L
+                        repeatCount = android.animation.ValueAnimator.INFINITE
+                        repeatMode = android.animation.ValueAnimator.REVERSE
+                        start()
                     }
 
                     val reject = Button(this).apply {
