@@ -270,7 +270,7 @@ class MainActivity : Activity() {
             minWidth = 0
             setPadding(0, 0, 0, 0)
             isAllCaps = false
-            setTextColor(ink)
+            setTextColor(Color.rgb(220, 38, 48))
             background = rounded(field, 13)
             setOnClickListener { showLanguagePicker() }
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
