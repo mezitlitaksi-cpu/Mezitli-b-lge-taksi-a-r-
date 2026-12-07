@@ -1617,24 +1617,38 @@ class MainActivity : Activity() {
         }
     }
 
-    // Publish the driver's current GPS fix to the active ride document.
-    // The customer map listens to this exact field on rideRequests.
+    // Publish the driver's current GPS fix. During an active ride, calculate each
+    // accepted segment from consecutive fixes and persist the cumulative distance.
     private fun sendDriverLocationToRide(rideId: String, location: Location) {
-        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
-            .update(
-                mapOf(
-                    "driverLocation" to mapOf(
-                        "latitude" to location.latitude,
-                        "longitude" to location.longitude
-                    ),
-                    "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
-                )
+        val db = FirebaseFirestore.getInstance()
+        val rideRef = db.collection("rideRequests").document(rideId)
+        db.runTransaction { transaction ->
+            val ride = transaction.get(rideRef)
+            val updates = hashMapOf<String, Any>(
+                "driverLocation" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
+                "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
             )
-            .addOnFailureListener { error ->
-                runOnUiThread {
-                    firebaseStatus.text = "Müşteri haritasına konum gönderilemedi: ${error.localizedMessage}"
+            if (ride.getString("status") == "inProgress") {
+                val previous = ride.get("driverLocation") as? Map<*, *>
+                val oldLat = (previous?.get("latitude") as? Number)?.toDouble()
+                val oldLon = (previous?.get("longitude") as? Number)?.toDouble()
+                var segmentMeters = 0.0
+                if (oldLat != null && oldLon != null && location.hasAccuracy() && location.accuracy <= 40f) {
+                    val result = FloatArray(1)
+                    Location.distanceBetween(oldLat, oldLon, location.latitude, location.longitude, result)
+                    val candidate = result[0].toDouble()
+                    if (candidate in 2.0..150.0) segmentMeters = candidate
                 }
+                val previousTotal = (ride.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0
+                updates["routeDistanceMeters"] = previousTotal + segmentMeters
             }
+            transaction.update(rideRef, updates)
+            null
+        }.addOnFailureListener { error ->
+            runOnUiThread {
+                firebaseStatus.text = "Müşteri haritasına konum/mesafe gönderilemedi: ${error.localizedMessage}"
+            }
+        }
     }
 
     private fun publishPublicDriverLocation(location: Location) {
@@ -2663,9 +2677,16 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
                     return@addSwipeAction
                 }
-                rideRef.update(
-                    mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
-                ).addOnSuccessListener {
+                val startFields = mutableMapOf<String, Any>(
+                    "status" to "inProgress",
+                    "startedAt" to FieldValue.serverTimestamp(),
+                    "routeDistanceMeters" to 0.0
+                )
+                lastDriverLocation?.let { fix ->
+                    startFields["driverLocation"] = mapOf("latitude" to fix.latitude, "longitude" to fix.longitude)
+                    startFields["driverLocationUpdatedAt"] = FieldValue.serverTimestamp()
+                }
+                rideRef.update(startFields).addOnSuccessListener {
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
                     } else {
@@ -2712,7 +2733,13 @@ class MainActivity : Activity() {
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
                 addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val actualDistanceKm = ((snapshot.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0) / 1000.0
+                if (actualDistanceKm < 0.05) {
+                    firebaseStatus.text = "Gerçek GPS mesafesi henüz oluşmadı. Konum bağlantısı geldikten sonra tekrar dene."
+                    return@addSwipeAction
+                }
+                val finalFare = if (actualDistanceKm <= 3.0) 230 else kotlin.math.ceil(50.0 + actualDistanceKm * 60.0).toInt()
+                val fareText = "%,d ₺".format(Locale("tr", "TR"), finalFare)
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -2767,7 +2794,13 @@ class MainActivity : Activity() {
                     .setPositiveButton("✓  ONAYLA") { _, _ ->
                         firebaseStatus.text = "Yolculuk sonlandırılıyor..."
                         rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                            mapOf(
+                                "status" to "completed",
+                                "completedAt" to FieldValue.serverTimestamp(),
+                                "actualDistanceKm" to actualDistanceKm,
+                                "finalFare" to finalFare,
+                                "estimatedFare" to finalFare
+                            )
                         ).addOnSuccessListener {
                             firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: $fareText"
                         }.addOnFailureListener { error ->
