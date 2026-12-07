@@ -196,7 +196,7 @@ class MainActivity : Activity() {
         }
         applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
-        locationOverlay.setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
+        locationOverlay.setDirectionArrow(createRedDirectionArrow(), createRedDirectionArrow())
         mapView.overlays.add(0, object : Overlay() {
             private val shade = Paint().apply { color = Color.argb(105, 10, 16, 24) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
@@ -1903,7 +1903,7 @@ class MainActivity : Activity() {
                     }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(0, 166, 155)
+                        outlinePaint.color = Color.rgb(25, 118, 255)
                         outlinePaint.strokeWidth = dp(6).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
@@ -1933,7 +1933,7 @@ class MainActivity : Activity() {
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
             newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            newMarker.icon = BitmapDrawable(resources, createBlueDirectionArrow())
+            newMarker.icon = BitmapDrawable(resources, createRedDirectionArrow())
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
@@ -2025,8 +2025,8 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // High-contrast blue navigation arrow, clearly visible on the light OSM map.
-    private fun createBlueDirectionArrow(): Bitmap {
+    // High-contrast red navigation arrow, clearly visible on the light OSM map.
+    private fun createRedDirectionArrow(): Bitmap {
         val size = dp(60)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -2048,7 +2048,7 @@ class MainActivity : Activity() {
             strokeJoin = Paint.Join.ROUND
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(25, 118, 255)
+            color = Color.rgb(220, 38, 38)
             style = Paint.Style.FILL
         }
         canvas.drawPath(arrow, outline)
