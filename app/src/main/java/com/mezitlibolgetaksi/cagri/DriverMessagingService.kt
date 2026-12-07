@@ -11,11 +11,13 @@ import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.util.concurrent.TimeUnit
 
 class DriverMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -31,80 +33,74 @@ class DriverMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+
+        // Firestore doğrulaması asenkron sürerken FCM servisinin erken kapanmasını
+        // önle. goAsync() sonucu bütün kontroller bitince mutlaka tamamlanır.
+        val pendingResult = goAsync()
+        Thread({
+            try {
+                handleIncomingMessage(message)
+            } catch (_: Exception) {
+                message.data["rideId"]?.let { rideId ->
+                    getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }, "mersigo-driver-fcm").start()
+    }
+
+    private fun handleIncomingMessage(message: RemoteMessage) {
         val rideId = message.data["rideId"] ?: return
+        val manager = getSystemService(NotificationManager::class.java)
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: run {
-            getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+            manager.cancel(rideId.hashCode())
             return
         }
 
-        // FCM may have been queued while the driver was online and delivered
-        // after they switched offline. Re-check the driver's live Firestore
-        // status before showing ANY ride-related alert.
-        FirebaseFirestore.getInstance().collection("drivers").document(uid)
-            .get()
-            .addOnSuccessListener { driver ->
-                val manager = getSystemService(NotificationManager::class.java)
-                if (!driver.exists() ||
-                    driver.getBoolean("isOnline") != true ||
-                    driver.getString("approvalStatus") != "approved") {
-                    manager.cancel(rideId.hashCode())
-                    return@addOnSuccessListener
-                }
+        val drivers = FirebaseFirestore.getInstance().collection("drivers")
+        val driverRef = drivers.document(uid)
 
-                if (message.data["action"] == "cancelRide") {
-                    // Re-read online status immediately before showing any alert.
-                    FirebaseFirestore.getInstance().collection("drivers").document(uid)
-                        .get()
-                        .addOnSuccessListener { latestDriver ->
-                            if (latestDriver.getBoolean("isOnline") == true &&
-                                latestDriver.getString("approvalStatus") == "approved") {
-                                manager.cancel(rideId.hashCode())
-                                showRideNotification(
-                                    "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
-                                    "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
-                                    rideId
-                                )
-                            } else {
-                                manager.cancel(rideId.hashCode())
-                            }
-                        }
-                        .addOnFailureListener { manager.cancel(rideId.hashCode()) }
-                    return@addOnSuccessListener
-                }
+        // FCM, sürücü çevrimdışına geçtikten sonra ulaşmış olabilir.
+        val driver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
+        if (!driver.exists() ||
+            driver.getBoolean("isOnline") != true ||
+            driver.getString("approvalStatus") != "approved") {
+            manager.cancel(rideId.hashCode())
+            return
+        }
 
-                val title = message.data["title"] ?: "Yeni taksi çağrısı"
-                val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
+        if (message.data["action"] == "cancelRide") {
+            manager.cancel(rideId.hashCode())
+            showRideNotification(
+                "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
+                "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
+                rideId
+            )
+            return
+        }
 
-                // FCM delivery may be delayed. Confirm the ride is still pending,
-                // then re-read online status immediately before showing the alert.
-                FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
-                    .get()
-                    .addOnSuccessListener { ride ->
-                        if (!ride.exists() || ride.getString("status") != "pending") {
-                            manager.cancel(rideId.hashCode())
-                            return@addOnSuccessListener
-                        }
-                        FirebaseFirestore.getInstance().collection("drivers").document(uid)
-                            .get()
-                            .addOnSuccessListener { latestDriver ->
-                                if (latestDriver.getBoolean("isOnline") == true &&
-                                    latestDriver.getString("approvalStatus") == "approved") {
-                                    showRideNotification(title, body, rideId)
-                                } else {
-                                    manager.cancel(rideId.hashCode())
-                                }
-                            }
-                            .addOnFailureListener { manager.cancel(rideId.hashCode()) }
-                    }
-                    .addOnFailureListener {
-                        // If status cannot be verified, never show a possibly stale call.
-                        manager.cancel(rideId.hashCode())
-                    }
-            }
-            .addOnFailureListener {
-                // If online status cannot be verified, suppress the notification.
-                getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
-            }
+        // Bildirimi göstermeden önce çağrının hâlâ beklemede olduğunu doğrula.
+        val ride = Tasks.await(
+            FirebaseFirestore.getInstance().collection("rideRequests").document(rideId).get(),
+            4,
+            TimeUnit.SECONDS
+        )
+        if (!ride.exists() || ride.getString("status") != "pending") {
+            manager.cancel(rideId.hashCode())
+            return
+        }
+
+        // Son kontrolde sürücünün çevrimiçi ve onaylı kalmış olması gerekir.
+        val latestDriver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
+        if (latestDriver.getBoolean("isOnline") == true &&
+            latestDriver.getString("approvalStatus") == "approved") {
+            val title = message.data["title"] ?: "Yeni taksi çağrısı"
+            val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
+            showRideNotification(title, body, rideId)
+        } else {
+            manager.cancel(rideId.hashCode())
+        }
     }
 
     private fun showRideNotification(title: String, body: String, rideId: String?) {
@@ -141,7 +137,9 @@ class DriverMessagingService : FirebaseMessagingService() {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(0xFFFFB52E.toInt())
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(openApp)
