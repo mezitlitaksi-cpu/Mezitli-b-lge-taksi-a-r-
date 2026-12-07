@@ -660,9 +660,7 @@ class MainActivity : Activity() {
         }
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM))
         setContentView(root)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this) &&
-            !getSharedPreferences("floating_bubble", MODE_PRIVATE).getBoolean("asked", false)) {
-            getSharedPreferences("floating_bubble", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("Sürücü baloncuğu")
                 .setMessage("Sürücü uygulamasını diğer uygulamaların üzerinde küçük bir baloncuk olarak göstermek için izin verin.")
@@ -1192,6 +1190,7 @@ class MainActivity : Activity() {
                     if (hasLocationPermission()) startDriverLocationUpdates()
                 } else {
                     presenceRef?.removeValue()
+                    clearPublicDriverLocation()
                     stopDriverLocationUpdates()
                 }
             }
@@ -1340,6 +1339,7 @@ class MainActivity : Activity() {
                         "locationUpdatedAt" to FieldValue.serverTimestamp()
                     )
                 )
+                publishPublicDriverLocation(location)
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, location)
                     checkPickupArrivalProximity(rideId, location)
@@ -1381,6 +1381,7 @@ class MainActivity : Activity() {
             val last = listOfNotNull(lastGps, lastNetwork).maxByOrNull { it.time }
             if (last != null) {
                 lastDriverLocation = last
+                publishPublicDriverLocation(last)
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, last)
@@ -1417,6 +1418,24 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun publishPublicDriverLocation(location: Location) {
+        val uid = driverUid ?: return
+        FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid)
+            .set(mapOf(
+                "isOnline" to true,
+                "latitude" to location.latitude,
+                "longitude" to location.longitude,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Yolcu haritasına konum gönderilemedi: " + error.localizedMessage
+            }
+    }
+
+    private fun clearPublicDriverLocation() {
+        val uid = driverUid ?: return
+        FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid).delete()
+    }
     private fun stopDriverLocationUpdates() {
         val listener = locationListener ?: return
         try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
@@ -1437,7 +1456,7 @@ class MainActivity : Activity() {
             description = "Yeni taksi çağrılarında sesli ve titreşimli uyarı"
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
-            setSound(null, null)
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), audioAttributes)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         val cancellationAudioAttributes = AudioAttributes.Builder()
@@ -2983,6 +3002,14 @@ class MainActivity : Activity() {
         data: Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 704) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+                startFloatingBubbleService()
+                firebaseStatus.text = "Sürücü baloncuğu izni verildi."
+            } else {
+                firebaseStatus.text = "Baloncuk için diğer uygulamaların üzerinde gösterme izni gerekli."
+            }
+        }
         if (requestCode == 202) {
             durum.text = if (resultCode == RESULT_OK)
                 "Varsayılan telefon seçildi"
@@ -3062,6 +3089,7 @@ class MainActivity : Activity() {
                     .update("isOnline", false)
             }
             presenceRef?.removeValue()
+            clearPublicDriverLocation()
             driverOnline = false
         }
         CallState.onChanged = null
@@ -3078,7 +3106,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v3"
+        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v4"
         private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v3"
         private const val ROUTE_UPDATED_CHANNEL_ID = "mezitli_route_updated_sound_v1"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
