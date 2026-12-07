@@ -235,7 +235,7 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             clipChildren = true
             clipToPadding = true
             background = rounded(surface, 18)
@@ -250,14 +250,14 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "Sürücü profil fotoğrafı"
         }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(40), dp(40)))
+        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(46), dp(46)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Vertigo Sürücü", "Vertigo Driver", "Vertigo سائق", "Vertigo Водитель", "Vertigo Fahrer"), 14f, ink, true))
-        brand.addView(text(languageText("SÜRÜCÜ UYGULAMASI", "DRIVER APP", "تطبيق السائق", "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ", "FAHRER-APP"), 8f, secondary, true).apply {
+        brand.addView(text(languageText("Mersigo Sürücü", "Mersigo Driver", "Mersigo سائق", "Mersigo Водитель", "Mersigo Fahrer"), 17f, ink, true))
+        brand.addView(text(languageText("MERSIGO SÜRÜCÜ UYGULAMASI", "MERSIGO DRIVER APP", "تطبيق سائق ميرسيغو", "ПРИЛОЖЕНИЕ MERSIGO", "MERSIGO FAHRER-APP"), 9f, secondary, true).apply {
             letterSpacing = .07f
             includeFontPadding = false
             setPadding(0, dp(2), 0, 0)
@@ -305,8 +305,8 @@ class MainActivity : Activity() {
             setOnClickListener { toggleDriverOnline() }
         }
         topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(122), dp(44)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(60), Gravity.TOP).apply {
-            setMargins(dp(11), dp(10), dp(11), 0)
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
+            setMargins(dp(6), dp(9), dp(6), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
