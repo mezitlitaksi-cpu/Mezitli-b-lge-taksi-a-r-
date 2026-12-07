@@ -2981,10 +2981,8 @@ class MainActivity : Activity() {
                 if (!hasTwoStops || currentStopIndex >= 2) {
                 addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105), completionThreshold = 55) {
                 val actualDistanceKm = ((snapshot.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0) / 1000.0
-                if (actualDistanceKm < 0.05) {
-                    firebaseStatus.text = "Gerçek GPS mesafesi henüz oluşmadı. Konum bağlantısı geldikten sonra tekrar dene."
-                    return@addSwipeAction
-                }
+                // GPS mesafesi eksik olsa da yolculuk sonlandırılabilsin.
+                // Mesafe 3 km veya altındaysa mevcut minimum ücret uygulanır.
                 val finalFare = if (actualDistanceKm <= 3.0) 230 else kotlin.math.ceil(50.0 + actualDistanceKm * 60.0).toInt()
                 val fareText = "%,d ₺".format(Locale("tr", "TR"), finalFare)
                 val turquoise = Color.rgb(0, 177, 181)
