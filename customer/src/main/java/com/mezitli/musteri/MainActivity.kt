@@ -651,38 +651,44 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
-                1 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("Tamam", null).show()
+                1 -> showPremiumMenuDialog(
+                    "Ücret tarifesi",
+                    "AÇILIŞ ÜCRETİ     50 TL\\n\\nKİLOMETRE ÜCRETİ     60 TL\\n\\nMİNİMUM ÜCRET     230 TL\\n3 km'ye kadar geçerlidir.\\n\\nKesin ücret, seçilen yolculuk rotasına göre hesaplanır."
+                )
                 2 -> {
                     val prefs = getSharedPreferences("mersigo_favorites", MODE_PRIVATE)
                     val saved = prefs.getStringSet("destinations", emptySet())?.toList()?.sorted().orEmpty()
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Favori adresler")
-                    if (saved.isEmpty()) dialog.setMessage("Henüz favori adresin yok.")
-                    else dialog.setItems(saved.toTypedArray()) { _, which ->
-                        val address = saved[which]
-                        settingDestinationProgrammatically = true
-                        destination.setText(address)
-                        settingDestinationProgrammatically = false
-                        searchDestinationAddresses(address)
-                    }
-                    dialog.setNeutralButton("Seçili adresi kaydet") { _, _ ->
-                        val address = destination.text.toString().trim()
-                        if (address.length >= 3) {
-                            prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
-                            Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
-                        } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
-                    }.setPositiveButton("Kapat", null).show()
+                    showPremiumMenuChoices(
+                        "Favori adresler",
+                        "Kaydettiğin adreslerden birine dokunarak varış noktası olarak seçebilirsin.",
+                        saved,
+                        onSelected = { which ->
+                            val address = saved[which]
+                            settingDestinationProgrammatically = true
+                            destination.setText(address)
+                            settingDestinationProgrammatically = false
+                            searchDestinationAddresses(address)
+                        },
+                        positiveLabel = "SEÇİLİ ADRESİ KAYDET",
+                        onPositive = {
+                            val address = destination.text.toString().trim()
+                            if (address.length >= 3) {
+                                prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
+                                Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                            } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
+                        }
+                    )
                 }
                 3 -> {
                     val uid = FirebaseAuth.getInstance().currentUser?.uid
-                    val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
-                        .setPositiveButton("Kapat", null)
-                    if (uid != null) dialog.setNeutralButton("Bilgileri düzenle") { _, _ ->
-                        showPassengerRegistration(uid, customerName, customerPhone)
-                    }
-                    dialog.show()
+                    val message = "AD SOYAD\\n${customerName.ifBlank { "Henüz girilmedi" }}\\n\\nTELEFON\\n${customerPhone.ifBlank { "Henüz girilmedi" }}"
+                    showPremiumMenuDialog(
+                        "Hesabım",
+                        message,
+                        positiveLabel = "KAPAT",
+                        neutralLabel = if (uid != null) "BİLGİLERİ DÜZENLE" else null,
+                        onNeutral = if (uid != null) ({ showPassengerRegistration(uid, customerName, customerPhone) }) else null
+                    )
                 }
                 4 -> {
                     val status = when (currentRideStatus) {
@@ -694,8 +700,7 @@ class MainActivity : Activity() {
                         "cancelled" -> "Yolculuk iptal edildi."
                         else -> "Şu anda aktif yolculuğun yok."
                     }
-                    android.app.AlertDialog.Builder(this).setTitle("Yolculuklarım")
-                        .setMessage(status).setPositiveButton("Kapat", null).show()
+                    showPremiumMenuDialog("Yolculuklarım", status)
                 }
             }
         }
@@ -2408,6 +2413,130 @@ class MainActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+
+    private fun showPremiumMenuDialog(
+        title: String,
+        message: String,
+        positiveLabel: String = "KAPAT",
+        neutralLabel: String? = null,
+        onNeutral: (() -> Unit)? = null
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val softText = Color.rgb(207, 220, 237)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "MERSIGO  •  UYGULAMA MENÜSÜ"
+            textSize = 10f
+            letterSpacing = .16f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(13))
+        })
+        panel.addView(TextView(this).apply {
+            text = message
+            textSize = 15f
+            setLineSpacing(dp(5).toFloat(), 1.0f)
+            setTextColor(softText)
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(15).toFloat() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null)
+            .apply { if (neutralLabel != null && onNeutral != null) setNeutralButton(neutralLabel, null) }
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.apply {
+                setTextColor(softText); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onNeutral?.invoke() }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPremiumMenuChoices(
+        title: String,
+        subtitle: String,
+        items: List<String>,
+        onSelected: (Int) -> Unit,
+        positiveLabel: String,
+        onPositive: () -> Unit
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "MERSIGO  •  KAYITLI KONUM"
+            textSize = 10f; letterSpacing = .14f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title; textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            setPadding(0, dp(6), 0, dp(3))
+        })
+        panel.addView(TextView(this).apply {
+            text = subtitle; textSize = 13f
+            setTextColor(Color.rgb(207, 220, 237)); setPadding(0, 0, 0, dp(12))
+        })
+        if (items.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "♡\\nHenüz kayıtlı konum bulunmuyor."
+                textSize = 14f; gravity = Gravity.CENTER
+                setTextColor(Color.rgb(207, 220, 237))
+                setPadding(dp(12), dp(22), dp(12), dp(22))
+                background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(14).toFloat() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            val scroll = android.widget.ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            items.forEachIndexed { index, item ->
+                list.addView(TextView(this).apply {
+                    text = "⌖   $item"; textSize = 14f; minHeight = dp(52)
+                    gravity = Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(13).toFloat() }
+                    setOnClickListener { onSelected(index) }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+            scroll.addView(list)
+            panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(230)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null).setNegativeButton("KAPAT", null).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onPositive() }
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.rgb(207, 220, 237))
+        }
+        dialog.show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
