@@ -152,6 +152,11 @@ class MainActivity : Activity() {
     private var rideFocusDock: LinearLayout? = null
     private var rideFocusDockScroll: ScrollView? = null
     private var rideFocusBottomBar: View? = null
+    private var rideDestinationPanel: LinearLayout? = null
+    private var rideDestinationAddress: TextView? = null
+    private var rideDestinationSubline: TextView? = null
+    private var rideDestinationArrow: TextView? = null
+    private var rideDestinationExpanded = false
 
     private val lacivert = Color.rgb(12, 16, 22)
     private val sari = Color.rgb(246, 190, 79)
@@ -339,6 +344,68 @@ class MainActivity : Activity() {
         rideFocusTopBar = topBar
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
+        })
+
+        // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
+        val destinationPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(242, 16, 27, 43))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), accent)
+            }
+            elevation = dp(10).toFloat()
+            visibility = View.GONE
+            isClickable = true
+            contentDescription = "Varış adresini aç veya daralt"
+        }
+        val destinationTextColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        destinationTextColumn.addView(text("VARIŞ NOKTASI", 9f, accent, true).apply {
+            letterSpacing = 0.10f
+        })
+        rideDestinationAddress = text("Varış adresi bekleniyor", 14f, Color.WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(3), 0, 0)
+        }
+        destinationTextColumn.addView(rideDestinationAddress, LinearLayout.LayoutParams(-1, -2))
+        rideDestinationSubline = text("", 11f, Color.rgb(190, 207, 226)).apply {
+            maxLines = 2
+            visibility = View.GONE
+            setPadding(0, dp(4), 0, 0)
+        }
+        destinationTextColumn.addView(rideDestinationSubline, LinearLayout.LayoutParams(-1, -2))
+        destinationPanel.addView(destinationTextColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        rideDestinationArrow = text("⌄", 22f, accent, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(2), 0)
+        }
+        destinationPanel.addView(rideDestinationArrow, LinearLayout.LayoutParams(dp(30), dp(38)))
+        destinationPanel.setOnClickListener {
+            rideDestinationExpanded = !rideDestinationExpanded
+            rideDestinationAddress?.maxLines = if (rideDestinationExpanded) 3 else 1
+            rideDestinationSubline?.visibility = if (rideDestinationExpanded) View.VISIBLE else View.GONE
+            rideDestinationArrow?.text = if (rideDestinationExpanded) "⌃" else "⌄"
+            val startHeight = destinationPanel.layoutParams.height
+            val targetHeight = dp(if (rideDestinationExpanded) 112 else 64)
+            ValueAnimator.ofInt(startHeight, targetHeight).apply {
+                duration = 220L
+                addUpdateListener { animator ->
+                    destinationPanel.layoutParams = destinationPanel.layoutParams.apply {
+                        height = animator.animatedValue as Int
+                    }
+                }
+                start()
+            }
+        }
+        rideDestinationPanel = destinationPanel
+        root.addView(destinationPanel, FrameLayout.LayoutParams(-1, dp(64), Gravity.TOP).apply {
+            setMargins(dp(12), dp(12), dp(12), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
@@ -2355,10 +2422,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = GradientDrawable().apply {
-                setColor(color)
+                setColor(Color.rgb(17, 29, 46))
                 cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), color)
             }
-            elevation = dp(3).toFloat()
+            elevation = dp(5).toFloat()
         }
         panel.addView(TextView(this).apply {
             text = "$label   •   SAĞA KAYDIR"
@@ -2366,17 +2434,18 @@ class MainActivity : Activity() {
             textSize = 14f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
+            letterSpacing = 0.025f
             setPadding(0, dp(2), 0, dp(3))
         }, LinearLayout.LayoutParams(MATCH, dp(27)))
         val slider = android.widget.SeekBar(this).apply {
             max = 100
             progress = 0
-            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb())
+            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb(color))
             thumbOffset = dp(28)
             minHeight = dp(58)
             splitTrack = false
             progressDrawable = GradientDrawable().apply {
-                setColor(Color.argb(55, 255, 255, 255))
+                setColor(Color.argb(65, color))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(28), 0, dp(28), 0)
@@ -2440,6 +2509,7 @@ class MainActivity : Activity() {
         val status = snapshot.getString("status") ?: return
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
         setRideFocusMode(status == "inProgress")
+        rideDestinationPanel?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
         if (status == "completed" || status == "cancelled") {
             if (status == "completed") {
                 val passengerId = snapshot.getString("customerId").orEmpty()
@@ -2498,6 +2568,12 @@ class MainActivity : Activity() {
                 else -> destination
             }
         } else destination
+        rideDestinationAddress?.text = destination
+        rideDestinationSubline?.text = if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) {
+            "Sıradaki hedef: $targetLabel"
+        } else {
+            "Son varış adresi"
+        }
         if (lat != null && lon != null) {
             val driverLat = lastDriverLocation?.latitude
             val driverLon = lastDriverLocation?.longitude
@@ -2833,13 +2909,13 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun createArrivalSliderThumb(): Bitmap {
+    private fun createArrivalSliderThumb(thumbColor: Int = Color.rgb(0, 115, 78)): Bitmap {
         val size = dp(56)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val center = size / 2f
         val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 115, 78)
+            color = thumbColor
             style = Paint.Style.FILL
         }
         canvas.drawCircle(center, center, size * 0.47f, circle)
