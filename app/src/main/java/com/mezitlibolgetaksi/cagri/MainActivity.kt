@@ -416,7 +416,7 @@ class MainActivity : Activity() {
         rideDestinationCard = destinationCard
         rideDestinationAddress = destinationAddressView
         root.addView(destinationCard, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(14), dp(17), dp(14), 0)
+            setMargins(dp(14), dp(45), dp(14), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
