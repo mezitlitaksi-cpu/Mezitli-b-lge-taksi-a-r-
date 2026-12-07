@@ -935,8 +935,8 @@ class MainActivity : Activity() {
             var selectedStars = 5
             (1..5).forEach { value ->
                 stars.addView(android.widget.RadioButton(this).apply {
-                    text = "★$value"
-                    textSize = 13f
+                    text = "★"
+                    textSize = 25f
                     id = value
                     isChecked = value == 5
                     setTextColor(Color.rgb(255, 196, 45))
