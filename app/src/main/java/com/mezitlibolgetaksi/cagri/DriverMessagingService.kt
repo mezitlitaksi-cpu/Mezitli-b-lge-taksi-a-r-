@@ -69,7 +69,8 @@ class DriverMessagingService : FirebaseMessagingService() {
             showRideNotification(
                 "⚠ YOLCU YOLCULUĞU İPTAL ETTİ",
                 "Müşteri taksi çağrısını iptal etti. Eski yolculuk kartını kapatabilirsin.",
-                rideId
+                rideId,
+                false
             )
             return
         }
@@ -97,7 +98,7 @@ class DriverMessagingService : FirebaseMessagingService() {
         }
     }
 
-    private fun showRideNotification(title: String, body: String, rideId: String?) {
+    private fun showRideNotification(title: String, body: String, rideId: String?, isIncomingRide: Boolean = true) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
@@ -137,11 +138,15 @@ class DriverMessagingService : FirebaseMessagingService() {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(openApp)
+            .setOngoing(isIncomingRide)
+            .setAutoCancel(!isIncomingRide)
+            .setFullScreenIntent(if (isIncomingRide) openApp else null, isIncomingRide)
+            .setTimeoutAfter(60_000L)
             .build()
         manager.notify(rideId?.hashCode() ?: System.currentTimeMillis().toInt(), notification)
     }
 
     companion object {
-        private const val CHANNEL_ID = "mezitli_new_ride_alerts_v4"
+        private const val CHANNEL_ID = "mersigo_fullscreen_ride_alerts_v5"
     }
 }
