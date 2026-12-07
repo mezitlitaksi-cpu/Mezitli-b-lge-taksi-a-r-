@@ -2661,23 +2661,39 @@ class MainActivity : Activity() {
         completionThreshold: Int = 75,
         onComplete: () -> Unit
     ) {
+        val isFinishAction = label == "YOLCULUĞU SONLANDIR"
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(
+                dp(if (isFinishAction) 14 else 12),
+                dp(if (isFinishAction) 10 else 6),
+                dp(if (isFinishAction) 14 else 12),
+                dp(if (isFinishAction) 10 else 6)
+            )
             background = GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = dp(17).toFloat()
+                setColor(if (isFinishAction) Color.rgb(12, 31, 49) else color)
+                cornerRadius = dp(18).toFloat()
+                if (isFinishAction) setStroke(dp(2), Color.rgb(0, 177, 181))
             }
-            elevation = dp(3).toFloat()
+            elevation = dp(4).toFloat()
         }
         panel.addView(TextView(this).apply {
-            text = "$label   •   SAĞA KAYDIR"
+            text = if (isFinishAction) label else "$label   •   SAĞA KAYDIR"
             gravity = Gravity.CENTER
-            textSize = 14f
+            textSize = if (isFinishAction) 15f else 14f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(2), 0, dp(3))
-        }, LinearLayout.LayoutParams(MATCH, dp(27)))
+            setPadding(0, dp(2), 0, dp(if (isFinishAction) 1 else 3))
+        }, LinearLayout.LayoutParams(MATCH, dp(if (isFinishAction) 25 else 27)))
+        if (isFinishAction) {
+            panel.addView(TextView(this).apply {
+                text = "Yolculuğu bitirmek için sağa kaydır"
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setTextColor(Color.rgb(190, 214, 224))
+                setPadding(0, 0, 0, dp(3))
+            }, LinearLayout.LayoutParams(MATCH, dp(20)))
+        }
         val slider = android.widget.SeekBar(this).apply {
             max = 100
             progress = 0
@@ -2710,8 +2726,8 @@ class MainActivity : Activity() {
                 }
             }
         })
-        panel.addView(slider, LinearLayout.LayoutParams(MATCH, dp(58)))
-        container.addView(panel, genislik(MATCH, dp(96), dp(8)))
+        panel.addView(slider, LinearLayout.LayoutParams(MATCH, dp(if (isFinishAction) 62 else 58)))
+        container.addView(panel, genislik(MATCH, dp(if (isFinishAction) 126 else 96), dp(8)))
     }
 
     private fun setRideFocusMode(enabled: Boolean) {
