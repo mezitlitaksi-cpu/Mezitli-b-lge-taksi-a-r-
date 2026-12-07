@@ -170,7 +170,7 @@ class MainActivity : Activity() {
 
         window.statusBarColor = surface
         window.navigationBarColor = surface
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.decorView.systemUiVisibility = 0
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
