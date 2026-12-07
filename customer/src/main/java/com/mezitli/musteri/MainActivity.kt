@@ -1362,31 +1362,36 @@ class MainActivity : Activity() {
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                val db = FirebaseFirestore.getInstance()
-                // Yeni profilde createdAt zorunlu; mevcut profilde yalnızca ad ve telefon güncellenir.
-                db.runTransaction { transaction ->
-                    val existingProfile = transaction.get(profileRef)
-                    val profileData = mapOf(
-                        "displayName" to enteredName,
-                        "phoneNumber" to enteredPhone
-                    )
-                    if (existingProfile.exists()) {
-                        transaction.update(profileRef, profileData)
-                    } else {
-                        transaction.set(
-                            profileRef,
-                            profileData + ("createdAt" to FieldValue.serverTimestamp())
-                        )
-                    }
-                }
-                    .addOnSuccessListener {
-                        customerName = enteredName
-                        customerPhone = enteredPhone
-                        rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
-                        dialog.dismiss()
+                val profileData = mapOf(
+                    "displayName" to enteredName,
+                    "phoneNumber" to enteredPhone
+                )
+                // İşlemi transaction yerine tek profil okuması ve tek yazma ile tamamla.
+                // Böylece transaction tekrar denemelerinin gereksiz istek üretmesi önlenir.
+                profileRef.get()
+                    .addOnSuccessListener { existingProfile ->
+                        val saveTask = if (existingProfile.exists()) {
+                            profileRef.update(profileData)
+                        } else {
+                            profileRef.set(
+                                profileData + ("createdAt" to FieldValue.serverTimestamp())
+                            )
+                        }
+                        saveTask
+                            .addOnSuccessListener {
+                                customerName = enteredName
+                                customerPhone = enteredPhone
+                                rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
+                                dialog.dismiss()
+                            }
+                            .addOnFailureListener { error ->
+                                android.util.Log.e("PassengerRegistration", "users/$uid save failed", error)
+                                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                                phoneInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
+                            }
                     }
                     .addOnFailureListener { error ->
-                        android.util.Log.e("PassengerRegistration", "users/$uid transaction failed", error)
+                        android.util.Log.e("PassengerRegistration", "users/$uid profile read failed", error)
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
                         phoneInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
                     }
