@@ -206,11 +206,11 @@ class MainActivity : Activity() {
 
         val accent = Color.rgb(246, 190, 79)
         val ink = Color.WHITE
-        val secondary = Color.rgb(165, 174, 186)
+        val secondary = Color.rgb(220, 232, 247)
         val white = Color.WHITE
         val pale = Color.rgb(43, 57, 75)
         val surface = Color.rgb(16, 27, 43)
-        val field = Color.rgb(29, 42, 60)
+        val field = Color.rgb(31, 48, 70)
         val mapBackdrop = Color.rgb(8, 15, 28)
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -748,8 +748,8 @@ class MainActivity : Activity() {
     private fun showDriverMenu() {
         val accent = Color.rgb(246, 190, 79)
         val surface = Color.rgb(16, 27, 43)
-        val field = Color.rgb(29, 42, 60)
-        val muted = Color.rgb(165, 174, 186)
+        val field = Color.rgb(31, 48, 70)
+        val muted = Color.rgb(220, 232, 247)
         val items = listOf(
             Triple("✓", "Sürücü onay", "Hesabının onay durumunu görüntüle"),
             Triple("⚙", "Ayarlar", "Uygulama tercihlerini düzenle"),
@@ -763,7 +763,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(surface)
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(54, 72, 96))
+                setStroke(dp(1), Color.rgb(78, 105, 140))
             }
         }
         content.addView(TextView(this).apply {
@@ -793,7 +793,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply {
                     setColor(field)
                     cornerRadius = dp(15).toFloat()
-                    setStroke(dp(1), Color.rgb(48, 65, 86))
+                    setStroke(dp(1), Color.rgb(65, 91, 126))
                 }
                 isClickable = true
                 isFocusable = true
@@ -821,7 +821,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 setTextColor(accent)
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(48, 62, 82))
+                    setColor(Color.rgb(58, 83, 119))
                     cornerRadius = dp(12).toFloat()
                 }
             }
@@ -1911,7 +1911,7 @@ class MainActivity : Activity() {
                     }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(0, 205, 190)
+                        outlinePaint.color = Color.rgb(25, 118, 255)
                         outlinePaint.strokeWidth = dp(7).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
@@ -1987,7 +1987,7 @@ class MainActivity : Activity() {
                     ridesContainer.addView(TextView(this).apply {
                         text = "Şu anda bekleyen müşteri çağrısı yok."
                         textSize = 13f
-                        setTextColor(Color.rgb(91, 103, 113))
+                        setTextColor(Color.rgb(190, 207, 225))
                         setPadding(0, dp(8), 0, dp(4))
                     })
                     return@addSnapshotListener
@@ -2601,7 +2601,7 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, dp(18))
                     }, LinearLayout.LayoutParams(MATCH, -2))
                     addView(View(this@MainActivity).apply {
-                        setBackgroundColor(Color.rgb(29, 42, 60))
+                        setBackgroundColor(Color.rgb(31, 48, 70))
                     }, LinearLayout.LayoutParams(MATCH, dp(2)))
                     addView(TextView(this@MainActivity).apply {
                         text = "MÜŞTERİDEN ALINACAK ÜCRET"
@@ -2847,13 +2847,13 @@ class MainActivity : Activity() {
 
     private inner class HaritaPaneli : View(this@MainActivity) {
         private val yol = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(74, 83, 91)
+            color = Color.rgb(112, 132, 154)
             strokeWidth = 13f
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
         }
         private val inceYol = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(48, 57, 64)
+            color = Color.rgb(72, 91, 115)
             strokeWidth = 7f
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
@@ -2890,7 +2890,7 @@ class MainActivity : Activity() {
 
             // Haritayı tüm ekrana yayılmış, sokak isimli şehir haritası görünümüne dönüştür.
             val sokak = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(55, 65, 72)
+                color = Color.rgb(85, 107, 133)
                 strokeWidth = 5f
                 style = Paint.Style.STROKE
             }
@@ -2903,7 +2903,7 @@ class MainActivity : Activity() {
             )
             sokaklar.forEach { canvas.drawPath(it, sokak) }
 
-            val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 73, 62) }
+            val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(24, 105, 77) }
             canvas.drawRoundRect(w * .04f, h * .08f, w * .24f, h * .34f, 18f, 18f, park)
             canvas.drawRoundRect(w * .78f, h * .65f, w * .96f, h * .91f, 18f, 18f, park)
 
