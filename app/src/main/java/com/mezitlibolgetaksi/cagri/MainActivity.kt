@@ -3074,12 +3074,13 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        stopDriverLocationUpdates()
+        // Çevrimiçi sürücü arka plana geçtiğinde canlı konum ve çağrı dinleyicisi çalışmaya devam etsin.
         mapView?.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        stopDriverLocationUpdates()
         // Uygulama gerçekten kapatılırken çevrimiçi durumunu kapat.
         // onDestroy her zorla durdurma/çökme senaryosunda çalışmayabilir;
         // beklenmeyen bağlantı kopmaları için RTDB onDisconnect ayrıca devrede.
