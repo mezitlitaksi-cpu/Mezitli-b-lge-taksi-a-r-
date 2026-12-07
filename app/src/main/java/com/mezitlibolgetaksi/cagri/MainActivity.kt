@@ -2668,6 +2668,35 @@ class MainActivity : Activity() {
         onComplete: () -> Unit
     ) {
         val isFinishAction = label == "YOLCULUĞU SONLANDIR"
+        if (isFinishAction) {
+            val finishCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(12, 31, 49))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(2), Color.rgb(0, 177, 181))
+                }
+                elevation = dp(4).toFloat()
+            }
+            finishCard.addView(Button(this).apply {
+                text = "YOLCULUĞU SONLANDIR"
+                isAllCaps = false
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = arkaPlan(Color.rgb(0, 157, 105), 14)
+                minHeight = dp(54)
+                setOnClickListener {
+                    isEnabled = false
+                    onComplete()
+                    postDelayed({ isEnabled = true }, 1800L)
+                }
+            }, LinearLayout.LayoutParams(MATCH, dp(56)))
+            container.addView(finishCard, genislik(MATCH, dp(82), dp(4)))
+            return
+        }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -2739,10 +2768,7 @@ class MainActivity : Activity() {
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
         // Aktif yolculukta mavi dış panel değil, içindeki beyaz işlem kartı büyütülür.
-        activeRideContainer.minimumHeight = if (enabled) {
-            (resources.displayMetrics.heightPixels * 0.78f)
-                .toInt().coerceAtMost(dp(620))
-        } else 0
+        activeRideContainer.minimumHeight = 0
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         rideFocusTopBar?.visibility = normalVisibility
         rideDestinationCard?.visibility = if (enabled) View.VISIBLE else View.GONE
@@ -3161,17 +3187,14 @@ class MainActivity : Activity() {
                 }
             }
         }
-        activeRideContainer.addView(Button(this).apply {
-            text = "YOLCULUĞU İPTAL ET"
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = arkaPlan(kirmizi, 13)
-            setOnClickListener { confirmDriverCancellation(rideRef) }
-        }, genislik(MATCH, dp(48), dp(2)))
-        if (status == "inProgress") {
-            // Sürüş sırasında yalnızca harita ve yolculuk işlem düğmeleri görünür.
-            activeRideContainer.getChildAt(0)?.visibility = View.GONE
-            activeRideContainer.getChildAt(1)?.visibility = View.GONE
+        if (status != "inProgress") {
+            activeRideContainer.addView(Button(this).apply {
+                text = "YOLCULUĞU İPTAL ET"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(kirmizi, 13)
+                setOnClickListener { confirmDriverCancellation(rideRef) }
+            }, genislik(MATCH, dp(48), dp(2)))
         }
     }
 
