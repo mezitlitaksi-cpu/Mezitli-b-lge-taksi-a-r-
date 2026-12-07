@@ -592,41 +592,39 @@ class MainActivity : Activity() {
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
-                1 -> AlertDialog.Builder(this)
-                    .setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("TAMAM", null)
-                    .show()
+                1 -> showPremiumMenuDialog(
+                    "Ücret tarifesi",
+                    "AÇILIŞ ÜCRETİ     50 TL\\n\\nKİLOMETRE ÜCRETİ     60 TL\\n\\nMİNİMUM ÜCRET     230 TL\\n3 km'ye kadar geçerlidir.\\n\\nKesin ücret, seçilen yolculuk rotasına göre hesaplanır."
+                )
                 2 -> {
                     val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
                     val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
-                    val builder = AlertDialog.Builder(this).setTitle("Favori konumlar")
-                    if (saved.isEmpty()) {
-                        builder.setMessage("Henüz favori konum kaydedilmedi.")
-                    } else {
-                        builder.setItems(saved.toTypedArray()) { _, which ->
+                    showPremiumMenuChoices(
+                        "Favori konumlar",
+                        "Kaydettiğin harita merkezlerinden birine dokunarak haritada görüntüleyebilirsin.",
+                        saved,
+                        onSelected = { which ->
                             val parts = saved[which].split(",")
                             val lat = parts.getOrNull(0)?.toDoubleOrNull()
                             val lon = parts.getOrNull(1)?.toDoubleOrNull()
                             if (lat != null && lon != null) mapView?.controller?.animateTo(GeoPoint(lat, lon))
+                        },
+                        positiveLabel = "HARİTA MERKEZİNİ KAYDET",
+                        onPositive = {
+                            val center = mapView?.mapCenter
+                            if (center != null) {
+                                val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
+                                next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
+                                prefs.edit().putStringSet("locations", next).apply()
+                                Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                    }
-                    builder.setPositiveButton("HARİTA MERKEZİNİ KAYDET") { _, _ ->
-                        val center = mapView?.mapCenter
-                        if (center != null) {
-                            val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
-                            next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
-                            prefs.edit().putStringSet("locations", next).apply()
-                            Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
-                        }
-                    }.setNegativeButton("KAPAT", null).show()
+                    )
                 }
                 3 -> {
                     val uid = driverUid
                     if (uid == null) {
-                        AlertDialog.Builder(this).setTitle("Hesap bilgilerim")
-                            .setMessage("Sürücü hesabı henüz yüklenmedi.")
-                            .setPositiveButton("KAPAT", null).show()
+                        showPremiumMenuDialog("Hesap bilgilerim", "Sürücü hesabı henüz yüklenmedi.")
                     } else {
                         FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
                             .addOnSuccessListener { profile ->
@@ -634,10 +632,10 @@ class MainActivity : Activity() {
                                 val email = profile.getString("email") ?: FirebaseAuth.getInstance().currentUser?.email ?: "Belirtilmedi"
                                 val plate = profile.getString("plateNumber") ?: profile.getString("plate") ?: "Belirtilmedi"
                                 val approval = profile.getString("approvalStatus") ?: "Belirtilmedi"
-                                AlertDialog.Builder(this)
-                                    .setTitle("Hesap bilgilerim")
-                                    .setMessage("Ad soyad: $name\nE-posta: $email\nPlaka: $plate\nOnay durumu: $approval")
-                                    .setPositiveButton("KAPAT", null).show()
+                                showPremiumMenuDialog(
+                                    "Hesap bilgilerim",
+                                    "SÜRÜCÜ\\n$name\\n\\nE-POSTA\\n$email\\n\\nPLAKA\\n$plate\\n\\nONAY DURUMU\\n$approval"
+                                )
                             }
                             .addOnFailureListener { error ->
                                 firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
@@ -650,9 +648,10 @@ class MainActivity : Activity() {
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
-                        AlertDialog.Builder(this).setTitle("Yolculuk")
-                            .setMessage("Şu anda aktif yolculuğun yok. Yeni müşteri çağrıları ana sayfadaki panelde görünür.")
-                            .setPositiveButton("TAMAM", null).show()
+                        showPremiumMenuDialog(
+                            "Yolculuk",
+                            "Şu anda aktif yolculuğun yok.\\n\\nYeni müşteri çağrıları ana sayfadaki panelinde görünecek."
+                        )
                     }
                 }
             }
@@ -3364,6 +3363,130 @@ class MainActivity : Activity() {
             setColor(renk)
             cornerRadius = radius.toFloat()
         }
+    }
+
+
+    private fun showPremiumMenuDialog(
+        title: String,
+        message: String,
+        positiveLabel: String = "KAPAT",
+        neutralLabel: String? = null,
+        onNeutral: (() -> Unit)? = null
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val softText = Color.rgb(207, 220, 237)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "VERTIGO  •  UYGULAMA MENÜSÜ"
+            textSize = 10f
+            letterSpacing = .16f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(13))
+        })
+        panel.addView(TextView(this).apply {
+            text = message
+            textSize = 15f
+            setLineSpacing(dp(5).toFloat(), 1.0f)
+            setTextColor(softText)
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(15).toFloat() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null)
+            .apply { if (neutralLabel != null && onNeutral != null) setNeutralButton(neutralLabel, null) }
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.apply {
+                setTextColor(softText); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onNeutral?.invoke() }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPremiumMenuChoices(
+        title: String,
+        subtitle: String,
+        items: List<String>,
+        onSelected: (Int) -> Unit,
+        positiveLabel: String,
+        onPositive: () -> Unit
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "VERTIGO  •  KAYITLI KONUM"
+            textSize = 10f; letterSpacing = .14f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title; textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            setPadding(0, dp(6), 0, dp(3))
+        })
+        panel.addView(TextView(this).apply {
+            text = subtitle; textSize = 13f
+            setTextColor(Color.rgb(207, 220, 237)); setPadding(0, 0, 0, dp(12))
+        })
+        if (items.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "♡\\nHenüz kayıtlı konum bulunmuyor."
+                textSize = 14f; gravity = Gravity.CENTER
+                setTextColor(Color.rgb(207, 220, 237))
+                setPadding(dp(12), dp(22), dp(12), dp(22))
+                background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(14).toFloat() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            val scroll = android.widget.ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            items.forEachIndexed { index, item ->
+                list.addView(TextView(this).apply {
+                    text = "⌖   $item"; textSize = 14f; minHeight = dp(52)
+                    gravity = Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(13).toFloat() }
+                    setOnClickListener { onSelected(index) }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+            scroll.addView(list)
+            panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(230)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null).setNegativeButton("KAPAT", null).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onPositive() }
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.rgb(207, 220, 237))
+        }
+        dialog.show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
