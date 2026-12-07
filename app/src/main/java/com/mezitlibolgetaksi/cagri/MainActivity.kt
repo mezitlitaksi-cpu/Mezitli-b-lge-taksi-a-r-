@@ -2445,7 +2445,7 @@ class MainActivity : Activity() {
             minHeight = dp(58)
             splitTrack = false
             progressDrawable = GradientDrawable().apply {
-                setColor(Color.argb(65, color))
+                setColor(Color.argb(65, Color.red(color), Color.green(color), Color.blue(color)))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(28), 0, dp(28), 0)
