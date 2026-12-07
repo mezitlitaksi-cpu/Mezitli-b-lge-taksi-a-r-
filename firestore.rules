@@ -55,6 +55,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /publicDriverLocations/{uid} {
+      allow read: if signedIn();
+      allow create, update: if driverApproved(uid)
+        && request.resource.data.keys().hasOnly(["isOnline", "latitude", "longitude", "updatedAt"])
+        && request.resource.data.isOnline == true
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if driverApproved(uid) || isAdmin();
+    }
+
     match /rideRequests/{rideId} {
       allow create: if signedIn()
         && request.resource.data.customerId == request.auth.uid
