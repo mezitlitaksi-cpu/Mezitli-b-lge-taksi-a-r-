@@ -2019,7 +2019,7 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, dp(7))
                     }, LinearLayout.LayoutParams(MATCH, WRAP))
                     ridesContainer.addView(acceptCard, genislik(MATCH, WRAP, dp(10)))
-                    addSwipeAction(acceptCard, "YOLCULUĞU KABUL ET", Color.rgb(0, 157, 145)) {
+                    addSwipeAction(acceptCard, "KABUL ET", Color.rgb(0, 157, 145)) {
                         acceptRide(ride.reference)
                     }
 
