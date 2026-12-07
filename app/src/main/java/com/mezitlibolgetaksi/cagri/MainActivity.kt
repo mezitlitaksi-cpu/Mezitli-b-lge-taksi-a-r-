@@ -2790,11 +2790,11 @@ class MainActivity : Activity() {
         rideFocusDockScroll?.let { scroll ->
             val params = scroll.layoutParams as? FrameLayout.LayoutParams
             if (params != null) {
-                // Yolculuk ekranında panel sabit 300dp kalırsa sonlandır/iptal
-                // düğmeleri ekranın altında kesiliyor. Ekran yüksekliğine göre büyüt.
+                // Aktif yolculukta mavi panel daha alçak tutulur; harita görünür kalır.
+                // İçerik kaydırılabilir olduğundan işlem düğmelerine yine erişilebilir.
                 params.height = if (enabled) {
-                    (resources.displayMetrics.heightPixels * 0.84f)
-                        .toInt().coerceAtMost(dp(680))
+                    (resources.displayMetrics.heightPixels * 0.50f)
+                        .toInt().coerceAtMost(dp(360))
                 } else dp(270)
                 params.bottomMargin = 0
                 scroll.layoutParams = params
