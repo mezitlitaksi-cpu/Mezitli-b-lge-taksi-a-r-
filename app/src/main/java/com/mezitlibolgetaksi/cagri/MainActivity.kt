@@ -2183,7 +2183,7 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, dp(18))
                     }, LinearLayout.LayoutParams(MATCH, -2))
                     addView(View(this@MainActivity).apply {
-                        setBackgroundColor(field)
+                        setBackgroundColor(Color.rgb(29, 42, 60))
                     }, LinearLayout.LayoutParams(MATCH, dp(2)))
                     addView(TextView(this@MainActivity).apply {
                         text = "MÜŞTERİDEN ALINACAK ÜCRET"
