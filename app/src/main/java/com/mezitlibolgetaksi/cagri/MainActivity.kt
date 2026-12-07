@@ -2768,7 +2768,13 @@ class MainActivity : Activity() {
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
         // Aktif yolculukta panelin alt kenarı ekranın en altındaki sistem gezinme şeridiyle birleşsin.
-        window.navigationBarColor = if (enabled) mavi else Color.rgb(16, 27, 43)
+        // Aktif yolculukta içerik sistem gezinme çubuğunun arkasına kadar uzasın.
+        window.decorView.systemUiVisibility = if (enabled) {
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        } else {
+            0
+        }
+        window.navigationBarColor = if (enabled) Color.TRANSPARENT else Color.rgb(16, 27, 43)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
