@@ -587,13 +587,13 @@ class MainActivity : Activity() {
             addView(dock)
         }
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, dp(66))
+            setMargins(0, 0, 0, dp(78))
         })
 
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setPadding(dp(5), dp(6), dp(5), dp(6))
             setBackgroundColor(surface)
             elevation = dp(20).toFloat()
         }
@@ -661,28 +661,28 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(1), dp(4), dp(1), dp(4))
+                setPadding(dp(2), dp(5), dp(2), dp(5))
                 isClickable = true
                 isFocusable = true
             }
             cell.addView(TextView(this).apply {
                 text = symbols[index]
-                textSize = 20f
+                textSize = 24f
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(25)))
+            }, LinearLayout.LayoutParams(-1, dp(31)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 9f
+                textSize = 11f
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(18)))
+            }, LinearLayout.LayoutParams(-1, dp(23)))
             cell.setOnClickListener { openTab(index) }
             cells.add(cell)
             bottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(66), Gravity.BOTTOM))
+        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM))
         setContentView(root)
     }
 
