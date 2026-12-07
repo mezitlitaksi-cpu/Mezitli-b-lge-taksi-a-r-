@@ -1,4 +1,4 @@
-package com.mezitlibolgetaksi.musteri
+package com.mersigo.yolcu
 
 import android.Manifest
 import android.app.Activity
@@ -161,16 +161,16 @@ class MainActivity : Activity() {
     // New Yandex Go-inspired rider home: map-first, compact top controls and a focused booking dock.
     private fun buildScreen() {
         Configuration.getInstance().userAgentValue = packageName
-        val accent = Color.rgb(0, 157, 145)
-        val ink = Color.rgb(24, 31, 38)
-        val secondary = Color.rgb(113, 124, 133)
-        val surface = Color.WHITE
-        val mapBackdrop = Color.rgb(239, 244, 244)
-        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
+        val accent = Color.rgb(255, 196, 45)
+        val ink = Color.WHITE
+        val secondary = Color.rgb(165, 174, 186)
+        val surface = Color.rgb(16, 27, 43)
+        val mapBackdrop = Color.rgb(8, 15, 28)
+        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
 
         window.statusBarColor = surface
         window.navigationBarColor = surface
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.decorView.systemUiVisibility = 0
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         val appLogo = ImageView(this).apply {
             setImageResource(R.drawable.ic_mersin_yolcu)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Mersin Yolcu uygulama logosu"
+            contentDescription = "Mersigo Yolcu uygulama logosu"
         }
         topBar.addView(appLogo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             rightMargin = dp(10)
@@ -230,8 +230,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
         }
-        brandText.addView(label("Mersin Yolcu", 15f, ink, true))
-        brandText.addView(label("MERSİN  •  7/24", 9f, secondary, true).apply {
+        brandText.addView(label("Mersigo Yolcu", 15f, ink, true))
+        brandText.addView(label("MERSIGO  •  7/24", 9f, secondary, true).apply {
             letterSpacing = .10f
             setPadding(0, dp(2), 0, 0)
         })
@@ -240,7 +240,7 @@ class MainActivity : Activity() {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
             isAllCaps = false
-            setTextColor(Color.rgb(24, 31, 38))
+            setTextColor(Color.WHITE)
             background = rounded(Color.rgb(239, 244, 244), 13)
             setOnClickListener {
                 nightMapMode = !nightMapMode
@@ -260,13 +260,13 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(42), dp(38)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(230, 247, 245), 13)
+            background = rounded(Color.rgb(43, 57, 75), 13)
         }, LinearLayout.LayoutParams(dp(48), dp(34)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(12), dp(10), dp(12), 0)
         })
 
-        val areaChip = label("●  MEZİTLİ VE ÇEVRESİ", 10f, ink, true).apply {
+        val areaChip = label("●  MERSİN VE ÇEVRESİ", 10f, ink, true).apply {
             setPadding(dp(12), dp(9), dp(12), dp(9))
             background = rounded(surface, 16)
             elevation = dp(5).toFloat()
@@ -279,7 +279,7 @@ class MainActivity : Activity() {
             text = "⌖"
             textSize = 27f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(24, 31, 38))
+            setTextColor(Color.WHITE)
             background = rounded(surface, 18)
             elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
@@ -303,7 +303,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val handle = View(this).apply { background = rounded(Color.rgb(214, 222, 225), 4) }
+        val handle = View(this).apply { background = rounded(Color.rgb(75, 91, 112), 4) }
         dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
             gravity = Gravity.CENTER_VERTICAL
             rightMargin = dp(11)
@@ -311,17 +311,17 @@ class MainActivity : Activity() {
         dockHeader.addView(label(textForLanguage("Yolculuğunu başlat", "Start your ride", "ابدأ رحلتك", "Начать поездку", "Fahrt starten"), 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         dockHeader.addView(label(textForLanguage("GÜVENLİ YOLCULUK", "SAFE RIDE", "رحلة آمنة", "БЕЗОПАСНАЯ ПОЕЗДКА", "SICHERE FAHRT"), 8f, accent, true).apply {
             setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = rounded(Color.rgb(231, 247, 245), 10)
+            background = rounded(Color.rgb(43, 57, 75), 10)
         })
         dock.addView(dockHeader)
-        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(113, 124, 133), false).apply {
+        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(165, 174, 186), false).apply {
             setPadding(0, dp(7), 0, dp(11))
         })
 
         val routeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = rounded(Color.rgb(246, 248, 249), 16)
+            background = rounded(Color.rgb(29, 42, 60), 16)
         }
         val pickupRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -332,8 +332,8 @@ class MainActivity : Activity() {
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
-            setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(Color.rgb(24, 31, 38))
+            setHintTextColor(Color.rgb(165, 174, 186))
+            setTextColor(Color.WHITE)
             textSize = 13f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -381,7 +381,7 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        val separator = View(this).apply { setBackgroundColor(Color.rgb(225, 231, 233)) }
+        val separator = View(this).apply { setBackgroundColor(Color.rgb(55, 69, 88)) }
         routeBox.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(5)
             bottomMargin = dp(5)
@@ -394,8 +394,8 @@ class MainActivity : Activity() {
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
-            setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(Color.rgb(24, 31, 38))
+            setHintTextColor(Color.rgb(165, 174, 186))
+            setTextColor(Color.WHITE)
             textSize = 14f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
