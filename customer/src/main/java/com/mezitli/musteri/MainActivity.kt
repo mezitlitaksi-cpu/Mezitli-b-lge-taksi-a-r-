@@ -320,26 +320,41 @@ class MainActivity : Activity() {
 
         val routeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = rounded(Color.rgb(31, 47, 67), 16)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(22, 36, 54))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(55, 78, 101))
+            }
+            elevation = dp(3).toFloat()
         }
+        val pickupCaption = label("BAŞLANGIÇ NOKTASI", 10f, Color.rgb(142, 164, 184), true).apply {
+            letterSpacing = .10f
+            setPadding(0, 0, 0, dp(5))
+        }
+        routeBox.addView(pickupCaption)
         val pickupRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(3), 0, dp(3))
+            minimumHeight = dp(66)
+            setPadding(0, dp(4), 0, dp(4))
         }
-        pickupRow.addView(label("●", 15f, accent, true))
+        pickupRow.addView(label("●", 17f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(0, 157, 145), 13)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+        })
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
             setHintTextColor(Color.rgb(170, 183, 198))
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = 15f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             background = null
-            setPadding(dp(10), dp(9), dp(4), dp(9))
+            setPadding(dp(12), dp(12), dp(4), dp(12))
         }
         pickupRow.addView(pickupAddress, LinearLayout.LayoutParams(0, -2, 1f))
         pickupRow.addView(label("GPS", 9f, accent, true).apply {
@@ -381,29 +396,47 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        val separator = View(this).apply { setBackgroundColor(Color.rgb(225, 231, 233)) }
-        routeBox.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(5)
-            bottomMargin = dp(5)
+        val routeSeparator = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val routeLine = View(this).apply { setBackgroundColor(Color.rgb(65, 91, 112)) }
+        routeSeparator.addView(routeLine, LinearLayout.LayoutParams(dp(2), dp(22)).apply {
+            leftMargin = dp(14)
+        })
+        routeSeparator.addView(label("GÜZERGÂH", 8f, Color.rgb(116, 143, 164), true).apply {
+            letterSpacing = .12f
+            setPadding(dp(10), dp(7), 0, dp(7))
+        })
+        routeBox.addView(routeSeparator)
+        routeBox.addView(label("VARIŞ NOKTASI", 10f, Color.rgb(142, 164, 184), true).apply {
+            letterSpacing = .10f
+            setPadding(0, dp(2), 0, dp(5))
         })
         val destinationRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(66)
+            setPadding(0, dp(4), 0, dp(4))
         }
-        destinationRow.addView(label("●", 15f, Color.rgb(235, 137, 65), true))
+        destinationRow.addView(label("●", 17f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(226, 139, 67), 13)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+        })
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
-            setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(Color.rgb(24, 31, 38))
-            textSize = 14f
+            setHintTextColor(Color.rgb(170, 183, 198))
+            setTextColor(Color.WHITE)
+            textSize = 15f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             isFocusable = true
             isFocusableInTouchMode = true
             background = null
-            setPadding(dp(10), dp(9), 0, dp(9))
+            setPadding(dp(12), dp(12), 0, dp(12))
         }
         destination.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
