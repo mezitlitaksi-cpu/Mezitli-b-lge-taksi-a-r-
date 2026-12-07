@@ -137,6 +137,7 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
+    private var rideFocusModeActive = false
     private var rideFocusTopBar: View? = null
     private var rideFocusContactActions: View? = null
     private var rideFocusLocateButton: View? = null
@@ -662,14 +663,14 @@ class MainActivity : Activity() {
             }
             cell.addView(TextView(this).apply {
                 text = driverTabSymbols[index]
-                textSize = 28f
+                textSize = 30f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
             }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 12f
+                textSize = 13f
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -2265,10 +2266,11 @@ class MainActivity : Activity() {
     }
 
     private fun setRideFocusMode(enabled: Boolean) {
+        rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         rideFocusTopBar?.visibility = normalVisibility
-        incomingRideFlashView?.visibility = if (enabled) View.GONE else View.GONE
-        rideFocusContactActions?.visibility = View.GONE
+        if (enabled) incomingRideFlashView?.visibility = View.GONE
+        if (enabled) rideFocusContactActions?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
         firebaseStatus.visibility = normalVisibility
         rideFocusDockHeader?.visibility = normalVisibility
@@ -2481,7 +2483,7 @@ class MainActivity : Activity() {
                         val phone = contact.getString("phoneNumber").orEmpty()
                         if (phone.matches(Regex("^05\\d{9}$"))) {
                             activeCustomerPhone = phone
-                            (activeCallAction.parent as? View)?.visibility = View.VISIBLE
+                            if (!rideFocusModeActive) (activeCallAction.parent as? View)?.visibility = View.VISIBLE
                         }
                     }
                 }
@@ -2521,15 +2523,10 @@ class MainActivity : Activity() {
                 rideRef.update(
                     mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
                 ).addOnSuccessListener {
-                    if (hasTwoStops) {
-                        firebaseStatus.text = "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
+                    firebaseStatus.text = if (hasTwoStops) {
+                        "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
                     } else {
-                        val routeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$destinationLat,$destinationLon"))
-                        try {
-                            startActivity(routeIntent)
-                        } catch (_: Exception) {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$destinationLat,$destinationLon?q=$destinationLat,$destinationLon")))
-                        }
+                        "Yolculuk başladı. Güzergâh uygulama haritasında gösteriliyor."
                     }
                 }.addOnFailureListener { error ->
                     firebaseStatus.text = "Yolculuk başlatılamadı: ${error.localizedMessage}"
