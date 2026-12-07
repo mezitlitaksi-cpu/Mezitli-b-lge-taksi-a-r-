@@ -122,6 +122,17 @@ service cloud.firestore {
             || resource.data.targetDriverId == request.auth.uid))
       );
       allow update: if isAdmin()
+        // Only the specifically targeted, approved driver may reject a pending request.
+        || (signedIn()
+          && resource.data.status == "pending"
+          && resource.data.driverId == null
+          && resource.data.targetDriverId == request.auth.uid
+          && driverApproved(request.auth.uid)
+          && request.resource.data.driverId == request.auth.uid
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.cancelledBy == "driver"
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["driverId", "status", "cancelledBy", "cancelledAt", "rejectedAt"]))
         || (signedIn()
           && resource.data.status == "pending"
           && resource.data.driverId == null
