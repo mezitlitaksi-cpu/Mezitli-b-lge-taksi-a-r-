@@ -98,6 +98,11 @@ class MainActivity : Activity() {
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
+    private var publicDriverLocationsListener: ListenerRegistration? = null
+    private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private val publicDriverLocationTimes = mutableMapOf<String, Long>()
+    private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
+    private var driverMarkerExpiryRunnable: Runnable? = null
     private var currentRideId: String? = null
     private var currentRideStatus: String? = null
     private var customerName: String = ""
@@ -123,9 +128,11 @@ class MainActivity : Activity() {
         super.onResume()
         if (::mapView.isInitialized) mapView.onResume()
         if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
+        startPublicDriverMapListener()
     }
 
     override fun onPause() {
+        stopPublicDriverMapListener()
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onPause()
         super.onPause()
@@ -135,6 +142,10 @@ class MainActivity : Activity() {
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         rideListener?.remove()
+        stopPublicDriverMapListener()
+        publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
+        publicDriverMarkers.clear()
+        publicDriverLocationTimes.clear()
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
@@ -686,6 +697,91 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun startPublicDriverMapListener() {
+        if (publicDriverLocationsListener != null || !::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
+        publicDriverLocationsListener = FirebaseFirestore.getInstance().collection("publicDriverLocations")
+            .whereEqualTo("isOnline", true)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    rideStatusLabel.text = "Canlı taksi konumları alınamadı: " + error.localizedMessage
+                    return@addSnapshotListener
+                }
+                val now = System.currentTimeMillis()
+                val visibleIds = mutableSetOf<String>()
+                snapshot?.documents.orEmpty().forEach { doc ->
+                    val lat = (doc.get("latitude") as? Number)?.toDouble() ?: return@forEach
+                    val lon = (doc.get("longitude") as? Number)?.toDouble() ?: return@forEach
+                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: return@forEach
+                    if (now - updatedAt > 90000L || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
+                    visibleIds.add(doc.id)
+                    val marker = publicDriverMarkers[doc.id] ?: Marker(mapView).apply {
+                        title = "Mersigo Taksi"
+                        snippet = "Çevrimiçi sürücü"
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        icon = BitmapDrawable(resources, createYellowTaxiIcon())
+                        publicDriverMarkers[doc.id] = this
+                        mapView.overlays.add(this)
+                    }
+                    marker.position = GeoPoint(lat, lon)
+                    publicDriverLocationTimes[doc.id] = updatedAt
+                }
+                val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
+                removedIds.forEach { id ->
+                    publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
+                    publicDriverLocationTimes.remove(id)
+                }
+                mapView.invalidate()
+            }
+        scheduleDriverMarkerExpiry()
+    }
+
+    private fun stopPublicDriverMapListener() {
+        publicDriverLocationsListener?.remove()
+        publicDriverLocationsListener = null
+        driverMarkerExpiryRunnable?.let { driverMarkerExpiryHandler.removeCallbacks(it) }
+        driverMarkerExpiryRunnable = null
+    }
+
+    private fun scheduleDriverMarkerExpiry() {
+        driverMarkerExpiryRunnable?.let { driverMarkerExpiryHandler.removeCallbacks(it) }
+        val task = object : Runnable {
+            override fun run() {
+                val now = System.currentTimeMillis()
+                val staleIds = publicDriverLocationTimes.filterValues { now - it > 90000L }.keys.toList()
+                staleIds.forEach { id ->
+                    publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
+                    publicDriverLocationTimes.remove(id)
+                }
+                if (::mapView.isInitialized) mapView.invalidate()
+                if (publicDriverLocationsListener != null) driverMarkerExpiryHandler.postDelayed(this, 15000L)
+            }
+        }
+        driverMarkerExpiryRunnable = task
+        driverMarkerExpiryHandler.postDelayed(task, 15000L)
+    }
+
+    private fun createYellowTaxiIcon(): Bitmap {
+        val bitmap = Bitmap.createBitmap(100, 76, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = Color.rgb(255, 196, 35)
+        canvas.drawRoundRect(12f, 28f, 88f, 58f, 10f, 10f, paint)
+        canvas.drawRoundRect(29f, 13f, 72f, 39f, 8f, 8f, paint)
+        paint.color = Color.rgb(35, 48, 63)
+        canvas.drawRoundRect(34f, 18f, 48f, 34f, 3f, 3f, paint)
+        canvas.drawRoundRect(52f, 18f, 67f, 34f, 3f, 3f, paint)
+        paint.color = Color.BLACK
+        canvas.drawCircle(29f, 58f, 9f, paint)
+        canvas.drawCircle(71f, 58f, 9f, paint)
+        paint.color = Color.WHITE
+        canvas.drawCircle(29f, 58f, 4f, paint)
+        canvas.drawCircle(71f, 58f, 4f, paint)
+        paint.color = Color.rgb(35, 48, 63)
+        paint.textSize = 10f
+        paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        canvas.drawText("TAXI", 39f, 49f, paint)
+        return bitmap
+    }
     private fun placeMapSelection(point: GeoPoint) {
         if (isChangingActiveRoute()) {
             if (mapSelectionMode != "destination") {
@@ -1121,12 +1217,14 @@ class MainActivity : Activity() {
         val auth = FirebaseAuth.getInstance()
         val existing = auth.currentUser
         if (existing != null) {
+            startPublicDriverMapListener()
             loadPassengerProfile(existing.uid)
             return
         }
         auth.signInAnonymously()
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
+                startPublicDriverMapListener()
                 loadPassengerProfile(uid)
             }
             .addOnFailureListener { error ->
