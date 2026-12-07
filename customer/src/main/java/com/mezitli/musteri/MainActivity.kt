@@ -242,7 +242,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
         }
-        brandText.addView(label("MERSIGO", 20f, Color.RED, true).apply {
+        brandText.addView(label("MERSİGO", 20f, accent, true).apply {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .08f
         })
@@ -689,8 +689,8 @@ class MainActivity : Activity() {
             elevation = dp(20).toFloat()
         }
         val cells = ArrayList<LinearLayout>()
-        val tabs = listOf("Ana Sayfa", "Ücret", "Favoriler", "Hesap", "Yolculuk")
-        val symbols = listOf("⌂", "₺", "♡", "●", "▣")
+        val tabs = listOf("Anasayfa", "Yolculuk", "Favoriler", "Ödeme", "Hesabım")
+        val symbols = listOf("⌂", "▣", "♡", "₺", "●")
         fun openTab(index: Int) {
             cells.forEachIndexed { i, cell ->
                 val selected = i == index
@@ -700,7 +700,7 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
-                1 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
+                3 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
                     .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
                     .setPositiveButton("Tamam", null).show()
                 2 -> {
@@ -723,7 +723,7 @@ class MainActivity : Activity() {
                         } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
                     }.setPositiveButton("Kapat", null).show()
                 }
-                3 -> {
+                4 -> {
                     val uid = FirebaseAuth.getInstance().currentUser?.uid
                     val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
                     val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
@@ -733,7 +733,7 @@ class MainActivity : Activity() {
                     }
                     dialog.show()
                 }
-                4 -> {
+                1 -> {
                     val status = when (currentRideStatus) {
                         "requested" -> "Sürücü aranıyor."
                         "accepted" -> "Sürücü yolculuğu kabul etti."

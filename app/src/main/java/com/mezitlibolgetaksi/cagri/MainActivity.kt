@@ -277,7 +277,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text("MERSIGO", 20f, Color.RED, true).apply {
+        brand.addView(text("MERSİGO", 20f, accent, true).apply {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .08f
             includeFontPadding = false
@@ -834,7 +834,7 @@ class MainActivity : Activity() {
             }
         }
         content.addView(TextView(this).apply {
-            text = "MERSIGO  •  SÜRÜCÜ PANELİ"
+            text = "MERSİGO  •  SÜRÜCÜ PANELİ"
             textSize = 17f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(accent)
@@ -1794,7 +1794,7 @@ class MainActivity : Activity() {
         )
         val notification = NotificationCompat.Builder(this, RIDE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("MERSIGO • YENİ YOLCULUK")
+            .setContentTitle("MERSİGO • YENİ YOLCULUK")
             .setContentText("Varış noktası: $destination")
             .setStyle(NotificationCompat.BigTextStyle()
                 .setBigContentTitle("Yeni müşteri çağrısı")
