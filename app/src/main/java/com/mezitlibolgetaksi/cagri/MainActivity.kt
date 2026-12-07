@@ -2915,7 +2915,7 @@ class MainActivity : Activity() {
             }
             activeRideContainer.addView(title)
             activeRideContainer.addView(TextView(this).apply {
-                text = "Durum: " + if (status == "accepted") "Müşteriye doğru yoldasın" else "Müşteriye ulaştın" +
+                text = "Durum: " + (if (status == "accepted") "Müşteriye doğru yoldasın" else "Müşteriye ulaştın") +
                     "\nYolcu sayısı: $passengerCount kişi" + stopSummary +
                     "\nVarış: $destination" +
                     (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
