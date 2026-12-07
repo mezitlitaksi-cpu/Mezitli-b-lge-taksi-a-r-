@@ -304,7 +304,23 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(122), dp(44)))
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(104), dp(44)).apply {
+            rightMargin = dp(5)
+        })
+        val driverMenuButton = Button(this).apply {
+            text = "☰"
+            textSize = 21f
+            minHeight = 0
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
+            isAllCaps = false
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(accent)
+            background = rounded(field, 13)
+            contentDescription = "Sürücü menüsü"
+            setOnClickListener { showDriverMenu() }
+        }
+        topBar.addView(driverMenuButton, LinearLayout.LayoutParams(dp(40), dp(44)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
         })
@@ -696,6 +712,79 @@ class MainActivity : Activity() {
                 recreate()
             }
             .setNegativeButton("İptal", null)
+            .show()
+    }
+
+    private fun showDriverMenu() {
+        val items = arrayOf(
+            "Sürücü onay",
+            "Ayarlar",
+            "Haritalar",
+            "Dil seçenekleri",
+            "Hesaplar"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("MERSIGO SÜRÜCÜ MENÜSÜ")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showDriverApprovalStatus()
+                    1 -> ayarlariGoster()
+                    2 -> {
+                        nightMapMode = !nightMapMode
+                        getSharedPreferences("map_theme", MODE_PRIVATE).edit()
+                            .putBoolean("night", nightMapMode).apply()
+                        applyMapTheme()
+                        firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
+                    }
+                    3 -> showLanguagePicker()
+                    4 -> showDriverAccountInfo()
+                }
+            }
+            .setNegativeButton("KAPAT", null)
+            .show()
+    }
+
+    private fun showDriverApprovalStatus() {
+        val uid = driverUid
+        if (uid.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("Sürücü onay durumu")
+                .setMessage("Sürücü hesabı henüz yüklenmedi.")
+                .setPositiveButton("KAPAT", null)
+                .show()
+            return
+        }
+        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+            .addOnSuccessListener { doc ->
+                val status = doc.getString("approvalStatus") ?: "Beklemede"
+                val message = when (status.lowercase(Locale.ROOT)) {
+                    "approved" -> "Sürücü hesabınız yönetici tarafından onaylanmış."
+                    "rejected" -> "Sürücü hesabınız onaylanmamış. Yöneticiyle iletişime geçin."
+                    else -> "Sürücü hesabınızın onayı bekleniyor."
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Sürücü onay durumu")
+                    .setMessage(message)
+                    .setPositiveButton("TAMAM", null)
+                    .show()
+            }
+            .addOnFailureListener { error ->
+                AlertDialog.Builder(this)
+                    .setTitle("Sürücü onay durumu")
+                    .setMessage("Onay bilgisi alınamadı: ${error.localizedMessage ?: "Bağlantı hatası"}")
+                    .setPositiveButton("KAPAT", null)
+                    .show()
+            }
+    }
+
+    private fun showDriverAccountInfo() {
+        val user = FirebaseAuth.getInstance().currentUser
+        val email = user?.email ?: "E-posta bilgisi bulunamadı"
+        val uid = user?.uid ?: "Hesap bilgisi bulunamadı"
+        AlertDialog.Builder(this)
+            .setTitle("Sürücü hesabı")
+            .setMessage("E-posta: $email\\nHesap kimliği: $uid")
+            .setPositiveButton("KAPAT", null)
             .show()
     }
 
