@@ -150,6 +150,6 @@ class DriverMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "mezitli_new_ride_alerts"
+        private const val CHANNEL_ID = "mezitli_new_ride_alerts_v4"
     }
 }
