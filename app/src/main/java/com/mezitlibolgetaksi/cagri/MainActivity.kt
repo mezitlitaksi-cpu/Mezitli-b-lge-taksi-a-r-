@@ -464,7 +464,7 @@ class MainActivity : Activity() {
         })
         rideFocusContactActions = contactActions
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(190), dp(14), 0)
+            setMargins(0, dp(270), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
@@ -590,8 +590,8 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(190), Gravity.BOTTOM).apply {
-            bottomMargin = dp(84)
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
+            bottomMargin = 0
         }
         rideFocusDockScroll = dockScroll
         root.addView(dockScroll, dockLayoutParams)
@@ -672,7 +672,7 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> {
-                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(190) }
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
@@ -728,7 +728,7 @@ class MainActivity : Activity() {
                 }
                 4 -> {
                     if (activeRideId != null) {
-                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(190) }
+                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
@@ -2795,8 +2795,8 @@ class MainActivity : Activity() {
                 params.height = if (enabled) {
                     (resources.displayMetrics.heightPixels * 0.84f)
                         .toInt().coerceAtMost(dp(680))
-                } else dp(190)
-                params.bottomMargin = if (enabled) 0 else dp(84)
+                } else dp(270)
+                params.bottomMargin = 0
                 scroll.layoutParams = params
                 if (enabled) {
                     // İçerik yerleşince panelin sonuna kaydır; işlem düğmeleri erişilebilir olsun.
