@@ -257,11 +257,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(5), 0)
         }
-        brand.addView(text(languageText("Mersigo Sürücü", "Mersigo Driver", "Mersigo سائق", "Mersigo Водитель", "Mersigo Fahrer"), 17f, ink, true))
-        brand.addView(text(languageText("MERSIGO SÜRÜCÜ UYGULAMASI", "MERSIGO DRIVER APP", "تطبيق سائق ميرسيغو", "ПРИЛОЖЕНИЕ MERSIGO", "MERSIGO FAHRER-APP"), 9f, secondary, true).apply {
-            letterSpacing = .07f
+        brand.addView(text("MERSIGO", 20f, Color.RED, true).apply {
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            letterSpacing = .08f
             includeFontPadding = false
-            setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         topBar.addView(Button(this).apply {
