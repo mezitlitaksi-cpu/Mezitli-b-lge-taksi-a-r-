@@ -286,7 +286,7 @@ class MainActivity : Activity() {
             contentDescription = "Konumuma git"
         }
         root.addView(locateButton, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(16), dp(378))
+            setMargins(0, 0, dp(16), dp(444))
         })
 
         val dock = LinearLayout(this).apply {
@@ -587,8 +587,102 @@ class MainActivity : Activity() {
             addView(dock)
         }
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, 0)
+            setMargins(0, 0, 0, dp(66))
         })
+
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setBackgroundColor(surface)
+            elevation = dp(20).toFloat()
+        }
+        val cells = ArrayList<LinearLayout>()
+        val tabs = listOf("Ana Sayfa", "Ücret", "Favoriler", "Hesap", "Yolculuk")
+        val symbols = listOf("⌂", "₺", "♡", "●", "▣")
+        fun openTab(index: Int) {
+            cells.forEachIndexed { i, cell ->
+                val selected = i == index
+                cell.background = rounded(if (selected) Color.rgb(39, 55, 76) else Color.TRANSPARENT, 10)
+                (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
+                (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
+            }
+            when (index) {
+                0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
+                1 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
+                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
+                    .setPositiveButton("Tamam", null).show()
+                2 -> {
+                    val prefs = getSharedPreferences("mersigo_favorites", MODE_PRIVATE)
+                    val saved = prefs.getStringSet("destinations", emptySet())?.toList()?.sorted().orEmpty()
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Favori adresler")
+                    if (saved.isEmpty()) dialog.setMessage("Henüz favori adresin yok.")
+                    else dialog.setItems(saved.toTypedArray()) { _, which ->
+                        val address = saved[which]
+                        settingDestinationProgrammatically = true
+                        destination.setText(address)
+                        settingDestinationProgrammatically = false
+                        searchDestinationAddresses(address)
+                    }
+                    dialog.setNeutralButton("Seçili adresi kaydet") { _, _ ->
+                        val address = destination.text.toString().trim()
+                        if (address.length >= 3) {
+                            prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
+                            Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                        } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
+                    }.setPositiveButton("Kapat", null).show()
+                }
+                3 -> {
+                    val uid = FirebaseAuth.getInstance().currentUser?.uid
+                    val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
+                        .setPositiveButton("Kapat", null)
+                    if (uid != null) dialog.setNeutralButton("Bilgileri düzenle") { _, _ ->
+                        showPassengerRegistration(uid, customerName, customerPhone)
+                    }
+                    dialog.show()
+                }
+                4 -> {
+                    val status = when (currentRideStatus) {
+                        "requested" -> "Sürücü aranıyor."
+                        "accepted" -> "Sürücü yolculuğu kabul etti."
+                        "arrived" -> "Sürücü alış noktasında."
+                        "inProgress" -> "Yolculuğun devam ediyor."
+                        "completed" -> "Yolculuk tamamlandı."
+                        "cancelled" -> "Yolculuk iptal edildi."
+                        else -> "Şu anda aktif yolculuğun yok."
+                    }
+                    android.app.AlertDialog.Builder(this).setTitle("Yolculuklarım")
+                        .setMessage(status).setPositiveButton("Kapat", null).show()
+                }
+            }
+        }
+        tabs.forEachIndexed { index, title ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(1), dp(4), dp(1), dp(4))
+                isClickable = true
+                isFocusable = true
+            }
+            cell.addView(TextView(this).apply {
+                text = symbols[index]
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 0) accent else secondary)
+            }, LinearLayout.LayoutParams(-1, dp(25)))
+            cell.addView(TextView(this).apply {
+                text = title
+                textSize = 9f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(if (index == 0) accent else secondary)
+            }, LinearLayout.LayoutParams(-1, dp(18)))
+            cell.setOnClickListener { openTab(index) }
+            cells.add(cell)
+            bottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(66), Gravity.BOTTOM))
         setContentView(root)
     }
 
