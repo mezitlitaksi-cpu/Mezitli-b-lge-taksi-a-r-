@@ -34,20 +34,15 @@ class DriverMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
-        // Firestore doğrulaması asenkron sürerken FCM servisinin erken kapanmasını
-        // önle. goAsync() sonucu bütün kontroller bitince mutlaka tamamlanır.
-        val pendingResult = goAsync()
-        Thread({
-            try {
-                handleIncomingMessage(message)
-            } catch (_: Exception) {
-                message.data["rideId"]?.let { rideId ->
-                    getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
-                }
-            } finally {
-                pendingResult.finish()
+        // FirebaseMessagingService bu metodu kendi arka plan iş parçacığında çalıştırır.
+        // Firestore kontrollerini tamamlamadan geri dönme; aksi halde servis erken bitebilir.
+        try {
+            handleIncomingMessage(message)
+        } catch (_: Exception) {
+            message.data["rideId"]?.let { rideId ->
+                getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
             }
-        }, "mersigo-driver-fcm").start()
+        }
     }
 
     private fun handleIncomingMessage(message: RemoteMessage) {
@@ -58,8 +53,7 @@ class DriverMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val drivers = FirebaseFirestore.getInstance().collection("drivers")
-        val driverRef = drivers.document(uid)
+        val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
 
         // FCM, sürücü çevrimdışına geçtikten sonra ulaşmış olabilir.
         val driver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
