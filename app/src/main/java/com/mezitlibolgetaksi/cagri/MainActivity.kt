@@ -2767,6 +2767,11 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
+        // Aktif yolculukta panelin alt kenarı ekranın en altındaki sistem gezinme şeridiyle birleşsin.
+        window.navigationBarColor = if (enabled) mavi else Color.rgb(16, 27, 43)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         // Aktif yolculukta mavi dış panel değil, içindeki beyaz işlem kartı büyütülür.
         activeRideContainer.minimumHeight = 0
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
