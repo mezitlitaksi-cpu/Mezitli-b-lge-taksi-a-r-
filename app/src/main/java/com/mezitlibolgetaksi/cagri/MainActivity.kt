@@ -2511,6 +2511,11 @@ class MainActivity : Activity() {
                         setOnClickListener { rejectRide(ride.reference) }
                     }
                     ridesContainer.addView(reject, genislik(MATCH, dp(50), dp(10)))
+                    // Yeni çağrı geldiğinde paneli işlem düğmelerinin bulunduğu en alta kaydır.
+                    // Böylece kabul/reddet kontrolleri ilk bakışta görünür; çağrı ayrıntıları yukarıda kaydırılabilir.
+                    rideFocusDockScroll?.post {
+                        rideFocusDockScroll?.fullScroll(View.FOCUS_DOWN)
+                    }
                 }
                 mapView?.invalidate()
             }
