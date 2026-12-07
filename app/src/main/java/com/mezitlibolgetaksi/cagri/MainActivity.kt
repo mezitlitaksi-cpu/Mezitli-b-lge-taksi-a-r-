@@ -464,7 +464,7 @@ class MainActivity : Activity() {
         })
         rideFocusContactActions = contactActions
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(270), dp(14), 0)
+            setMargins(0, dp(190), dp(14), 0)
         })
 
         firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
