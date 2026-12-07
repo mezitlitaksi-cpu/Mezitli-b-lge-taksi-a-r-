@@ -138,8 +138,8 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     const currentPresence = await event.data.ref.once("value");
     if (currentPresence.exists()) return;
 
-    await getFirestore().collection("drivers").doc(uid).update({
-      isOnline: false
-    });
+    const db = getFirestore();
+    await db.collection("drivers").doc(uid).update({ isOnline: false });
+    await db.collection("publicDriverLocations").doc(uid).delete();
   }
 );
