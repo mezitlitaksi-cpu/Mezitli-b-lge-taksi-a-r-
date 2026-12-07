@@ -37,7 +37,7 @@ class DriverBubbleService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Mersin Sürücü baloncuğu aktif")
+            .setContentTitle("Mersigo Sürücü baloncuğu aktif")
             .setContentText("Baloncuğa dokunarak sürücü uygulamasını açabilirsiniz.")
             .setContentIntent(pending)
             .setOngoing(true)
