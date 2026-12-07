@@ -2801,19 +2801,14 @@ class MainActivity : Activity() {
         rideFocusDockScroll?.let { scroll ->
             val params = scroll.layoutParams as? FrameLayout.LayoutParams
             if (params != null) {
-                // Aktif yolculukta mavi panel daha alçak tutulur; harita görünür kalır.
-                // İçerik kaydırılabilir olduğundan işlem düğmelerine yine erişilebilir.
-                params.height = if (enabled) {
-                    (resources.displayMetrics.heightPixels * 0.50f)
-                        .toInt().coerceAtMost(dp(360))
-                } else dp(270)
+                // Yalnızca aktif yolculukta panel içerik kadar yer kaplar ve ekranın altına oturur.
+                // Ana ekranın 270dp panel düzeni aynen korunur.
+                params.height = if (enabled) FrameLayout.LayoutParams.WRAP_CONTENT else dp(270)
                 params.bottomMargin = 0
+                scroll.isFillViewport = !enabled
                 scroll.layoutParams = params
                 if (enabled) {
-                    // İçerik yerleşince panelin sonuna kaydır; işlem düğmeleri erişilebilir olsun.
-                    scroll.post {
-                        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
-                    }
+                    scroll.post { scroll.scrollTo(0, 0) }
                 }
             }
         }
