@@ -1,4 +1,4 @@
-package com.mezitlibolgetaksi.musteri
+package com.mersigo.yolcu
 
 import android.Manifest
 import android.app.Activity
@@ -162,10 +162,10 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         Configuration.getInstance().userAgentValue = packageName
         val accent = Color.rgb(0, 157, 145)
-        val ink = Color.rgb(24, 31, 38)
-        val secondary = Color.rgb(113, 124, 133)
-        val surface = Color.WHITE
-        val mapBackdrop = Color.rgb(239, 244, 244)
+        val ink = Color.WHITE
+        val secondary = Color.rgb(184, 196, 210)
+        val surface = Color.rgb(16, 27, 43)
+        val mapBackdrop = Color.rgb(22, 34, 51)
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
 
         window.statusBarColor = surface
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         val appLogo = ImageView(this).apply {
             setImageResource(R.drawable.ic_mersin_yolcu)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Mersin Yolcu uygulama logosu"
+            contentDescription = "Mersigo araba amblemi"
         }
         topBar.addView(appLogo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             rightMargin = dp(10)
@@ -230,8 +230,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
         }
-        brandText.addView(label("Mersin Yolcu", 15f, ink, true))
-        brandText.addView(label("MERSİN  •  7/24", 9f, secondary, true).apply {
+        brandText.addView(label("MERSIGO", 17f, Color.WHITE, true))
+        brandText.addView(label("YOLCU  •  7/24", 9f, secondary, true).apply {
             letterSpacing = .10f
             setPadding(0, dp(2), 0, 0)
         })
@@ -240,8 +240,8 @@ class MainActivity : Activity() {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
             isAllCaps = false
-            setTextColor(Color.rgb(24, 31, 38))
-            background = rounded(Color.rgb(239, 244, 244), 13)
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(34, 51, 72), 13)
             setOnClickListener {
                 nightMapMode = !nightMapMode
                 getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
@@ -254,8 +254,8 @@ class MainActivity : Activity() {
             text = currentLanguage.uppercase(Locale.ROOT)
             textSize = 9f
             isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(239, 244, 244), 13)
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(34, 51, 72), 13)
             setOnClickListener { showLanguagePicker() }
         }, LinearLayout.LayoutParams(dp(42), dp(38)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
@@ -279,7 +279,7 @@ class MainActivity : Activity() {
             text = "⌖"
             textSize = 27f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(24, 31, 38))
+            setTextColor(Color.WHITE)
             background = rounded(surface, 18)
             elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
@@ -321,7 +321,7 @@ class MainActivity : Activity() {
         val routeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = rounded(Color.rgb(246, 248, 249), 16)
+            background = rounded(Color.rgb(31, 47, 67), 16)
         }
         val pickupRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -332,8 +332,8 @@ class MainActivity : Activity() {
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
-            setHintTextColor(Color.rgb(142, 151, 158))
-            setTextColor(Color.rgb(24, 31, 38))
+            setHintTextColor(Color.rgb(170, 183, 198))
+            setTextColor(Color.WHITE)
             textSize = 13f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -542,7 +542,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.rgb(38, 45, 55), 16)
+            background = rounded(Color.rgb(31, 47, 67), 16)
             visibility = View.GONE
         }
         val driverPhoto = ImageView(this).apply {
@@ -587,8 +587,64 @@ class MainActivity : Activity() {
             addView(dock)
         }
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, 0)
+            setMargins(0, 0, 0, dp(68))
         })
+
+        val bottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(7), dp(5), dp(7))
+            setBackgroundColor(Color.rgb(16, 27, 43))
+            elevation = dp(14).toFloat()
+        }
+        fun addNavItem(icon: String, title: String, selected: Boolean = false, action: () -> Unit) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+            }
+            item.addView(label(icon, 17f, if (selected) Color.rgb(0, 201, 184) else Color.rgb(177, 190, 205), true).apply {
+                gravity = Gravity.CENTER
+            })
+            item.addView(label(title, 9f, if (selected) Color.rgb(0, 201, 184) else Color.rgb(210, 218, 227), selected).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(2), 0, 0)
+            })
+            bottomNav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        addNavItem("⌂", "Anasayfa", true) { dockScroll.smoothScrollTo(0, 0) }
+        addNavItem("↗", "Yolculuk") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Yolculuk")
+                .setMessage(if (currentRideId == null) "Henüz aktif bir yolculuğun yok." else rideStatusLabel.text)
+                .setPositiveButton("Tamam", null)
+                .show()
+        }
+        addNavItem("☆", "Favoriler") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Favoriler")
+                .setMessage("Henüz kayıtlı favori adresin yok.")
+                .setPositiveButton("Tamam", null)
+                .show()
+        }
+        addNavItem("▣", "Ödeme") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Ödeme")
+                .setMessage("Ödeme bilgileri yolculuk tamamlandığında gösterilir.")
+                .setPositiveButton("Tamam", null)
+                .show()
+        }
+        addNavItem("●", "Hesabım") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Hesabım")
+                .setMessage(if (customerName.isBlank()) "Yolcu hesabı yükleniyor." else customerName)
+                .setPositiveButton("Tamam", null)
+                .show()
+        }
+        root.addView(bottomNav, FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM))
         setContentView(root)
     }
 
