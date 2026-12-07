@@ -130,10 +130,15 @@ service cloud.firestore {
           && (
             resource.data.status in ["accepted", "arrived", "inProgress"]
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+              .hasOnly(["driverLocation", "driverLocationUpdatedAt", "routeDistanceMeters"])
+            && (!("routeDistanceMeters" in request.resource.data)
+              || request.resource.data.routeDistanceMeters is number)
             || (
               request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
+                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt", "routeDistanceMeters", "driverLocation", "driverLocationUpdatedAt", "actualDistanceKm", "finalFare", "estimatedFare"])
+              && (!("actualDistanceKm" in request.resource.data) || request.resource.data.actualDistanceKm is number)
+              && (!("finalFare" in request.resource.data) || request.resource.data.finalFare is int)
+              && (!("estimatedFare" in request.resource.data) || request.resource.data.estimatedFare is int)
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
