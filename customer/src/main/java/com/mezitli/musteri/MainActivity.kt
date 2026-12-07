@@ -214,7 +214,7 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(15), dp(11), dp(15), dp(11))
             background = rounded(surface, 20)
             elevation = dp(8).toFloat()
         }
@@ -223,15 +223,15 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Mersigo Yolcu uygulama logosu"
         }
-        topBar.addView(appLogo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+        topBar.addView(appLogo, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
             rightMargin = dp(10)
         })
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, 0)
         }
-        brandText.addView(label("Mersigo Yolcu", 15f, ink, true))
-        brandText.addView(label("MERSIGO  •  7/24", 9f, secondary, true).apply {
+        brandText.addView(label("Mersigo Yolcu", 18f, ink, true))
+        brandText.addView(label("MERSIGO  •  7/24", 10f, secondary, true).apply {
             letterSpacing = .10f
             setPadding(0, dp(2), 0, 0)
         })
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                 text = if (nightMapMode) "☀" else "☾"
             }
         }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(40), dp(38)).apply { rightMargin = dp(5) })
+        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(5) })
         topBar.addView(Button(this).apply {
             text = currentLanguage.uppercase(Locale.ROOT)
             textSize = 9f
@@ -257,13 +257,13 @@ class MainActivity : Activity() {
             setTextColor(ink)
             background = rounded(Color.rgb(239, 244, 244), 13)
             setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(42), dp(38)).apply { rightMargin = dp(5) })
+        }, LinearLayout.LayoutParams(dp(44), dp(42)).apply { rightMargin = dp(5) })
         topBar.addView(label("7/24", 11f, accent, true).apply {
             gravity = Gravity.CENTER
             background = rounded(Color.rgb(43, 57, 75), 13)
-        }, LinearLayout.LayoutParams(dp(48), dp(34)))
+        }, LinearLayout.LayoutParams(dp(52), dp(38)))
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(12), dp(10), dp(12), 0)
+            setMargins(dp(6), dp(9), dp(6), 0)
         })
 
         val areaChip = label("●  MERSİN VE ÇEVRESİ", 10f, ink, true).apply {
@@ -272,7 +272,7 @@ class MainActivity : Activity() {
             elevation = dp(5).toFloat()
         }
         root.addView(areaChip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(76)
+            topMargin = dp(84)
         })
 
         val locateButton = TextView(this).apply {
