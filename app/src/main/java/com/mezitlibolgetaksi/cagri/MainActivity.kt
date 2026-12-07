@@ -488,7 +488,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
         }
         val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
-            bottomMargin = dp(78)
+            bottomMargin = dp(84)
         }
         root.addView(dockScroll, dockLayoutParams)
 
@@ -637,28 +637,31 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setPadding(dp(2), dp(3), dp(2), dp(3))
                 isClickable = true
                 isFocusable = true
             }
             cell.addView(TextView(this).apply {
                 text = driverTabSymbols[index]
-                textSize = 24f
+                textSize = 28f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(31)))
+            }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 11f
+                textSize = 12f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 maxLines = 1
+                includeFontPadding = false
                 setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(23)))
+            }, LinearLayout.LayoutParams(-1, dp(25)))
             cell.setOnClickListener { openDriverTab(index) }
             driverTabCells.add(cell)
             driverBottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM))
+        root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
@@ -718,32 +721,119 @@ class MainActivity : Activity() {
     }
 
     private fun showDriverMenu() {
-        val items = arrayOf(
-            "Sürücü onay",
-            "Ayarlar",
-            "Haritalar",
-            "Dil seçenekleri",
-            "Hesaplar"
+        val accent = Color.rgb(246, 190, 79)
+        val surface = Color.rgb(16, 27, 43)
+        val field = Color.rgb(29, 42, 60)
+        val muted = Color.rgb(165, 174, 186)
+        val items = listOf(
+            Triple("✓", "Sürücü onay", "Hesabının onay durumunu görüntüle"),
+            Triple("⚙", "Ayarlar", "Uygulama tercihlerini düzenle"),
+            Triple("⌖", "Haritalar", "Harita görünümünü değiştir"),
+            Triple("文", "Dil seçenekleri", "Uygulama dilini seç"),
+            Triple("▣", "Hesaplar", "Sürücü hesap bilgilerini görüntüle")
         )
-        AlertDialog.Builder(this)
-            .setTitle("MERSIGO SÜRÜCÜ MENÜSÜ")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> showDriverApprovalStatus()
-                    1 -> ayarlariGoster()
-                    2 -> {
-                        nightMapMode = !nightMapMode
-                        getSharedPreferences("map_theme", MODE_PRIVATE).edit()
-                            .putBoolean("night", nightMapMode).apply()
-                        applyMapTheme()
-                        firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(8))
+            background = GradientDrawable().apply {
+                setColor(surface)
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(54, 72, 96))
+            }
+        }
+        content.addView(TextView(this).apply {
+            text = "MERSIGO  •  SÜRÜCÜ PANELİ"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(accent)
+            letterSpacing = .04f
+            setPadding(dp(2), dp(3), dp(2), dp(4))
+        })
+        content.addView(TextView(this).apply {
+            text = "İşlemlerini buradan kolayca yönet."
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(muted)
+            setPadding(dp(2), 0, dp(2), dp(13))
+        })
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
+            .setNegativeButton("KAPAT", null)
+            .create()
+        items.forEachIndexed { index, item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = GradientDrawable().apply {
+                    setColor(field)
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.rgb(48, 65, 86))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    when (index) {
+                        0 -> showDriverApprovalStatus()
+                        1 -> ayarlariGoster()
+                        2 -> {
+                            nightMapMode = !nightMapMode
+                            getSharedPreferences("map_theme", MODE_PRIVATE).edit()
+                                .putBoolean("night", nightMapMode).apply()
+                            applyMapTheme()
+                            firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
+                        }
+                        3 -> showLanguagePicker()
+                        4 -> showDriverAccountInfo()
                     }
-                    3 -> showLanguagePicker()
-                    4 -> showDriverAccountInfo()
                 }
             }
-            .setNegativeButton("KAPAT", null)
-            .show()
+            val icon = TextView(this).apply {
+                text = item.first
+                textSize = 23f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(48, 62, 82))
+                    cornerRadius = dp(12).toFloat()
+                }
+            }
+            row.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)).apply {
+                rightMargin = dp(12)
+            })
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            labels.addView(TextView(this).apply {
+                text = item.second
+                textSize = 14f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            labels.addView(TextView(this).apply {
+                text = item.third
+                textSize = 11f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(muted)
+                setPadding(0, dp(3), 0, 0)
+            })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply {
+                text = "›"
+                textSize = 25f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(accent)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(22), -1))
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(9)
+            })
+        }
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
 
     private fun showDriverApprovalStatus() {
