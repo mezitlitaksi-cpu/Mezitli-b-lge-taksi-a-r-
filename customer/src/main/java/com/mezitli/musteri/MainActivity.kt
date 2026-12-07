@@ -100,6 +100,7 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private var selectedDriverId: String? = null
     private val publicDriverLocationTimes = mutableMapOf<String, Long>()
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
     private var driverMarkerExpiryRunnable: Runnable? = null
@@ -758,6 +759,15 @@ class MainActivity : Activity() {
                         snippet = "Çevrimiçi sürücü"
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         icon = BitmapDrawable(resources, createYellowTaxiIcon())
+                        setOnMarkerClickListener { _, _ ->
+                            selectedDriverId = doc.id
+                            rideStatusLabel.text = "Taksi seçildi. Alış ve varış noktalarını kontrol edip TAKSİ ÇAĞIR düğmesine bas."
+                            publicDriverMarkers.forEach { (id, taxi) ->
+                                taxi.snippet = if (id == doc.id) "SEÇİLDİ • Çağrı bu taksiye gönderilecek" else "Çevrimiçi sürücü"
+                            }
+                            mapView.invalidate()
+                            true
+                        }
                         publicDriverMarkers[doc.id] = this
                         mapView.overlays.add(this)
                     }
@@ -766,6 +776,10 @@ class MainActivity : Activity() {
                 }
                 val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
                 removedIds.forEach { id ->
+                    if (selectedDriverId == id) {
+                        selectedDriverId = null
+                        rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
+                    }
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -1562,6 +1576,29 @@ class MainActivity : Activity() {
     }
 
     private fun requestTaxi() {
+        val selected = selectedDriverId
+        if (selected.isNullOrBlank()) {
+            rideStatusLabel.text = "Önce haritadaki çevrimiçi taksilerden birini seç."
+            return
+        }
+        rideStatusLabel.text = "Seçtiğin taksinin çevrimiçi olduğu kontrol ediliyor..."
+        FirebaseFirestore.getInstance().collection("publicDriverLocations").document(selected).get()
+            .addOnSuccessListener { driver ->
+                val updatedAt = driver.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                val isFresh = System.currentTimeMillis() - updatedAt <= 90000L
+                if (!driver.exists() || driver.getBoolean("isOnline") != true || !isFresh) {
+                    selectedDriverId = null
+                    rideStatusLabel.text = "Seçtiğin taksi artık çevrimiçi değil. Haritadan başka taksi seç."
+                    return@addOnSuccessListener
+                }
+                createTaxiRequest(selected)
+            }
+            .addOnFailureListener {
+                rideStatusLabel.text = "Taksi durumu doğrulanamadı. Bağlantını kontrol et."
+            }
+    }
+
+    private fun createTaxiRequest(selectedDriver: String) {
         val address = destination.text.toString().trim()
         if (address.isEmpty()) {
             destination.error = "Lütfen gideceğin yeri yaz"
@@ -1613,6 +1650,7 @@ class MainActivity : Activity() {
             "estimatedFare" to estimatedFare!!,
             "status" to "pending",
             "driverId" to null,
+            "targetDriverId" to selectedDriver,
             "createdAt" to FieldValue.serverTimestamp()
         )
         // Older deployed Firestore rules reject the new consent field when sharing is off.
@@ -1830,6 +1868,7 @@ class MainActivity : Activity() {
         driverInfoCard.visibility = View.GONE
         currentRideId = null
         currentRideStatus = null
+        selectedDriverId = null
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
