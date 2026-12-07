@@ -678,6 +678,9 @@ class MainActivity : Activity() {
         startFirebaseDriver()
         ensureLocationPermission()
         CallState.onChanged = { runOnUiThread { ekraniGuncelle() } }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), 405)
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -1284,6 +1287,10 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 405) {
+            firebaseStatus.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Rehber izni verildi." else "Müşteri adlarını rehberden göstermek için rehber izni gerekli."
+            ekraniGuncelle()
+        }
         if (requestCode == 404) {
             if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
                 myLocationOverlay?.enableMyLocation()
