@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mezitlibolgetaksi.musteri"
+        applicationId = "com.mersigo.yolcu"
         minSdk = 26
         targetSdk = 33
         versionCode = 6
