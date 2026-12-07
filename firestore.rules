@@ -16,6 +16,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved";
     }
 
+    function isApprovedDriver(uid) {
+      return exists(/databases/$(database)/documents/drivers/$(uid))
+        && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved";
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -78,7 +83,7 @@ service cloud.firestore {
           "stop2", "stop2Location", "currentStopIndex", "targetDriverId"
         ])
         && request.resource.data.targetDriverId is string
-        && driverApproved(request.resource.data.targetDriverId)
+        && isApprovedDriver(request.resource.data.targetDriverId)
         && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt is timestamp
