@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, mersigo-yolcu-rebuild ]
   workflow_dispatch:
 
 jobs:
