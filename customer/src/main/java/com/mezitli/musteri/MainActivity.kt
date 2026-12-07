@@ -1294,6 +1294,10 @@ class MainActivity : Activity() {
                     customerName = savedName
                     customerPhone = savedPhone
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
+                    loadRatingSummary(uid) { average, count ->
+                        if (count > 0) rideStatusLabel.text =
+                            "Merhaba $savedName • Yolcu puanın: ★ %.1f (%d)".format(Locale.US, average, count)
+                    }
                 } else {
                     showPassengerRegistration(uid, savedName, savedPhone)
                 }
