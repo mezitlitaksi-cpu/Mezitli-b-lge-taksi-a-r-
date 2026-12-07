@@ -1954,6 +1954,8 @@ class MainActivity : Activity() {
                 // Do not require the request to be newer than the driver's online session:
                 // that hid valid passenger calls created just before the driver connected.
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
+                    val targetDriver = ride.getString("targetDriverId")
+                    if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
                     val createdAt = ride.getTimestamp("createdAt")
                     createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 15 * 60 * 1000L
                 }
