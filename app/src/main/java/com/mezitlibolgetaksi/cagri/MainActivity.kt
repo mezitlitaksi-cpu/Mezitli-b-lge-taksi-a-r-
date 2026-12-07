@@ -108,6 +108,7 @@ class MainActivity : Activity() {
     private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
+    private var incomingRideDialog: AlertDialog? = null
     private var incomingRideAudioTrack: AudioTrack? = null
     private var incomingRideFlashAnimator: ValueAnimator? = null
     private var incomingRideFlashView: TextView? = null
@@ -1809,6 +1810,140 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun showIncomingRideDialog(ride: com.google.firebase.firestore.DocumentSnapshot) {
+        if (isFinishing || isDestroyed || ride.getString("status") != "pending") return
+        if (incomingRideDialog?.isShowing == true) return
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                typeface = Typeface.create(
+                    if (bold) "sans-serif-black" else "sans-serif-medium",
+                    if (bold) Typeface.BOLD else Typeface.NORMAL
+                )
+                includeFontPadding = true
+            }
+        val bg = Color.rgb(13, 25, 42)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.rgb(246, 190, 79))
+            }
+        }
+        panel.addView(label("MERSIGO  •  YENİ YOLCULUK", 13f, Color.rgb(255, 198, 65), true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = .08f
+        })
+        panel.addView(label("YENİ ÇAĞRI", 25f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(15))
+        })
+        fun detail(caption: String, value: String, accent: Int = Color.WHITE) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(28, 45, 66))
+                    cornerRadius = dp(15).toFloat()
+                }
+            }
+            card.addView(label(caption, 11f, Color.rgb(177, 197, 219), true))
+            card.addView(label(value.ifBlank { "Belirtilmedi" }, 17f, accent, true).apply {
+                setPadding(0, dp(4), 0, 0)
+            })
+            panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(9)
+            })
+        }
+
+        val pickup = ride.get("pickup") as? Map<*, *>
+        val pickupAddress = ride.getString("pickupAddress")
+            ?: pickup?.get("address") as? String
+            ?: listOfNotNull(
+                (pickup?.get("latitude") as? Number)?.toDouble()?.let { "%.5f".format(Locale.US, it) },
+                (pickup?.get("longitude") as? Number)?.toDouble()?.let { "%.5f".format(Locale.US, it) }
+            ).joinToString(", ").ifBlank { "Alış konumu belirtilmedi" }
+        val destination = ride.getString("destination") ?: "Varış noktası belirtilmedi"
+        val distance = (ride.get("distanceKm") as? Number)?.toDouble()
+        val fare = (ride.get("estimatedFare") as? Number)?.toInt()
+        val passengers = (ride.get("passengerCount") as? Number)?.toInt() ?: 1
+        detail("ALIŞ NOKTASI", pickupAddress)
+        detail("VARIŞ NOKTASI", destination)
+        detail("YOLCULUK MESAFESİ", distance?.let { "%.1f km".format(Locale("tr", "TR"), it) } ?: "Hesaplanıyor")
+        detail("TAHMİNİ ÜCRET", fare?.let { "%,d TL".format(Locale("tr", "TR"), it) } ?: "Ücret bilgisi bekleniyor", Color.rgb(255, 198, 65))
+        detail("YOLCU SAYISI", "$passengers kişi")
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(5), 0, 0)
+        }
+        val accept = TextView(this).apply {
+            text = "✓   YOLCULUĞU KABUL ET"
+            gravity = Gravity.CENTER
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.rgb(12, 35, 27))
+            minHeight = dp(62)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(255, 220, 86), Color.rgb(255, 174, 34))
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(255, 239, 170))
+            }
+            elevation = dp(7).toFloat()
+            setOnClickListener {
+                isEnabled = false
+                incomingRideDialog?.dismiss()
+                incomingRideDialog = null
+                acceptRide(ride.reference)
+            }
+        }
+        actions.addView(accept, LinearLayout.LayoutParams(-1, dp(62)))
+        val later = TextView(this).apply {
+            text = "ŞİMDİ DEĞİL"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(190, 207, 225))
+            setPadding(0, dp(14), 0, dp(5))
+            setOnClickListener {
+                incomingRideDialog?.dismiss()
+                incomingRideDialog = null
+            }
+        }
+        actions.addView(later)
+        panel.addView(actions)
+
+        val dialog = AlertDialog.Builder(this).setView(panel).create()
+        dialog.setOnDismissListener {
+            if (incomingRideDialog === dialog) incomingRideDialog = null
+        }
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(480)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            dialog.window?.setGravity(Gravity.CENTER)
+        }
+        incomingRideDialog = dialog
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(480)),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        dialog.window?.setGravity(Gravity.CENTER)
+    }
+
     private fun showIncomingRideNotification(rideId: String, destination: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -2181,6 +2316,7 @@ class MainActivity : Activity() {
                     if (alertedRideIds.add(ride.id)) {
                         showIncomingRideNotification(ride.id, ride.getString("destination") ?: "Belirtilmedi")
                         startIncomingRideRingtone()
+                        if (hasWindowFocus()) showIncomingRideDialog(ride)
                     }
                     val pickup = ride.get("pickup") as? Map<*, *>
                     val lat = pickup?.get("latitude")
