@@ -147,6 +147,15 @@ service cloud.firestore {
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
+              // A driver may only advance a ride through the intended sequence.
+              && (
+                (resource.data.status == "accepted"
+                  && request.resource.data.status == "arrived")
+                || (resource.data.status == "arrived"
+                  && request.resource.data.status == "inProgress")
+                || (resource.data.status == "inProgress"
+                  && request.resource.data.status == "completed")
+              )
             )
             || (
               resource.data.status == "inProgress"
