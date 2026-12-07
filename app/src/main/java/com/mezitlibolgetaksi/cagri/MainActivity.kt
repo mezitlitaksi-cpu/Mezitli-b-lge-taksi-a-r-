@@ -137,6 +137,16 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
+    private var rideFocusTopBar: View? = null
+    private var rideFocusContactActions: View? = null
+    private var rideFocusLocateButton: View? = null
+    private var rideFocusDockHeader: View? = null
+    private var rideFocusDockSubtitle: View? = null
+    private var rideFocusSummaryCard: View? = null
+    private var rideFocusRequestsCard: View? = null
+    private var rideFocusDock: LinearLayout? = null
+    private var rideFocusDockScroll: ScrollView? = null
+    private var rideFocusBottomBar: View? = null
 
     private val lacivert = Color.rgb(12, 16, 22)
     private val sari = Color.rgb(246, 190, 79)
@@ -321,6 +331,7 @@ class MainActivity : Activity() {
             setOnClickListener { showDriverMenu() }
         }
         topBar.addView(driverMenuButton, LinearLayout.LayoutParams(dp(40), dp(44)))
+        rideFocusTopBar = topBar
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
         })
@@ -368,6 +379,7 @@ class MainActivity : Activity() {
         contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             bottomMargin = dp(7)
         })
+        rideFocusContactActions = contactActions
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(190), dp(14), 0)
         })
@@ -391,6 +403,7 @@ class MainActivity : Activity() {
             setOnClickListener { centerOnDriverLocation() }
             contentDescription = "Konumuma git"
         }
+        rideFocusLocateButton = locate
         root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
             setMargins(0, 0, dp(16), dp(390))
         })
@@ -419,9 +432,13 @@ class MainActivity : Activity() {
             background = rounded(pale, 10)
         })
         dock.addView(dockHeader)
-        dock.addView(text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
+        val dockSubtitle = text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
             setPadding(0, dp(5), 0, dp(10))
-        })
+        }
+        dock.addView(dockSubtitle)
+        rideFocusDockHeader = dockHeader
+        rideFocusDockSubtitle = dockSubtitle
+        rideFocusDock = dock
 
         val summaryCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -442,6 +459,7 @@ class MainActivity : Activity() {
         completedRideFareValue = text("0 TL", 22f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        rideFocusSummaryCard = summaryCard
         dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(9)
         })
@@ -457,6 +475,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, 0)
         }
         requestsCard.addView(ridesContainer)
+        rideFocusRequestsCard = requestsCard
         dock.addView(requestsCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(9)
         })
@@ -489,6 +508,7 @@ class MainActivity : Activity() {
         val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
             bottomMargin = dp(84)
         }
+        rideFocusDockScroll = dockScroll
         root.addView(dockScroll, dockLayoutParams)
 
         // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
@@ -660,6 +680,7 @@ class MainActivity : Activity() {
             driverTabCells.add(cell)
             driverBottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
         }
+        rideFocusBottomBar = driverBottomBar
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
@@ -1134,8 +1155,8 @@ class MainActivity : Activity() {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
-                onlineButton.background = arkaPlan(if (driverOnline) kirmizi else yesil, dp(13))
+                onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
                     listenForPendingRides()
@@ -1274,8 +1295,8 @@ class MainActivity : Activity() {
             .addOnSuccessListener {
                 driverOnline = next
                 onlineButton.isEnabled = true
-                onlineButton.text = if (next) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
-                onlineButton.background = arkaPlan(if (next) kirmizi else yesil, dp(13))
+                onlineButton.text = if (next) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.background = arkaPlan(if (next) yesil else kirmizi, dp(13))
                 startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
@@ -1288,7 +1309,8 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) languageText("ÇEVRİMDIŞI OL", "GO OFFLINE", "إيقاف الاتصال", "ВЫЙТИ ИЗ СЕТИ", "OFFLINE GEHEN") else languageText("ÇEVRİMİÇİ OL", "GO ONLINE", "اتصل", "ВЫЙТИ В СЕТЬ", "ONLINE GEHEN")
+                onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
     }
@@ -2155,6 +2177,7 @@ class MainActivity : Activity() {
         activeRideContainer.removeAllViews()
         activeRideContainer.visibility = View.GONE
         activeRideId = null
+        setRideFocusMode(false)
         firebaseStatus.text = "Yolculuk iptal edildi. Eski yolculuk bilgileri temizlendi."
         lastDriverLocation?.let { mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude)) }
         mapView?.invalidate()
@@ -2241,12 +2264,41 @@ class MainActivity : Activity() {
         container.addView(panel, genislik(MATCH, dp(96), dp(8)))
     }
 
+    private fun setRideFocusMode(enabled: Boolean) {
+        val normalVisibility = if (enabled) View.GONE else View.VISIBLE
+        rideFocusTopBar?.visibility = normalVisibility
+        incomingRideFlashView?.visibility = if (enabled) View.GONE else View.GONE
+        rideFocusContactActions?.visibility = View.GONE
+        rideFocusLocateButton?.visibility = normalVisibility
+        firebaseStatus.visibility = normalVisibility
+        rideFocusDockHeader?.visibility = normalVisibility
+        rideFocusDockSubtitle?.visibility = normalVisibility
+        rideFocusSummaryCard?.visibility = normalVisibility
+        rideFocusRequestsCard?.visibility = normalVisibility
+        rideFocusBottomBar?.visibility = normalVisibility
+        rideFocusDock?.setPadding(
+            if (enabled) dp(10) else dp(17),
+            if (enabled) dp(8) else dp(13),
+            if (enabled) dp(10) else dp(17),
+            if (enabled) dp(10) else dp(15)
+        )
+        rideFocusDockScroll?.let { scroll ->
+            val params = scroll.layoutParams as? FrameLayout.LayoutParams
+            if (params != null) {
+                params.height = dp(if (enabled) 210 else 270)
+                params.bottomMargin = if (enabled) 0 else dp(84)
+                scroll.layoutParams = params
+            }
+        }
+    }
+
     private fun renderActiveRide(
         snapshot: com.google.firebase.firestore.DocumentSnapshot,
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
         val status = snapshot.getString("status") ?: return
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
+        setRideFocusMode(status == "inProgress")
         if (status == "completed" || status == "cancelled") {
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
@@ -2610,6 +2662,11 @@ class MainActivity : Activity() {
             background = arkaPlan(kirmizi, 13)
             setOnClickListener { confirmDriverCancellation(rideRef) }
         }, genislik(MATCH, dp(48), dp(2)))
+        if (status == "inProgress") {
+            // Sürüş sırasında yalnızca harita ve yolculuk işlem düğmeleri görünür.
+            activeRideContainer.getChildAt(0)?.visibility = View.GONE
+            activeRideContainer.getChildAt(1)?.visibility = View.GONE
+        }
     }
 
     private fun confirmDriverCancellation(
