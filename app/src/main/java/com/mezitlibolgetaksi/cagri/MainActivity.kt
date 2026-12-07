@@ -898,11 +898,86 @@ class MainActivity : Activity() {
         val user = FirebaseAuth.getInstance().currentUser
         val email = user?.email ?: "E-posta bilgisi bulunamadı"
         val uid = user?.uid ?: "Hesap bilgisi bulunamadı"
-        AlertDialog.Builder(this)
-            .setTitle("Sürücü hesabı")
-            .setMessage("E-posta: $email\\nHesap kimliği: $uid")
-            .setPositiveButton("KAPAT", null)
-            .show()
+        FirebaseFirestore.getInstance().collectionGroup("ratings")
+            .whereEqualTo("rateeId", uid).get()
+            .addOnSuccessListener { result ->
+                val values = result.documents.mapNotNull { it.getLong("stars")?.toInt() }.filter { it in 1..5 }
+                val average = if (values.isEmpty()) 0.0 else values.average()
+                AlertDialog.Builder(this)
+                    .setTitle("Sürücü hesabı")
+                    .setMessage("E-posta: $email\\nHesap kimliği: $uid\\n\\n⭐ Puan: %.1f / 5\\nDeğerlendirme: %d".format(java.util.Locale.US, average, values.size))
+                    .setPositiveButton("KAPAT", null)
+                    .show()
+            }
+            .addOnFailureListener {
+                AlertDialog.Builder(this).setTitle("Sürücü hesabı")
+                    .setMessage("E-posta: $email\\nHesap kimliği: $uid\\nPuan bilgisi şu anda alınamadı.")
+                    .setPositiveButton("KAPAT", null).show()
+            }
+    }
+
+    private fun showRideRatingPrompt(rideId: String, rateeId: String, rateeRole: String) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests")
+            .document(rideId).collection("ratings").document(uid)
+        ratingRef.get().addOnSuccessListener { existing ->
+            if (existing.exists()) return@addOnSuccessListener
+            val form = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(4))
+            }
+            form.addView(TextView(this).apply {
+                text = "Yolcuyu 1 ile 5 yıldız arasında değerlendir."
+                textSize = 14f
+                setTextColor(Color.WHITE)
+            })
+            val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
+            var selectedStars = 5
+            (1..5).forEach { value ->
+                stars.addView(android.widget.RadioButton(this).apply {
+                    text = "★$value"
+                    textSize = 13f
+                    id = value
+                    isChecked = value == 5
+                    setTextColor(Color.rgb(255, 196, 45))
+                })
+            }
+            stars.setOnCheckedChangeListener { _, checkedId -> if (checkedId in 1..5) selectedStars = checkedId }
+            form.addView(stars)
+            val comment = EditText(this).apply {
+                hint = "Yorum (isteğe bağlı)"
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.LTGRAY)
+                maxLines = 3
+            }
+            form.addView(comment)
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("Yolcuyu değerlendir")
+                .setView(form)
+                .setNegativeButton("ŞİMDİ DEĞİL", null)
+                .setPositiveButton("PUANI GÖNDER", null)
+                .create()
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    val data = hashMapOf<String, Any>(
+                        "raterId" to uid,
+                        "rateeId" to rateeId,
+                        "raterRole" to "driver",
+                        "rateeRole" to rateeRole,
+                        "stars" to selectedStars,
+                        "comment" to comment.text.toString().trim().take(300),
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                    ratingRef.set(data).addOnSuccessListener { dialog.dismiss() }
+                        .addOnFailureListener { error ->
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                            firebaseStatus.text = "Puan kaydedilemedi: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
+                        }
+                }
+            }
+            dialog.show()
+        }
     }
 
     private fun applyMapTheme() {
@@ -2355,6 +2430,10 @@ class MainActivity : Activity() {
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
         setRideFocusMode(status == "inProgress")
         if (status == "completed" || status == "cancelled") {
+            if (status == "completed") {
+                val passengerId = snapshot.getString("customerId").orEmpty()
+                if (passengerId.isNotBlank()) showRideRatingPrompt(rideRef.id, passengerId, "passenger")
+            }
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
             activeCustomerPhone = ""
