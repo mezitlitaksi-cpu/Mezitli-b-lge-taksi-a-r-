@@ -122,6 +122,8 @@ class DriverMessagingService : FirebaseMessagingService() {
             this, rideId?.hashCode() ?: 0,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("openIncomingRide", true)
+                putExtra("incomingRideId", rideId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -137,6 +139,7 @@ class DriverMessagingService : FirebaseMessagingService() {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(openApp)
+            .setFullScreenIntent(openApp, true)
             .build()
         manager.notify(rideId?.hashCode() ?: System.currentTimeMillis().toInt(), notification)
     }

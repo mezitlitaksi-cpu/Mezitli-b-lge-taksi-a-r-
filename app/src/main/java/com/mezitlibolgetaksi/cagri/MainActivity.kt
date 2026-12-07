@@ -108,6 +108,7 @@ class MainActivity : Activity() {
     private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
+    private var incomingRideDialog: AlertDialog? = null
     private var incomingRideAudioTrack: AudioTrack? = null
     private var incomingRideFlashAnimator: ValueAnimator? = null
     private var incomingRideFlashView: TextView? = null
@@ -173,8 +174,36 @@ class MainActivity : Activity() {
         var announcedTurn: Boolean = false
     )
 
+    private fun openIncomingRideFromIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("openIncomingRide", false) != true) return
+        val rideId = intent.getStringExtra("incomingRideId") ?: return
+        intent.removeExtra("openIncomingRide")
+        intent.removeExtra("incomingRideId")
+        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .get()
+            .addOnSuccessListener { ride ->
+                val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return@addOnSuccessListener
+                if (!ride.exists() || ride.getString("status") != "pending") return@addOnSuccessListener
+                FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+                    .addOnSuccessListener { driver ->
+                        if (driver.getBoolean("isOnline") == true &&
+                            driver.getString("approvalStatus") == "approved") {
+                            showIncomingRideDialog(ride)
+                            startIncomingRideRingtone()
+                        }
+                    }
+            }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIncomingRideFromIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openIncomingRideFromIntent(intent)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
             val selectedLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
@@ -659,41 +688,39 @@ class MainActivity : Activity() {
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
-                1 -> AlertDialog.Builder(this)
-                    .setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("TAMAM", null)
-                    .show()
+                1 -> showPremiumMenuDialog(
+                    "Ücret tarifesi",
+                    "AÇILIŞ ÜCRETİ     50 TL\\n\\nKİLOMETRE ÜCRETİ     60 TL\\n\\nMİNİMUM ÜCRET     230 TL\\n3 km'ye kadar geçerlidir.\\n\\nKesin ücret, seçilen yolculuk rotasına göre hesaplanır."
+                )
                 2 -> {
                     val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
                     val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
-                    val builder = AlertDialog.Builder(this).setTitle("Favori konumlar")
-                    if (saved.isEmpty()) {
-                        builder.setMessage("Henüz favori konum kaydedilmedi.")
-                    } else {
-                        builder.setItems(saved.toTypedArray()) { _, which ->
+                    showPremiumMenuChoices(
+                        "Favori konumlar",
+                        "Kaydettiğin harita merkezlerinden birine dokunarak haritada görüntüleyebilirsin.",
+                        saved,
+                        onSelected = { which ->
                             val parts = saved[which].split(",")
                             val lat = parts.getOrNull(0)?.toDoubleOrNull()
                             val lon = parts.getOrNull(1)?.toDoubleOrNull()
                             if (lat != null && lon != null) mapView?.controller?.animateTo(GeoPoint(lat, lon))
+                        },
+                        positiveLabel = "HARİTA MERKEZİNİ KAYDET",
+                        onPositive = {
+                            val center = mapView?.mapCenter
+                            if (center != null) {
+                                val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
+                                next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
+                                prefs.edit().putStringSet("locations", next).apply()
+                                Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                    }
-                    builder.setPositiveButton("HARİTA MERKEZİNİ KAYDET") { _, _ ->
-                        val center = mapView?.mapCenter
-                        if (center != null) {
-                            val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
-                            next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
-                            prefs.edit().putStringSet("locations", next).apply()
-                            Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
-                        }
-                    }.setNegativeButton("KAPAT", null).show()
+                    )
                 }
                 3 -> {
                     val uid = driverUid
                     if (uid == null) {
-                        AlertDialog.Builder(this).setTitle("Hesap bilgilerim")
-                            .setMessage("Sürücü hesabı henüz yüklenmedi.")
-                            .setPositiveButton("KAPAT", null).show()
+                        showPremiumMenuDialog("Hesap bilgilerim", "Sürücü hesabı henüz yüklenmedi.")
                     } else {
                         FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
                             .addOnSuccessListener { profile ->
@@ -701,10 +728,10 @@ class MainActivity : Activity() {
                                 val email = profile.getString("email") ?: FirebaseAuth.getInstance().currentUser?.email ?: "Belirtilmedi"
                                 val plate = profile.getString("plateNumber") ?: profile.getString("plate") ?: "Belirtilmedi"
                                 val approval = profile.getString("approvalStatus") ?: "Belirtilmedi"
-                                AlertDialog.Builder(this)
-                                    .setTitle("Hesap bilgilerim")
-                                    .setMessage("Ad soyad: $name\nE-posta: $email\nPlaka: $plate\nOnay durumu: $approval")
-                                    .setPositiveButton("KAPAT", null).show()
+                                showPremiumMenuDialog(
+                                    "Hesap bilgilerim",
+                                    "SÜRÜCÜ\\n$name\\n\\nE-POSTA\\n$email\\n\\nPLAKA\\n$plate\\n\\nONAY DURUMU\\n$approval"
+                                )
                             }
                             .addOnFailureListener { error ->
                                 firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
@@ -717,9 +744,10 @@ class MainActivity : Activity() {
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
-                        AlertDialog.Builder(this).setTitle("Yolculuk")
-                            .setMessage("Şu anda aktif yolculuğun yok. Yeni müşteri çağrıları ana sayfadaki panelde görünür.")
-                            .setPositiveButton("TAMAM", null).show()
+                        showPremiumMenuDialog(
+                            "Yolculuk",
+                            "Şu anda aktif yolculuğun yok.\\n\\nYeni müşteri çağrıları ana sayfadaki panelinde görünecek."
+                        )
                     }
                 }
             }
@@ -985,73 +1013,157 @@ class MainActivity : Activity() {
 
     private fun showRideRatingPrompt(rideId: String, rateeId: String, rateeRole: String) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests")
-            .document(rideId).collection("ratings").document(uid)
-        ratingRef.get().addOnSuccessListener { existing ->
-            if (existing.exists()) return@addOnSuccessListener
+        val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            .collection("ratings").document(uid)
+        ratingRef.get().addOnCompleteListener { task ->
+            if (task.isSuccessful && task.result?.exists() == true) return@addOnCompleteListener
+
+            val accent = Color.rgb(255, 196, 45)
+            val surface = Color.rgb(16, 27, 43)
+            val tile = Color.rgb(29, 42, 60)
+            val softText = Color.rgb(210, 222, 238)
             val form = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), dp(4))
+                setPadding(dp(18), dp(16), dp(18), dp(12))
+                background = rounded(surface, 20)
             }
             form.addView(TextView(this).apply {
-                text = "Yolcuyu 1 ile 5 yıldız arasında değerlendir."
-                textSize = 14f
-                setTextColor(Color.WHITE)
+                text = "YOLCULUK DEĞERLENDİRMESİ"
+                textSize = 10f
+                letterSpacing = .14f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(accent)
             })
-            val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
+            form.addView(TextView(this).apply {
+                text = "Yolcunu değerlendir ⭐"
+                textSize = 21f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(5), 0, dp(3))
+            })
+            form.addView(TextView(this).apply {
+                text = "Yolcu deneyimini 1–5 yıldız arasında puanla.\nGörüşün diğer kullanıcıların doğru seçim yapmasına yardımcı olur."
+                textSize = 12f
+                setTextColor(softText)
+                setPadding(0, 0, 0, dp(12))
+            })
+            form.addView(TextView(this).apply {
+                text = "PUANIN"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(softText)
+                setPadding(0, dp(3), 0, dp(5))
+            })
+
             var selectedStars = 5
-            (1..5).forEach { value ->
-                stars.addView(android.widget.RadioButton(this).apply {
-                    text = "★$value"
-                    textSize = 13f
-                    id = value
-                    isChecked = value == 5
-                    setTextColor(Color.rgb(255, 196, 45))
-                })
+            val starRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(7), dp(5), dp(7))
+                background = rounded(tile, 14)
             }
-            stars.setOnCheckedChangeListener { _, checkedId -> if (checkedId in 1..5) selectedStars = checkedId }
-            form.addView(stars)
+            val starViews = mutableListOf<TextView>()
+            fun refreshStars() {
+                starViews.forEachIndexed { index, view ->
+                    val active = index < selectedStars
+                    view.setTextColor(if (active) accent else Color.rgb(111, 128, 150))
+                    view.background = rounded(if (index + 1 == selectedStars) Color.rgb(67, 57, 31) else Color.TRANSPARENT, 10)
+                }
+            }
+            (1..5).forEach { value ->
+                val star = TextView(this).apply {
+                    text = "★"
+                    textSize = 29f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(3), dp(8), dp(3))
+                    contentDescription = "$value yıldız"
+                    setOnClickListener {
+                        selectedStars = value
+                        refreshStars()
+                    }
+                }
+                starViews.add(star)
+                starRow.addView(star, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            form.addView(starRow)
+            refreshStars()
+
+            form.addView(TextView(this).apply {
+                text = "Neyi beğendin? (İsteğe bağlı)"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(14), 0, dp(7))
+            })
             val tagOptions = listOf("Dakik", "Nazik", "İyi iletişim", "Bekleme noktasında hazır", "Kurallara uygun")
             val selectedTags = mutableSetOf<String>()
             tagOptions.forEach { tag ->
-                form.addView(android.widget.CheckBox(this).apply {
+                val check = android.widget.CheckBox(this).apply {
                     text = tag
+                    textSize = 14f
+                    minHeight = dp(48)
                     setTextColor(Color.WHITE)
-                    setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
+                    buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
+                    background = rounded(tile, 12)
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selectedTags.add(tag) else selectedTags.remove(tag)
+                    }
+                }
+                form.addView(check, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(6)
                 })
             }
+
+            form.addView(TextView(this).apply {
+                text = "EK NOT"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(softText)
+                setPadding(0, dp(9), 0, dp(5))
+            })
             val comment = EditText(this).apply {
-                hint = "Yorum (isteğe bağlı)"
+                hint = "Yorumunu yazabilirsin (isteğe bağlı)"
+                textSize = 13f
                 setTextColor(Color.WHITE)
-                setHintTextColor(Color.LTGRAY)
+                setHintTextColor(Color.rgb(157, 171, 190))
                 maxLines = 3
+                minLines = 2
+                gravity = Gravity.TOP
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = rounded(tile, 12)
             }
-            form.addView(comment)
-            val dialog = AlertDialog.Builder(this)
-                .setTitle("Yolcuyu değerlendir")
+            form.addView(comment, LinearLayout.LayoutParams(-1, -2))
+
+            val dialog = android.app.AlertDialog.Builder(this)
                 .setView(form)
                 .setNegativeButton("ŞİMDİ DEĞİL", null)
                 .setPositiveButton("PUANI GÖNDER", null)
                 .create()
             dialog.setOnShowListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                    val data = hashMapOf<String, Any>(
-                        "raterId" to uid,
-                        "rateeId" to rateeId,
-                        "raterRole" to "driver",
-                        "rateeRole" to rateeRole,
-                        "stars" to selectedStars,
-                        "tags" to selectedTags.toList(),
-                        "comment" to comment.text.toString().trim().take(300),
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                    ratingRef.set(data).addOnSuccessListener { dialog.dismiss() }
-                        .addOnFailureListener { error ->
-                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                dialog.window?.setBackgroundDrawable(rounded(surface, 22))
+                dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                    setTextColor(accent)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setOnClickListener {
+                        isEnabled = false
+                        val data = hashMapOf<String, Any>(
+                            "raterId" to uid, "rateeId" to rateeId, "raterRole" to "driver", "rateeRole" to rateeRole,
+                            "stars" to selectedStars, "tags" to selectedTags.toList(),
+                            "comment" to comment.text.toString().trim().take(300),
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                        ratingRef.set(data).addOnSuccessListener {
+                            dialog.dismiss()
+                            firebaseStatus.text = "Değerlendirmen kaydedildi."
+                        }.addOnFailureListener { error ->
+                            isEnabled = true
                             firebaseStatus.text = "Puan kaydedilemedi: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
                         }
+                    }
                 }
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(softText)
             }
             dialog.show()
         }
@@ -1684,24 +1796,38 @@ class MainActivity : Activity() {
         }
     }
 
-    // Publish the driver's current GPS fix to the active ride document.
-    // The customer map listens to this exact field on rideRequests.
+    // Publish the driver's current GPS fix. During an active ride, calculate each
+    // accepted segment from consecutive fixes and persist the cumulative distance.
     private fun sendDriverLocationToRide(rideId: String, location: Location) {
-        FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
-            .update(
-                mapOf(
-                    "driverLocation" to mapOf(
-                        "latitude" to location.latitude,
-                        "longitude" to location.longitude
-                    ),
-                    "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
-                )
+        val db = FirebaseFirestore.getInstance()
+        val rideRef = db.collection("rideRequests").document(rideId)
+        db.runTransaction { transaction ->
+            val ride = transaction.get(rideRef)
+            val updates = hashMapOf<String, Any>(
+                "driverLocation" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
+                "driverLocationUpdatedAt" to FieldValue.serverTimestamp()
             )
-            .addOnFailureListener { error ->
-                runOnUiThread {
-                    firebaseStatus.text = "Müşteri haritasına konum gönderilemedi: ${error.localizedMessage}"
+            if (ride.getString("status") == "inProgress") {
+                val previous = ride.get("driverLocation") as? Map<*, *>
+                val oldLat = (previous?.get("latitude") as? Number)?.toDouble()
+                val oldLon = (previous?.get("longitude") as? Number)?.toDouble()
+                var segmentMeters = 0.0
+                if (oldLat != null && oldLon != null && location.hasAccuracy() && location.accuracy <= 40f) {
+                    val result = FloatArray(1)
+                    Location.distanceBetween(oldLat, oldLon, location.latitude, location.longitude, result)
+                    val candidate = result[0].toDouble()
+                    if (candidate in 2.0..150.0) segmentMeters = candidate
                 }
+                val previousTotal = (ride.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0
+                updates["routeDistanceMeters"] = previousTotal + segmentMeters
             }
+            transaction.update(rideRef, updates)
+            null
+        }.addOnFailureListener { error ->
+            runOnUiThread {
+                firebaseStatus.text = "Müşteri haritasına konum/mesafe gönderilemedi: ${error.localizedMessage}"
+            }
+        }
     }
 
     private fun publishPublicDriverLocation(location: Location) {
@@ -1777,6 +1903,140 @@ class MainActivity : Activity() {
         getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(channel, cancellationChannel, routeUpdatedChannel)
         )
+    }
+
+    private fun showIncomingRideDialog(ride: com.google.firebase.firestore.DocumentSnapshot) {
+        if (isFinishing || isDestroyed || ride.getString("status") != "pending") return
+        if (incomingRideDialog?.isShowing == true) return
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                typeface = Typeface.create(
+                    if (bold) "sans-serif-black" else "sans-serif-medium",
+                    if (bold) Typeface.BOLD else Typeface.NORMAL
+                )
+                includeFontPadding = true
+            }
+        val bg = Color.rgb(13, 25, 42)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.rgb(246, 190, 79))
+            }
+        }
+        panel.addView(label("MERSIGO  •  YENİ YOLCULUK", 13f, Color.rgb(255, 198, 65), true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = .08f
+        })
+        panel.addView(label("YENİ ÇAĞRI", 25f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(15))
+        })
+        fun detail(caption: String, value: String, accent: Int = Color.WHITE) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(28, 45, 66))
+                    cornerRadius = dp(15).toFloat()
+                }
+            }
+            card.addView(label(caption, 11f, Color.rgb(177, 197, 219), true))
+            card.addView(label(value.ifBlank { "Belirtilmedi" }, 17f, accent, true).apply {
+                setPadding(0, dp(4), 0, 0)
+            })
+            panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(9)
+            })
+        }
+
+        val pickup = ride.get("pickup") as? Map<*, *>
+        val pickupAddress = ride.getString("pickupAddress")
+            ?: pickup?.get("address") as? String
+            ?: listOfNotNull(
+                (pickup?.get("latitude") as? Number)?.toDouble()?.let { "%.5f".format(Locale.US, it) },
+                (pickup?.get("longitude") as? Number)?.toDouble()?.let { "%.5f".format(Locale.US, it) }
+            ).joinToString(", ").ifBlank { "Alış konumu belirtilmedi" }
+        val destination = ride.getString("destination") ?: "Varış noktası belirtilmedi"
+        val distance = (ride.get("distanceKm") as? Number)?.toDouble()
+        val fare = (ride.get("estimatedFare") as? Number)?.toInt()
+        val passengers = (ride.get("passengerCount") as? Number)?.toInt() ?: 1
+        detail("ALIŞ NOKTASI", pickupAddress)
+        detail("VARIŞ NOKTASI", destination)
+        detail("YOLCULUK MESAFESİ", distance?.let { "%.1f km".format(Locale("tr", "TR"), it) } ?: "Hesaplanıyor")
+        detail("TAHMİNİ ÜCRET", fare?.let { "%,d TL".format(Locale("tr", "TR"), it) } ?: "Ücret bilgisi bekleniyor", Color.rgb(255, 198, 65))
+        detail("YOLCU SAYISI", "$passengers kişi")
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(5), 0, 0)
+        }
+        val accept = TextView(this).apply {
+            text = "✓   YOLCULUĞU KABUL ET"
+            gravity = Gravity.CENTER
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.rgb(12, 35, 27))
+            minHeight = dp(62)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(255, 220, 86), Color.rgb(255, 174, 34))
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(255, 239, 170))
+            }
+            elevation = dp(7).toFloat()
+            setOnClickListener {
+                isEnabled = false
+                incomingRideDialog?.dismiss()
+                incomingRideDialog = null
+                acceptRide(ride.reference)
+            }
+        }
+        actions.addView(accept, LinearLayout.LayoutParams(-1, dp(62)))
+        val later = TextView(this).apply {
+            text = "ŞİMDİ DEĞİL"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(190, 207, 225))
+            setPadding(0, dp(14), 0, dp(5))
+            setOnClickListener {
+                incomingRideDialog?.dismiss()
+                incomingRideDialog = null
+            }
+        }
+        actions.addView(later)
+        panel.addView(actions)
+
+        val dialog = AlertDialog.Builder(this).setView(panel).create()
+        dialog.setOnDismissListener {
+            if (incomingRideDialog === dialog) incomingRideDialog = null
+        }
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(480)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            dialog.window?.setGravity(Gravity.CENTER)
+        }
+        incomingRideDialog = dialog
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(480)),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        dialog.window?.setGravity(Gravity.CENTER)
     }
 
     private fun showIncomingRideNotification(rideId: String, destination: String) {
@@ -2151,6 +2411,7 @@ class MainActivity : Activity() {
                     if (alertedRideIds.add(ride.id)) {
                         showIncomingRideNotification(ride.id, ride.getString("destination") ?: "Belirtilmedi")
                         startIncomingRideRingtone()
+                        if (hasWindowFocus()) showIncomingRideDialog(ride)
                     }
                     val pickup = ride.get("pickup") as? Map<*, *>
                     val lat = pickup?.get("latitude")
@@ -2739,9 +3000,16 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
                     return@addSwipeAction
                 }
-                rideRef.update(
-                    mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
-                ).addOnSuccessListener {
+                val startFields = mutableMapOf<String, Any>(
+                    "status" to "inProgress",
+                    "startedAt" to FieldValue.serverTimestamp(),
+                    "routeDistanceMeters" to 0.0
+                )
+                lastDriverLocation?.let { fix ->
+                    startFields["driverLocation"] = mapOf("latitude" to fix.latitude, "longitude" to fix.longitude)
+                    startFields["driverLocationUpdatedAt"] = FieldValue.serverTimestamp()
+                }
+                rideRef.update(startFields).addOnSuccessListener {
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
                     } else {
@@ -2787,8 +3055,12 @@ class MainActivity : Activity() {
                     }, genislik(MATCH, dp(50), dp(5)))
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
-                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105), completionThreshold = 55) {
+                val actualDistanceKm = ((snapshot.get("routeDistanceMeters") as? Number)?.toDouble() ?: 0.0) / 1000.0
+                // GPS mesafesi eksik olsa da yolculuk sonlandırılabilsin.
+                // Mesafe 3 km veya altındaysa mevcut minimum ücret uygulanır.
+                val finalFare = if (actualDistanceKm <= 3.0) 230 else kotlin.math.ceil(50.0 + actualDistanceKm * 60.0).toInt()
+                val fareText = "%,d ₺".format(Locale("tr", "TR"), finalFare)
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -2843,7 +3115,13 @@ class MainActivity : Activity() {
                     .setPositiveButton("✓  ONAYLA") { _, _ ->
                         firebaseStatus.text = "Yolculuk sonlandırılıyor..."
                         rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
+                            mapOf(
+                                "status" to "completed",
+                                "completedAt" to FieldValue.serverTimestamp(),
+                                "actualDistanceKm" to actualDistanceKm,
+                                "finalFare" to finalFare,
+                                "estimatedFare" to finalFare
+                            )
                         ).addOnSuccessListener {
                             firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: $fareText"
                         }.addOnFailureListener { error ->
@@ -3323,6 +3601,135 @@ class MainActivity : Activity() {
             setColor(renk)
             cornerRadius = radius.toFloat()
         }
+    }
+
+
+    private fun showPremiumMenuDialog(
+        title: String,
+        message: String,
+        positiveLabel: String = "KAPAT",
+        neutralLabel: String? = null,
+        onNeutral: (() -> Unit)? = null
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val softText = Color.rgb(207, 220, 237)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "VERTIGO  •  UYGULAMA MENÜSÜ"
+            textSize = 10f
+            letterSpacing = .16f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(13))
+        })
+        panel.addView(TextView(this).apply {
+            text = message
+            textSize = 15f
+            setLineSpacing(dp(5).toFloat(), 1.0f)
+            setTextColor(softText)
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(15).toFloat() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null)
+            .apply { if (neutralLabel != null && onNeutral != null) setNeutralButton(neutralLabel, null) }
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.apply {
+                setTextColor(softText); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onNeutral?.invoke() }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPremiumMenuChoices(
+        title: String,
+        subtitle: String,
+        items: List<String>,
+        onSelected: (Int) -> Unit,
+        positiveLabel: String,
+        onPositive: () -> Unit
+    ) {
+        val accent = Color.rgb(255, 196, 45)
+        val surface = Color.rgb(16, 27, 43)
+        val tile = Color.rgb(29, 42, 60)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() }
+        }
+        panel.addView(TextView(this).apply {
+            text = "VERTIGO  •  KAYITLI KONUM"
+            textSize = 10f; letterSpacing = .14f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = title; textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            setPadding(0, dp(6), 0, dp(3))
+        })
+        panel.addView(TextView(this).apply {
+            text = subtitle; textSize = 13f
+            setTextColor(Color.rgb(207, 220, 237)); setPadding(0, 0, 0, dp(12))
+        })
+        if (items.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "♡\\nHenüz kayıtlı konum bulunmuyor."
+                textSize = 14f; gravity = Gravity.CENTER
+                setTextColor(Color.rgb(207, 220, 237))
+                setPadding(dp(12), dp(22), dp(12), dp(22))
+                background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(14).toFloat() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            val scroll = android.widget.ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            items.forEachIndexed { index, item ->
+                list.addView(TextView(this).apply {
+                    text = "⌖   $item"; textSize = 14f; minHeight = dp(52)
+                    gravity = Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = GradientDrawable().apply { setColor(tile); cornerRadius = dp(13).toFloat() }
+                    setOnClickListener { onSelected(index) }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+            scroll.addView(list)
+            panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(230)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel)
+            .setPositiveButton(positiveLabel, null).setNegativeButton("KAPAT", null).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(surface); cornerRadius = dp(22).toFloat() })
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(accent); typeface = Typeface.DEFAULT_BOLD
+                setOnClickListener { dialog.dismiss(); onPositive() }
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.rgb(207, 220, 237))
+        }
+        dialog.show()
+    }
+
+    private fun rounded(color: Int, radius: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

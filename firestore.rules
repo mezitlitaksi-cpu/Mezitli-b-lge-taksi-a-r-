@@ -16,6 +16,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved";
     }
 
+    function isApprovedDriver(uid) {
+      return exists(/databases/$(database)/documents/drivers/$(uid))
+        && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved";
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -78,7 +83,7 @@ service cloud.firestore {
           "stop2", "stop2Location", "currentStopIndex", "targetDriverId"
         ])
         && request.resource.data.targetDriverId is string
-        && driverApproved(request.resource.data.targetDriverId)
+        && isApprovedDriver(request.resource.data.targetDriverId)
         && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt is timestamp
@@ -117,9 +122,21 @@ service cloud.firestore {
             || resource.data.targetDriverId == request.auth.uid))
       );
       allow update: if isAdmin()
+        // Only the specifically targeted, approved driver may reject a pending request.
         || (signedIn()
           && resource.data.status == "pending"
           && resource.data.driverId == null
+          && resource.data.targetDriverId == request.auth.uid
+          && driverApproved(request.auth.uid)
+          && request.resource.data.driverId == request.auth.uid
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.cancelledBy == "driver"
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["driverId", "status", "cancelledBy", "cancelledAt", "rejectedAt"]))
+        || (signedIn()
+          && resource.data.status == "pending"
+          && resource.data.driverId == null
+          && resource.data.targetDriverId == request.auth.uid
           && driverApproved(request.auth.uid)
           && request.resource.data.driverId == request.auth.uid
           && request.resource.data.status == "accepted"
@@ -130,13 +147,27 @@ service cloud.firestore {
           && (
             resource.data.status in ["accepted", "arrived", "inProgress"]
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+              .hasOnly(["driverLocation", "driverLocationUpdatedAt", "routeDistanceMeters"])
+            && (!("routeDistanceMeters" in request.resource.data)
+              || request.resource.data.routeDistanceMeters is number)
             || (
               request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
+                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt", "routeDistanceMeters", "driverLocation", "driverLocationUpdatedAt", "actualDistanceKm", "finalFare", "estimatedFare"])
+              && (!("actualDistanceKm" in request.resource.data) || request.resource.data.actualDistanceKm is number)
+              && (!("finalFare" in request.resource.data) || request.resource.data.finalFare is int)
+              && (!("estimatedFare" in request.resource.data) || request.resource.data.estimatedFare is int)
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
+              // A driver may only advance a ride through the intended sequence.
+              && (
+                (resource.data.status == "accepted"
+                  && request.resource.data.status == "arrived")
+                || (resource.data.status == "arrived"
+                  && request.resource.data.status == "inProgress")
+                || (resource.data.status == "inProgress"
+                  && request.resource.data.status == "completed")
+              )
             )
             || (
               resource.data.status == "inProgress"
@@ -215,7 +246,14 @@ service cloud.firestore {
             && parentRide().data.driverId == request.auth.uid
             && parentRide().data.customerId == request.resource.data.rateeId)
         );
-      allow read: if signedIn()
+      // Kendi puan belgesini henüz oluşturulmamış olsa bile okuyabilsin;
+      // böylece uygulama "daha önce puan verdi mi?" kontrolünde permission hatasına düşmez.
+      allow get: if signedIn()
+        && raterId == request.auth.uid
+        && parentRide().data.status == "completed"
+        && (parentRide().data.customerId == request.auth.uid
+          || parentRide().data.driverId == request.auth.uid);
+      allow list: if signedIn()
         && (resource.data.raterId == request.auth.uid
           || resource.data.rateeId == request.auth.uid);
       allow update, delete: if false;

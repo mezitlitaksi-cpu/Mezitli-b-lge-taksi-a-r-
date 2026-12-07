@@ -18,14 +18,20 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
       .get();
 
     const rideId = event.params.rideId;
+    const targetDriverId = String(ride.targetDriverId || "");
+    if (!targetDriverId) {
+      console.warn("Ride has no targetDriverId; no driver notification sent.", rideId);
+      return;
+    }
     const destination = String(ride.destination || "Belirtilmedi");
     const fare = Number(ride.estimatedFare || 0);
     const distanceKm = Number(ride.distanceKm || 0);
     const sends = [];
 
     for (const driverDoc of driversSnapshot.docs) {
+      if (driverDoc.id !== targetDriverId) continue;
       const driver = driverDoc.data();
-      if (driver.approvalStatus !== "approved") continue;
+      if (driver.approvalStatus !== "approved" || driver.isOnline !== true) continue;
       const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
       for (let i = 0; i < tokens.length; i += 500) {
         const batch = tokens.slice(i, i + 500);
@@ -75,14 +81,18 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
         after.cancelledBy !== "customer") return;
 
     const rideId = String(event.params.rideId);
-    const driversSnapshot = await getFirestore().collection("drivers")
-      .where("approvalStatus", "==", "approved")
-      .get();
+    const recipientDriverId = String(after.driverId || after.targetDriverId || "");
+    if (!recipientDriverId) {
+      console.warn("Cancelled ride has no target or assigned driver; no cancellation notification sent.", rideId);
+      return;
+    }
+    const driverDoc = await getFirestore().collection("drivers").doc(recipientDriverId).get();
+    if (!driverDoc.exists) return;
 
     const sends = [];
-    for (const driverDoc of driversSnapshot.docs) {
+    {
       const driver = driverDoc.data();
-      if (driver.isOnline !== true) continue;
+      if (driver.approvalStatus !== "approved" || driver.isOnline !== true) return;
       const tokens = Array.isArray(driver.fcmTokens)
         ? driver.fcmTokens.filter(Boolean)
         : [];
