@@ -335,8 +335,54 @@ class MainActivity : Activity() {
 
         val routeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = rounded(Color.rgb(29, 42, 60), 16)
+            setPadding(0, dp(3), 0, dp(3))
+            background = null
+        }
+        val pickupCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = rounded(Color.rgb(20, 36, 57), 17)
+            elevation = dp(2).toFloat()
+        }
+        val pickupHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(7))
+        }
+        pickupHeader.addView(label("●", 13f, Color.rgb(65, 211, 164), true))
+        pickupHeader.addView(label("  ALIŞ NOKTASI", 10f, Color.rgb(150, 190, 225), true), LinearLayout.LayoutParams(0, -2, 1f))
+        val pickupChevron = label("⌄", 17f, Color.rgb(150, 190, 225), true)
+        pickupHeader.addView(pickupChevron)
+        val pickupContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pickupCard.addView(pickupHeader)
+        pickupCard.addView(pickupContent)
+        pickupHeader.setOnClickListener {
+            val show = pickupContent.visibility != View.VISIBLE
+            pickupContent.visibility = if (show) View.VISIBLE else View.GONE
+            pickupChevron.text = if (show) "⌄" else "›"
+        }
+        val destinationCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = rounded(Color.rgb(24, 42, 68), 17)
+            elevation = dp(2).toFloat()
+        }
+        val destinationHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(7))
+        }
+        destinationHeader.addView(label("●", 13f, Color.rgb(83, 165, 255), true))
+        destinationHeader.addView(label("  VARIŞ NOKTASI", 10f, Color.rgb(166, 202, 242), true), LinearLayout.LayoutParams(0, -2, 1f))
+        val destinationChevron = label("⌄", 17f, Color.rgb(166, 202, 242), true)
+        destinationHeader.addView(destinationChevron)
+        val destinationContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        destinationCard.addView(destinationHeader)
+        destinationCard.addView(destinationContent)
+        destinationHeader.setOnClickListener {
+            val show = destinationContent.visibility != View.VISIBLE
+            destinationContent.visibility = if (show) View.VISIBLE else View.GONE
+            destinationChevron.text = if (show) "⌄" else "›"
         }
         val pickupRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -369,17 +415,18 @@ class MainActivity : Activity() {
                 locationLabel.text = "Haritadan alış noktası seçiliyor..."
             }
         })
-        routeBox.addView(pickupRow)
+        pickupContent.addView(pickupRow)
         locationLabel = label(textForLanguage("GPS konumu veya yazdığın adres kullanılabilir.", "Use GPS or enter an address.", "يمكنك استخدام GPS أو إدخال عنوان.", "Используйте GPS или введите адрес.", "GPS oder Adresse verwenden."), 10f, secondary, false).apply {
             setPadding(dp(25), 0, 0, dp(3))
         }
-        routeBox.addView(locationLabel)
+        pickupContent.addView(locationLabel)
         pickupSuggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(3))
         }
-        routeBox.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
+        pickupContent.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
+        routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -396,11 +443,6 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        val separator = View(this).apply { setBackgroundColor(Color.rgb(55, 69, 88)) }
-        routeBox.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(5)
-            bottomMargin = dp(5)
-        })
         val destinationRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -444,7 +486,8 @@ class MainActivity : Activity() {
             mapSelectionMode = "destination"
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
-        routeBox.addView(destinationRow)
+        destinationContent.addView(destinationRow)
+        routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         fun addStopRow(number: Int): EditText {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -517,7 +560,7 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setPadding(0, dp(5), 0, dp(2))
         }
-        routeBox.addView(destinationSuggestions, LinearLayout.LayoutParams(-1, -2))
+        destinationContent.addView(destinationSuggestions, LinearLayout.LayoutParams(-1, -2))
         dock.addView(routeBox)
 
         sharePhoneWithDriverCheck = android.widget.CheckBox(this).apply {
