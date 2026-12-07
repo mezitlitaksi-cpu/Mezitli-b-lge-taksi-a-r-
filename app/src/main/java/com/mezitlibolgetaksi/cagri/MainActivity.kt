@@ -2738,6 +2738,11 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
+        // Aktif yolculukta mavi dış panel değil, içindeki beyaz işlem kartı büyütülür.
+        activeRideContainer.minimumHeight = if (enabled) {
+            (resources.displayMetrics.heightPixels * 0.78f)
+                .toInt().coerceAtMost(dp(620))
+        } else 0
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         rideFocusTopBar?.visibility = normalVisibility
         rideDestinationCard?.visibility = if (enabled) View.VISIBLE else View.GONE
