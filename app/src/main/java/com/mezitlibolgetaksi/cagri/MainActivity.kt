@@ -2672,29 +2672,38 @@ class MainActivity : Activity() {
             val finishCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setPadding(dp(9), dp(8), dp(9), dp(8))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(12, 31, 49))
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(2), Color.rgb(0, 177, 181))
+                    setColor(Color.rgb(10, 25, 40))
+                    cornerRadius = dp(19).toFloat()
+                    setStroke(dp(1), Color.rgb(48, 91, 112))
                 }
-                elevation = dp(4).toFloat()
+                elevation = dp(5).toFloat()
             }
             finishCard.addView(Button(this).apply {
-                text = "YOLCULUĞU SONLANDIR"
+                text = "✓   YOLCULUĞU SONLANDIR"
                 isAllCaps = false
-                textSize = 15f
+                textSize = 14f
+                letterSpacing = .035f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 setTextColor(Color.WHITE)
-                background = arkaPlan(Color.rgb(0, 157, 105), 14)
-                minHeight = dp(54)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(0, 190, 126), Color.rgb(0, 135, 105))
+                ).apply {
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.rgb(92, 231, 177))
+                }
+                minHeight = dp(56)
+                elevation = dp(3).toFloat()
                 setOnClickListener {
                     isEnabled = false
+                    alpha = 0.78f
                     onComplete()
-                    postDelayed({ isEnabled = true }, 1800L)
+                    postDelayed({ isEnabled = true; alpha = 1f }, 1800L)
                 }
             }, LinearLayout.LayoutParams(MATCH, dp(56)))
-            container.addView(finishCard, genislik(MATCH, dp(82), dp(4)))
+            container.addView(finishCard, genislik(MATCH, dp(74), dp(4)))
             return
         }
         val panel = LinearLayout(this).apply {
