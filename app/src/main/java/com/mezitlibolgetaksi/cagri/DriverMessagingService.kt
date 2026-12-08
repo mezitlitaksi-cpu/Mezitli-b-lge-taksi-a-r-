@@ -155,6 +155,6 @@ class DriverMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "mersigo_fullscreen_ride_alerts_v5"
+        private const val CHANNEL_ID = "mersigo_fullscreen_ride_alerts_v6"
     }
 }
