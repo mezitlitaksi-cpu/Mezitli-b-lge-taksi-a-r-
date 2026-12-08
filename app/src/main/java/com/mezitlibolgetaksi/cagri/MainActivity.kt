@@ -2127,7 +2127,7 @@ class MainActivity : Activity() {
     }
 
     // Draw the latest road route and fit its complete geometry into the map viewport.
-    private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+    private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, fitEntireRoute: Boolean = true) {
         val requestId = ++activeRouteRequestId
         Thread {
             try {
@@ -2223,7 +2223,16 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
-                    if (points.size >= 2) mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
+                    if (points.size >= 2) {
+                        if (fitEntireRoute) {
+                            mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
+                        } else {
+                            mapView?.post {
+                                mapView?.controller?.animateTo(GeoPoint(startLat, startLon))
+                                mapView?.controller?.setZoom(16.5)
+                            }
+                        }
+                    }
                     mapView?.invalidate()
                 }
             } catch (_: Exception) { }
@@ -2781,7 +2790,7 @@ class MainActivity : Activity() {
                         drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
                     }
                     "inProgress" -> if (targetLat != null && targetLon != null) {
-                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, targetLat, targetLon)
+                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, targetLat, targetLon, fitEntireRoute = false)
                     }
                 }
             }
