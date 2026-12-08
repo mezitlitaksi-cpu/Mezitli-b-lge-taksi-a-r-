@@ -3,8 +3,6 @@ name: Android APK Oluştur
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -14,6 +12,16 @@ jobs:
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cloud Functions güvenlik kontrolleri
+        run: |
+          node --check functions/index.js
+          node --test functions/test/security-regression.test.js
 
       - name: Java kur
         uses: actions/setup-java@v4
@@ -72,7 +80,10 @@ jobs:
           set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          for APK in app/build/outputs/apk/debug/app-debug.apk customer/build/outputs/apk/debug/customer-debug.apk; do
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v8.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v10.apk
+          for APK in dist/*.apk; do
             echo "===== $APK ====="
             test -s "$APK"
             ls -lh "$APK"
@@ -81,12 +92,15 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v7.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v9.apk | grep -q "package: name='com.mersigo.yolcu'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v7.apk | grep -q "versionCode='8'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v9.apk | grep -q "versionCode='10'"
 
-      - name: APK dosyalarını sakla
+      - name: Güncel MERSİGO APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: main-son-surum-apkleri
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            customer/build/outputs/apk/debug/customer-debug.apk
+          name: MERSIGO-APK-${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 30
           if-no-files-found: error
