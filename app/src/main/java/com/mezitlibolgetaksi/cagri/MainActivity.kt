@@ -137,6 +137,12 @@ class MainActivity : Activity() {
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
+    private var activeRoutePoints: List<GeoPoint> = emptyList()
+    private var activeNavigationTargetLat: Double? = null
+    private var activeNavigationTargetLon: Double? = null
+    private var lastOffRouteCheckAtMillis = 0L
+    private var lastOffRouteRerouteAtMillis = 0L
+    private var lastRerouteOrigin: Location? = null
     // Avoid starting a new OSRM request for every GPS snapshot.
     // During an active trip, redraw when the destination or ride phase changes.
     private var lastActiveRouteKey: String? = null
@@ -1893,6 +1899,7 @@ class MainActivity : Activity() {
                     }
                     // Arrival detection still runs on every local GPS fix (not throttled).
                     checkPickupArrivalProximity(rideId, location)
+                    if (rideDistanceTrackingActive) checkAndRerouteActiveTrip(location)
                 }
             }
         }
@@ -2271,6 +2278,56 @@ class MainActivity : Activity() {
         navigationTts?.stop()
     }
 
+    // Start turn-by-turn navigation in Google Maps while keeping the MERSİGO map active in the app.
+    private fun openGoogleMapsNavigation(latitude: Double, longitude: Double) {
+        val googleNavigation = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("google.navigation:q=$latitude,$longitude&mode=d")
+        ).setPackage("com.google.android.apps.maps")
+        try {
+            startActivity(googleNavigation)
+        } catch (_: Exception) {
+            try {
+                val webNavigation = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving")
+                )
+                startActivity(webNavigation)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Google Haritalar açılamadı. Uygulamanın yüklü olduğunu kontrol edin.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // When GPS leaves the active road line, request a fresh route from the real position.
+    // Checks are throttled to avoid network traffic and GPS drift causing repeated reroutes.
+    private fun checkAndRerouteActiveTrip(location: Location) {
+        val targetLat = activeNavigationTargetLat ?: return
+        val targetLon = activeNavigationTargetLon ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastOffRouteCheckAtMillis < 8_000L) return
+        lastOffRouteCheckAtMillis = now
+        if (now - lastOffRouteRerouteAtMillis < 20_000L) return
+        val route = activeRoutePoints
+        if (route.size < 2) return
+
+        var nearestRouteDistance = Float.MAX_VALUE
+        val result = FloatArray(1)
+        for (point in route) {
+            Location.distanceBetween(location.latitude, location.longitude, point.latitude, point.longitude, result)
+            if (result[0] < nearestRouteDistance) nearestRouteDistance = result[0]
+            if (nearestRouteDistance <= 65f) break
+        }
+        if (nearestRouteDistance <= 65f) return
+        val previousRerouteOrigin = lastRerouteOrigin
+        if (previousRerouteOrigin != null && previousRerouteOrigin.distanceTo(location) < 35f) return
+
+        lastOffRouteRerouteAtMillis = now
+        lastRerouteOrigin = Location(location)
+        runOnUiThread { firebaseStatus.text = "Güzergâhtan ayrıldın. Yeni yol hesaplanıyor..." }
+        drawActiveRoadRoute(location.latitude, location.longitude, targetLat, targetLon, fitEntireRoute = false)
+    }
+
     // Draw the latest road route and fit its complete geometry into the map viewport.
     private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, fitEntireRoute: Boolean = true) {
         val requestId = ++activeRouteRequestId
@@ -2319,6 +2376,7 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
+                    activeRoutePoints = points
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
@@ -2857,6 +2915,12 @@ class MainActivity : Activity() {
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
             activeRouteLineHalo = null
+            activeRoutePoints = emptyList()
+            activeNavigationTargetLat = null
+            activeNavigationTargetLon = null
+            lastOffRouteCheckAtMillis = 0L
+            lastOffRouteRerouteAtMillis = 0L
+            lastRerouteOrigin = null
             lastActiveRouteKey = null
             activeRouteRequestId++
             clearNavigationVoice()
@@ -2907,6 +2971,8 @@ class MainActivity : Activity() {
         val targetLon = if (status == "inProgress" && hasTwoStops) {
             if (currentStopIndex == 0) stop1Lon else if (currentStopIndex == 1) stop2Lon else destinationLon
         } else destinationLon
+        activeNavigationTargetLat = if (status == "inProgress") targetLat else null
+        activeNavigationTargetLon = if (status == "inProgress") targetLon else null
         val targetLabel = if (status == "inProgress" && hasTwoStops) {
             when (currentStopIndex) {
                 0 -> snapshot.getString("stop1") ?: "1. durak"
@@ -2947,6 +3013,10 @@ class MainActivity : Activity() {
                 activeAlternativeRouteLines.clear()
                 activeRouteLine = null
                 activeRouteLineHalo = null
+                activeRoutePoints = emptyList()
+                lastOffRouteCheckAtMillis = 0L
+                lastOffRouteRerouteAtMillis = 0L
+                lastRerouteOrigin = null
                 mapView?.invalidate()
                 when (status) {
                     "accepted" -> if (driverLat != null && driverLon != null) {
@@ -3201,6 +3271,11 @@ class MainActivity : Activity() {
                 rideRef.update(
                     mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp(), "actualDistanceKm" to 0.0)
                 ).addOnSuccessListener {
+                    val googleTargetLat = if (hasTwoStops) stop1Lat else destinationLat
+                    val googleTargetLon = if (hasTwoStops) stop1Lon else destinationLon
+                    if (googleTargetLat != null && googleTargetLon != null) {
+                        openGoogleMapsNavigation(googleTargetLat, googleTargetLon)
+                    }
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
                     } else {
