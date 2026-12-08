@@ -323,7 +323,7 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Bildirimler")
                     .setMessage("Yeni çağrı ve yolculuk uyarıları telefonunun bildirimlerinde gösterilir.")
-                    .setPositiveButton("KAPAT", null).show()
+                    .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
             }
         }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
@@ -677,7 +677,7 @@ class MainActivity : Activity() {
                     .setTitle("Ücret tarifesi")
                     .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
                     .setPositiveButton("TAMAM", null)
-                    .show()
+                    .show().also { stylePremiumDialog(it) }
                 2 -> {
                     val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
                     val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
@@ -700,14 +700,14 @@ class MainActivity : Activity() {
                             prefs.edit().putStringSet("locations", next).apply()
                             Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
                         }
-                    }.setNegativeButton("KAPAT", null).show()
+                    }.setNegativeButton("KAPAT", null).show().also { stylePremiumDialog(it) }
                 }
                 3 -> {
                     val uid = driverUid
                     if (uid == null) {
                         AlertDialog.Builder(this).setTitle("Hesap bilgilerim")
                             .setMessage("Sürücü hesabı henüz yüklenmedi.")
-                            .setPositiveButton("KAPAT", null).show()
+                            .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
                     } else {
                         FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
                             .addOnSuccessListener { profile ->
@@ -718,7 +718,7 @@ class MainActivity : Activity() {
                                 AlertDialog.Builder(this)
                                     .setTitle("Hesap bilgilerim")
                                     .setMessage("Ad soyad: $name\nE-posta: $email\nPlaka: $plate\nOnay durumu: $approval")
-                                    .setPositiveButton("KAPAT", null).show()
+                                    .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
                             }
                             .addOnFailureListener { error ->
                                 firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
@@ -733,7 +733,7 @@ class MainActivity : Activity() {
                     } else {
                         AlertDialog.Builder(this).setTitle("Yolculuk")
                             .setMessage("Şu anda aktif yolculuğun yok. Yeni müşteri çağrıları ana sayfadaki panelde görünür.")
-                            .setPositiveButton("TAMAM", null).show()
+                            .setPositiveButton("TAMAM", null).show().also { stylePremiumDialog(it) }
                     }
                 }
             }
@@ -1020,7 +1020,7 @@ class MainActivity : Activity() {
                     .setTitle("Sürücü onay durumu")
                     .setMessage("Onay bilgisi alınamadı: ${error.localizedMessage ?: "Bağlantı hatası"}")
                     .setPositiveButton("KAPAT", null)
-                    .show()
+                    .show().also { stylePremiumDialog(it) }
             }
     }
 
@@ -3523,6 +3523,56 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("KAPAT", null)
             .show()
+    }
+
+    // Menü içi pencerelerde ortak MERSİGO premium görünümü.
+    private fun stylePremiumDialog(dialog: android.app.AlertDialog) {
+        val surface = Color.rgb(16, 27, 43)
+        val accent = Color.rgb(246, 190, 79)
+        val text = Color.rgb(245, 249, 255)
+        val secondary = Color.rgb(190, 207, 228)
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(surface)
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), Color.rgb(72, 101, 139))
+        })
+        dialog.findViewById<TextView>(android.R.id.alertTitle)?.apply {
+            setTextColor(accent)
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setPadding(dp(22), dp(17), dp(22), dp(7))
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.apply {
+            setTextColor(text)
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(22), dp(8), dp(22), dp(16))
+        }
+        dialog.listView?.apply {
+            setBackgroundColor(surface)
+            dividerHeight = 0
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            post {
+                for (index in 0 until childCount) {
+                    (getChildAt(index) as? TextView)?.apply {
+                        setTextColor(text)
+                        textSize = 14f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setPadding(dp(14), dp(13), dp(14), dp(13))
+                    }
+                }
+            }
+        }
+        listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE,
+            android.app.AlertDialog.BUTTON_NEUTRAL).forEach { which ->
+            dialog.getButton(which)?.apply {
+                setTextColor(accent)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                isAllCaps = false
+            }
+        }
     }
 
     private fun arkaPlan(renk: Int, radius: Int): GradientDrawable {
