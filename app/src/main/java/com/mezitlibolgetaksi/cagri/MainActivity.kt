@@ -2537,6 +2537,23 @@ class MainActivity : Activity() {
         container.addView(panel, genislik(MATCH, dp(96), dp(8)))
     }
 
+    private fun addButtonAction(
+        container: LinearLayout,
+        label: String,
+        color: Int,
+        onComplete: () -> Unit
+    ) {
+        container.addView(Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = arkaPlan(color, 13)
+            setOnClickListener { onComplete() }
+        }, genislik(MATCH, dp(52), dp(8)))
+    }
+
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
@@ -2851,7 +2868,7 @@ class MainActivity : Activity() {
                     }, genislik(MATCH, dp(50), dp(5)))
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
-                addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
+                addButtonAction(activeRideContainer, "YOLCULUĞU BİTİR", Color.rgb(0, 157, 105)) {
                 val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
@@ -2946,6 +2963,10 @@ class MainActivity : Activity() {
             // Sürüş sırasında yalnızca harita ve yolculuk işlem düğmeleri görünür.
             activeRideContainer.getChildAt(0)?.visibility = View.GONE
             activeRideContainer.getChildAt(1)?.visibility = View.GONE
+            // Aktif yolculuk açıldığında bitir/iptal işlemleri panelin altına gizlenmesin.
+            rideFocusDockScroll?.post {
+                rideFocusDockScroll?.fullScroll(View.FOCUS_DOWN)
+            }
         }
     }
 
