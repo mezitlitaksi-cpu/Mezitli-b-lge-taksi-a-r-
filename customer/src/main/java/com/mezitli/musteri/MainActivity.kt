@@ -515,6 +515,7 @@ class MainActivity : Activity() {
                     rideStatusLabel.text = "$number. durak için haritada konum seç."
                 }
             }, LinearLayout.LayoutParams(dp(90), dp(38)))
+            row.visibility = View.GONE
             routeBox.addView(row)
             val suggestions = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -552,7 +553,7 @@ class MainActivity : Activity() {
         val passengerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         passengerRow.addView(label(textForLanguage("YOLCU SAYISI", "PASSENGERS", "عدد الركاب", "ПАССАЖИРЫ", "FAHRGÄSTE"), 10f, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
         passengerCountSpinner = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi"))
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi", "3 kişi", "4 kişi"))
         }
         passengerRow.addView(passengerCountSpinner, LinearLayout.LayoutParams(dp(110), dp(42)))
         routeBox.addView(passengerRow)
@@ -649,37 +650,18 @@ class MainActivity : Activity() {
             setMargins(0, 0, 0, dp(78))
         })
 
-        // Yolcu menüsü: başlıkta veya menü penceresinin boş alanlarında aşağı/yukarı kaydır.
-        var dockTouchStartY = 0f
-        fun handleDockSwipe(event: android.view.MotionEvent): Boolean {
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    dockTouchStartY = event.rawY
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val deltaY = event.rawY - dockTouchStartY
-                    val params = dockScroll.layoutParams as FrameLayout.LayoutParams
-                    if (deltaY > dp(45)) {
-                        params.height = dp(76)
-                        dockScroll.layoutParams = params
-                        dockScroll.smoothScrollTo(0, 0)
-                        dockScroll.requestLayout()
-                    } else if (deltaY < -dp(45)) {
-                        params.height = dp(365)
-                        dockScroll.layoutParams = params
-                        dockScroll.requestLayout()
-                    }
-                }
-            }
-            return true
-        }
-        dockHeader.setOnTouchListener { _, event -> handleDockSwipe(event) }
-        dockScroll.setOnTouchListener { _, event ->
-            val handled = handleDockSwipe(event)
-            // Kaydırma görünümünün kendi dokunma davranışını koru.
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
-                event.actionMasked == android.view.MotionEvent.ACTION_MOVE) false
-            else handled
+        // Panel yalnızca küçük tutma alanına dokunularak açılıp kapanır.
+        var dockExpanded = true
+        handle.isClickable = true
+        handle.isFocusable = true
+        handle.contentDescription = "Adres panelini aç veya kapat"
+        handle.setOnClickListener {
+            dockExpanded = !dockExpanded
+            val params = dockScroll.layoutParams as FrameLayout.LayoutParams
+            params.height = dp(if (dockExpanded) 365 else 76)
+            dockScroll.layoutParams = params
+            if (dockExpanded) dockScroll.smoothScrollTo(0, 0)
+            dockScroll.requestLayout()
         }
 
         val bottomBar = LinearLayout(this).apply {
@@ -857,12 +839,7 @@ class MainActivity : Activity() {
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         icon = BitmapDrawable(resources, createYellowTaxiIcon())
                         setOnMarkerClickListener { _, _ ->
-                            selectedDriverId = doc.id
-                            rideStatusLabel.text = "Taksi seçildi. Alış ve varış noktalarını kontrol edip TAKSİ ÇAĞIR düğmesine bas."
-                            publicDriverMarkers.forEach { (id, taxi) ->
-                                taxi.snippet = if (id == doc.id) "SEÇİLDİ • Çağrı bu taksiye gönderilecek" else "Çevrimiçi sürücü"
-                            }
-                            mapView.invalidate()
+                            rideStatusLabel.text = "Taksiler otomatik olarak en yakın uygun sürücüye yönlendirilir."
                             true
                         }
                         publicDriverMarkers[doc.id] = this
@@ -1670,19 +1647,33 @@ class MainActivity : Activity() {
     }
 
     private fun requestTaxi() {
-        val selected = selectedDriverId
-        if (selected.isNullOrBlank()) {
-            rideStatusLabel.text = "Önce haritadaki çevrimiçi taksilerden birini seç."
+        val pickup = pickupLocation
+        if (pickup == null) {
+            rideStatusLabel.text = "Önce alış konumunu belirlemelisin."
+            getMyLocation()
             return
         }
-        rideStatusLabel.text = "Seçtiğin taksinin çevrimiçi olduğu kontrol ediliyor..."
+        val now = System.currentTimeMillis()
+        val nearest = publicDriverMarkers.entries
+            .filter { (id, _) -> now - (publicDriverLocationTimes[id] ?: 0L) <= 90000L }
+            .minByOrNull { (_, marker) ->
+                val distance = FloatArray(1)
+                Location.distanceBetween(pickup.latitude, pickup.longitude,
+                    marker.position.latitude, marker.position.longitude, distance)
+                distance[0]
+            }
+        if (nearest == null) {
+            rideStatusLabel.text = "Şu anda yakında uygun çevrimiçi taksi bulunamadı."
+            return
+        }
+        val selected = nearest.key
+        rideStatusLabel.text = "En yakın çevrimiçi taksi doğrulanıyor..."
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(selected).get()
             .addOnSuccessListener { driver ->
                 val updatedAt = driver.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
                 val isFresh = System.currentTimeMillis() - updatedAt <= 90000L
                 if (!driver.exists() || driver.getBoolean("isOnline") != true || !isFresh) {
-                    selectedDriverId = null
-                    rideStatusLabel.text = "Seçtiğin taksi artık çevrimiçi değil. Haritadan başka taksi seç."
+                    rideStatusLabel.text = "Yakındaki taksinin durumu değişti. Tekrar çağırabilirsin."
                     return@addOnSuccessListener
                 }
                 createTaxiRequest(selected)
