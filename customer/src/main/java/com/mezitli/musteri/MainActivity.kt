@@ -655,12 +655,21 @@ class MainActivity : Activity() {
             topMargin = dp(9)
         })
         chatWithDriverButton = Button(this).apply {
-            text = "SÜRÜCÜYE MESAJ GÖNDER"
+            text = "●   SÜRÜCÜYE MESAJ GÖNDER"
             textSize = 12f
             isAllCaps = false
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-            background = rounded(Color.rgb(25, 118, 255), 12)
+            letterSpacing = 0.035f
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(38, 145, 255), Color.rgb(18, 86, 190))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(112, 184, 255))
+            }
+            elevation = dp(5).toFloat()
+            stateListAnimator = null
             visibility = View.GONE
             setOnClickListener {
                 val rideId = currentRideId ?: return@setOnClickListener
