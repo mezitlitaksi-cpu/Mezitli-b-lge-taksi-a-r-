@@ -819,9 +819,7 @@ class MainActivity : Activity() {
         val items = listOf(
             Triple("▣", "Hesap bilgileri", "Sürücü hesabını ve puanını görüntüle"),
             Triple("ⓘ", "Uygulama bilgileri", "MERSİGO sürüm bilgilerini görüntüle"),
-            Triple("文", "Dil seçimi", "Uygulama dilini seç"),
-            Triple("⌖", "Harita görünümü", "Harita görünümünü değiştir"),
-            Triple("⚙", "Ayarlar", "Uygulama tercihlerini düzenle"),
+            Triple("⚙", "Ayarlar", "Dil, harita görünümü ve uygulama tercihleri"),
             Triple("⇥", "Çıkış yap", "Sürücü hesabından güvenli çıkış yap")
         )
         val content = LinearLayout(this).apply {
@@ -913,16 +911,8 @@ class MainActivity : Activity() {
                                 .setPositiveButton("TAMAM", null)
                                 .show()
                         }
-                        2 -> showLanguagePicker()
+                        2 -> ayarlariGoster()
                         3 -> {
-                            nightMapMode = !nightMapMode
-                            getSharedPreferences("map_theme", MODE_PRIVATE).edit()
-                                .putBoolean("night", nightMapMode).apply()
-                            applyMapTheme()
-                            firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
-                        }
-                        4 -> ayarlariGoster()
-                        5 -> {
                             AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Çıkış yap")
                                 .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
