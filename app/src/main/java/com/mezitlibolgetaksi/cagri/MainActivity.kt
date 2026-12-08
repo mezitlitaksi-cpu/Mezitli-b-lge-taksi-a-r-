@@ -124,6 +124,7 @@ class MainActivity : Activity() {
     private var activeStop2Marker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
@@ -2061,7 +2062,7 @@ class MainActivity : Activity() {
         val requestId = ++activeRouteRequestId
         Thread {
             try {
-                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true"
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true&alternatives=true"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -2108,7 +2109,31 @@ class MainActivity : Activity() {
                     navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
-                    // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
+                    activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
+                    activeAlternativeRouteLines.clear()
+                    // Alternative roads are shown in distinct, quieter colors beneath the main blue route.
+                    for (routeIndex in 1 until routes.length()) {
+                        val alternativeCoordinates = routes.getJSONObject(routeIndex)
+                            .getJSONObject("geometry").getJSONArray("coordinates")
+                        val alternativePoints = ArrayList<GeoPoint>(alternativeCoordinates.length())
+                        for (i in 0 until alternativeCoordinates.length()) {
+                            val pair = alternativeCoordinates.getJSONArray(i)
+                            alternativePoints.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                        }
+                        if (alternativePoints.size >= 2) {
+                            val alternative = Polyline().apply {
+                                setPoints(alternativePoints)
+                                outlinePaint.color = if (routeIndex % 2 == 1) Color.rgb(255, 170, 65) else Color.rgb(155, 115, 235)
+                                outlinePaint.strokeWidth = dp(5).toFloat()
+                                outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                                outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                                outlinePaint.isAntiAlias = true
+                            }
+                            activeAlternativeRouteLines.add(alternative)
+                            mapView?.overlays?.add(alternative)
+                        }
+                    }
+                    // Main route remains the prominent blue navigation line.
                     val halo = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.argb(235, 7, 12, 20)
@@ -2670,6 +2695,8 @@ class MainActivity : Activity() {
                 clearNavigationVoice()
                 activeRouteLine?.let { mapView?.overlays?.remove(it) }
                 activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+                activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
+                activeAlternativeRouteLines.clear()
                 activeRouteLine = null
                 activeRouteLineHalo = null
                 mapView?.invalidate()
