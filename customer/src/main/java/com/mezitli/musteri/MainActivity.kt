@@ -1976,11 +1976,13 @@ class MainActivity : Activity() {
         run {
             val form = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), dp(4))
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                setBackgroundColor(Color.rgb(17, 29, 46))
             }
             form.addView(TextView(this).apply {
                 text = if (rateeRole == "driver") "Sürücünü 1 ile 5 yıldız arasında değerlendir." else "Yolcuyu 1 ile 5 yıldız arasında değerlendir."
-                textSize = 14f
+                textSize = 17f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 setTextColor(Color.WHITE)
             })
             val stars = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
@@ -1988,7 +1990,7 @@ class MainActivity : Activity() {
             (1..5).forEach { value ->
                 stars.addView(android.widget.RadioButton(this).apply {
                     text = "★$value"
-                    textSize = 13f
+                    textSize = 16f
                     id = value
                     isChecked = value == 5
                     setTextColor(Color.rgb(255, 196, 45))
@@ -2001,12 +2003,16 @@ class MainActivity : Activity() {
             tagOptions.forEach { tag ->
                 form.addView(android.widget.CheckBox(this).apply {
                     text = tag
+                    textSize = 16f
                     setTextColor(Color.WHITE)
                     setOnCheckedChangeListener { _, checked -> if (checked) selectedTags.add(tag) else selectedTags.remove(tag) }
                 })
             }
             val comment = EditText(this).apply {
                 hint = "Yorum (isteğe bağlı)"
+                textSize = 16f
+                minHeight = dp(48)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(246, 190, 79))
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.LTGRAY)
                 maxLines = 3
@@ -2019,6 +2025,14 @@ class MainActivity : Activity() {
                 .setPositiveButton("PUANI GÖNDER", null)
                 .create()
             dialog.setOnShowListener {
+                dialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(17, 29, 46))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), Color.rgb(246, 190, 79))
+                })
+                (dialog.findViewById(android.R.id.title) as? TextView)?.setTextColor(Color.WHITE)
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(255, 196, 45))
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.WHITE)
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                     val data = hashMapOf<String, Any>(
