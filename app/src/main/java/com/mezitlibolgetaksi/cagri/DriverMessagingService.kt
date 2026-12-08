@@ -119,10 +119,18 @@ class DriverMessagingService : FirebaseMessagingService() {
                 setSound(sound, attrs)
             })
         }
+        val targetActivity = if (isIncomingRide && !rideId.isNullOrBlank()) {
+            IncomingRideActivity::class.java
+        } else {
+            MainActivity::class.java
+        }
         val openApp = PendingIntent.getActivity(
             this, rideId?.hashCode() ?: 0,
-            Intent(this, MainActivity::class.java).apply {
+            Intent(this, targetActivity).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (isIncomingRide && !rideId.isNullOrBlank()) {
+                    putExtra(IncomingRideActivity.EXTRA_RIDE_ID, rideId)
+                }
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

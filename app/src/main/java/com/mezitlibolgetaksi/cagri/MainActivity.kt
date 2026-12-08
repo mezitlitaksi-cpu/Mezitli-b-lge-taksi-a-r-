@@ -1906,8 +1906,9 @@ class MainActivity : Activity() {
         val openApp = PendingIntent.getActivity(
             this,
             rideId.hashCode(),
-            Intent(this, MainActivity::class.java).apply {
+            Intent(this, IncomingRideActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(IncomingRideActivity.EXTRA_RIDE_ID, rideId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
