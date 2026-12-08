@@ -231,6 +231,41 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /rideRequests/{rideId}/messages/{messageId} {
+      function parentRide() {
+        return get(/databases/$(database)/documents/rideRequests/$(rideId));
+      }
+      function isRideParticipant() {
+        return signedIn()
+          && (parentRide().data.customerId == request.auth.uid
+            || parentRide().data.driverId == request.auth.uid);
+      }
+      function rideIsActive() {
+        return parentRide().data.status in ["accepted", "arrived", "inProgress"];
+      }
+      allow read: if isRideParticipant();
+      allow create: if isRideParticipant()
+        && rideIsActive()
+        && request.resource.data.keys().hasOnly([
+          "senderId", "senderRole", "senderName", "text", "createdAt"
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && (
+          (request.resource.data.senderRole == "driver"
+            && parentRide().data.driverId == request.auth.uid)
+          || (request.resource.data.senderRole == "passenger"
+            && parentRide().data.customerId == request.auth.uid)
+        )
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() >= 1
+        && request.resource.data.senderName.size() <= 60
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /rideContacts/{rideId} {
       function parentRide() {
         return get(/databases/$(database)/documents/rideRequests/$(rideId));
