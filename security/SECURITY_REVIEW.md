@@ -15,11 +15,12 @@ This branch is isolated from main. No Firebase deployment is performed from this
    - DriverMessagingService.kt now reads the ride document and verifies targetDriverId == the signed-in driver UID before showing either a new-ride or cancellation notification.
    - Static read-back checks confirmed the broad driver query is absent and the target-driver checks are present. Runtime FCM tests are still required.
 
-2. Driver rejection compatibility — not yet patched
-   - Driver app rejection currently writes status=cancelled, cancelledBy=driver, driverId, cancelledAt, rejectedAt.
-   - The live rules supplied by the user do not allow this exact changed-key set for pending rejection.
-   - Passenger app uses rejectedAt as part of its rejection/cancellation handling; preserve rejectedAt.
-   - Proposed correction: remove unnecessary driverId write, preserve rejectedAt and cancelledAt, and add a narrowly scoped rule allowing only the approved targetDriverId driver to reject a pending ride. Verify passenger listener behavior after rejection.
+2. Driver rejection compatibility — client patch prepared; live-rule proposal isolated
+   - Driver app rejectRide() now writes only status=cancelled, cancelledBy=driver, cancelledAt, rejectedAt; the unnecessary driverId write was removed.
+   - Passenger app checks rejectedAt to distinguish a declined request from an active-trip cancellation; rejectedAt remains.
+   - Added security/live-firestore-pending-rejection-rule-proposal.txt with a narrowly scoped additional update branch for the currently targeted, approved driver to reject only a pending, unassigned ride.
+   - The proposal is not the repository firestore.rules file and is not deployed. It assumes the live helper names signedIn() and approvedDriver(uid); confirm the exact deployed helper before applying.
+   - Passenger listener source was read back and its rejectedAt flow is unchanged. Emulator and end-to-end tests remain required.
 
 3. Ride status transitions — not yet patched
    - Supplied live rules permit a broader status update branch than the intended sequence.
