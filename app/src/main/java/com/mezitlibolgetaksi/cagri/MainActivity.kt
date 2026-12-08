@@ -2987,9 +2987,13 @@ class MainActivity : Activity() {
                     .setNegativeButton("VAZGEÇ", null)
                     .setPositiveButton("✓  ONAYLA") { _, _ ->
                         firebaseStatus.text = "Yolculuk sonlandırılıyor..."
-                        rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
-                        ).addOnSuccessListener {
+                        val completionData = mutableMapOf<String, Any>(
+                            "status" to "completed",
+                            "completedAt" to FieldValue.serverTimestamp()
+                        )
+                        if (fare != null) completionData["estimatedFare"] = fare
+                        if (actualDistanceKm != null) completionData["actualDistanceKm"] = actualDistanceKm
+                        rideRef.update(completionData).addOnSuccessListener {
                             firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: $fareText"
                         }.addOnFailureListener { error ->
                             firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
