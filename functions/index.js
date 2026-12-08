@@ -6,64 +6,77 @@ const { getMessaging } = require("firebase-admin/messaging");
 
 initializeApp();
 
+function usableTokens(driver) {
+  return Array.isArray(driver.fcmTokens)
+    ? [...new Set(driver.fcmTokens.filter((token) =>
+        typeof token === "string" && token.trim().length > 0
+      ))]
+    : [];
+}
+
+async function sendToDriver(driverRef, driver, data) {
+  const tokens = usableTokens(driver);
+  if (tokens.length === 0) return;
+
+  // FCM multicast accepts at most 500 registration tokens per request.
+  for (let i = 0; i < tokens.length; i += 500) {
+    const batch = tokens.slice(i, i + 500);
+    const response = await getMessaging().sendEachForMulticast({
+      tokens: batch,
+      data,
+      android: { priority: "high", ttl: 60 * 1000 }
+    });
+
+    const invalid = [];
+    response.responses.forEach((result, index) => {
+      const code = result.error?.code || "";
+      if (!result.success && (
+        code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token"
+      )) invalid.push(batch[index]);
+    });
+
+    if (invalid.length) {
+      await driverRef.update({
+        fcmTokens: FieldValue.arrayRemove(...invalid)
+      });
+    }
+  }
+}
+
 exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
   { document: "rideRequests/{rideId}" },
   async (event) => {
     const ride = event.data?.data();
     if (!ride || ride.status !== "pending") return;
 
+    // A ride is addressed to exactly one selected driver. Never broadcast it.
+    const targetDriverId = typeof ride.targetDriverId === "string"
+      ? ride.targetDriverId.trim()
+      : "";
+    if (!targetDriverId) return;
+
     const db = getFirestore();
-    const driversSnapshot = await db.collection("drivers")
-      .where("isOnline", "==", true)
-      .get();
+    const driverRef = db.collection("drivers").doc(targetDriverId);
+    const driverSnapshot = await driverRef.get();
+    if (!driverSnapshot.exists) return;
 
-    const rideId = event.params.rideId;
-    const destination = String(ride.destination || "Belirtilmedi");
-    const fare = Number(ride.estimatedFare || 0);
-    const distanceKm = Number(ride.distanceKm || 0);
-    const sends = [];
+    const driver = driverSnapshot.data();
+    if (driver.isOnline !== true || driver.approvalStatus !== "approved") return;
 
-    for (const driverDoc of driversSnapshot.docs) {
-      const driver = driverDoc.data();
-      if (driver.approvalStatus !== "approved") continue;
-      const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
-      for (let i = 0; i < tokens.length; i += 500) {
-        const batch = tokens.slice(i, i + 500);
-        sends.push(getMessaging().sendEachForMulticast({
-          tokens: batch,
-          data: {
-            rideId: String(rideId),
-            destination,
-            estimatedFare: String(fare),
-            distanceKm: String(distanceKm),
-            title: "Yeni taksi çağrısı",
-            body: "Yeni müşteri çağrısı: " + destination
-          },
-          android: { priority: "high", ttl: 60 * 1000 }
-        }).then(async (response) => {
-          const invalid = [];
-          response.responses.forEach((result, index) => {
-            const code = result.error?.code || "";
-            if (!result.success && (
-              code === "messaging/registration-token-not-registered" ||
-              code === "messaging/invalid-registration-token"
-            )) invalid.push(batch[index]);
-          });
-          if (invalid.length) {
-            await driverDoc.ref.update({
-              fcmTokens: FieldValue.arrayRemove(...invalid)
-            });
-          }
-        }));
-      }
-    }
-    await Promise.all(sends);
+    await sendToDriver(driverRef, driver, {
+      rideId: String(event.params.rideId),
+      destination: String(ride.destination || "Belirtilmedi"),
+      estimatedFare: String(Number(ride.estimatedFare || 0)),
+      distanceKm: String(Number(ride.distanceKm || 0)),
+      title: "Yeni taksi çağrısı",
+      body: "Yeni müşteri çağrısı: " + String(ride.destination || "Belirtilmedi")
+    });
   }
 );
 
 
-// Müşteri bekleyen çağrıyı iptal ettiğinde, daha önce bildirim gönderilmiş
-// sürücü cihazlarına data-only iptal mesajı ile bildirimi kaldırt.
+// Yolcu iptalinde yalnızca çağrının hedef sürücüsüne iptal bildirimi gönder.
 exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
   { document: "rideRequests/{rideId}" },
   async (event) => {
@@ -74,45 +87,22 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
         after.status !== "cancelled" ||
         after.cancelledBy !== "customer") return;
 
-    const rideId = String(event.params.rideId);
-    const driversSnapshot = await getFirestore().collection("drivers")
-      .where("approvalStatus", "==", "approved")
-      .get();
+    const targetDriverId = typeof after.targetDriverId === "string"
+      ? after.targetDriverId.trim()
+      : "";
+    if (!targetDriverId) return;
 
-    const sends = [];
-    for (const driverDoc of driversSnapshot.docs) {
-      const driver = driverDoc.data();
-      if (driver.isOnline !== true) continue;
-      const tokens = Array.isArray(driver.fcmTokens)
-        ? driver.fcmTokens.filter(Boolean)
-        : [];
-      for (let i = 0; i < tokens.length; i += 500) {
-        const batch = tokens.slice(i, i + 500);
-        sends.push(getMessaging().sendEachForMulticast({
-          tokens: batch,
-          data: {
-            action: "cancelRide",
-            rideId
-          },
-          android: { priority: "high", ttl: 60 * 1000 }
-        }).then(async (response) => {
-          const invalid = [];
-          response.responses.forEach((result, index) => {
-            const code = result.error?.code || "";
-            if (!result.success && (
-              code === "messaging/registration-token-not-registered" ||
-              code === "messaging/invalid-registration-token"
-            )) invalid.push(batch[index]);
-          });
-          if (invalid.length) {
-            await driverDoc.ref.update({
-              fcmTokens: FieldValue.arrayRemove(...invalid)
-            });
-          }
-        }));
-      }
-    }
-    await Promise.all(sends);
+    const driverRef = getFirestore().collection("drivers").doc(targetDriverId);
+    const driverSnapshot = await driverRef.get();
+    if (!driverSnapshot.exists) return;
+
+    const driver = driverSnapshot.data();
+    if (driver.isOnline !== true || driver.approvalStatus !== "approved") return;
+
+    await sendToDriver(driverRef, driver, {
+      action: "cancelRide",
+      rideId: String(event.params.rideId)
+    });
   }
 );
 
