@@ -848,6 +848,7 @@ class MainActivity : Activity() {
             setTextColor(muted)
             setPadding(dp(2), 0, dp(2), dp(13))
         })
+        var menuDialog: AlertDialog? = null
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -871,7 +872,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = rounded(field, 10)
             setOnClickListener {
-                dialog.dismiss()
+                menuDialog?.dismiss()
                 toggleDriverOnline()
             }
         }, LinearLayout.LayoutParams(-2, dp(40)))
@@ -882,6 +883,7 @@ class MainActivity : Activity() {
             .setView(content)
             .setNegativeButton("KAPAT", null)
             .create()
+        menuDialog = dialog
         items.forEachIndexed { index, item ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
