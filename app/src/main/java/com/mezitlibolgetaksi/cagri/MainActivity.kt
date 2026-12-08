@@ -868,7 +868,7 @@ class MainActivity : Activity() {
             textSize = 10f
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = rounded(field, 10)
+            background = arkaPlan(field, 10)
             setOnClickListener {
                 menuDialog?.dismiss()
                 toggleDriverOnline()
