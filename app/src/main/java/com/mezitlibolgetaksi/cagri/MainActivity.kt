@@ -880,7 +880,7 @@ class MainActivity : Activity() {
                             } catch (_: Exception) {
                                 "MERSİGO Sürücü"
                             }
-                            AlertDialog.Builder(this)
+                            AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Uygulama bilgileri")
                                 .setMessage(info)
                                 .setPositiveButton("TAMAM", null)
@@ -896,7 +896,7 @@ class MainActivity : Activity() {
                         }
                         4 -> ayarlariGoster()
                         5 -> {
-                            AlertDialog.Builder(this)
+                            AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Çıkış yap")
                                 .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
                                 .setNegativeButton("İPTAL", null)
