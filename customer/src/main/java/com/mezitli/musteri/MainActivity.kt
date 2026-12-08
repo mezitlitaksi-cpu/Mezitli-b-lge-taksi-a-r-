@@ -2404,7 +2404,12 @@ class MainActivity : Activity() {
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        includeFontPadding = false
+        typeface = if (bold) {
+            Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        } else {
+            Typeface.create("sans-serif", Typeface.NORMAL)
+        }
     }
 
     private fun space(height: Int) = View(this).apply {
