@@ -756,6 +756,7 @@ class MainActivity : Activity() {
                     val uid = FirebaseAuth.getInstance().currentUser?.uid
                     val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
                     val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
+                        .setNegativeButton("Gizlilik ve KVKK") { _, _ -> showKvkkInfo() }
                         .setPositiveButton("Kapat", null)
                     if (uid != null) dialog.setNeutralButton("Bilgileri düzenle") { _, _ ->
                         showPassengerRegistration(uid, customerName, customerPhone)
@@ -1386,6 +1387,66 @@ class MainActivity : Activity() {
         mapView.invalidate()
     }
 
+    private fun showKvkkInfo() {
+        val body = """
+            VERİ SORUMLUSU
+            Ümit Erbuğa (gerçek kişi)
+            Hizmet: MERSİGO Yolcu
+
+            1. İŞLENEBİLEN KİŞİSEL VERİLER
+            Hesap ve profil bilgileri (ad soyad), iletişim bilgileri (telefon numarası), konum ve adres bilgileri, alış ve varış noktaları, yolculuk ve ücret bilgileri, sürücüyle uygulama içi mesajlar, değerlendirme bilgileri ve uygulamanın çalışması için gerekli teknik kayıtlar işlenebilir.
+
+            2. İŞLEME AMAÇLARI VE HUKUKİ SEBEPLER
+            Veriler; yolcu hesabının yönetilmesi, taksi çağrısının oluşturulması ve sürücüye iletilmesi, yolculuğun yürütülmesi, ücret bilgilerinin gösterilmesi, uygulama içi iletişim, güvenlik, destek talepleri ve hukuki yükümlülüklerin yerine getirilmesi amaçlarıyla; KVKK'nın 5. maddesinde belirtilen uygulanabilir hukuki sebeplere dayanılarak işlenir.
+
+            3. VERİLERİN AKTARILMASI
+            Yolculuk için gerekli bilgiler, çağrıyı kabul eden sürücüyle paylaşılabilir. Veriler ayrıca hizmetin sunulması için kullanılan barındırma, kimlik doğrulama, veri tabanı ve teknik altyapı sağlayıcılarına, yalnızca gerekli olduğu ölçüde aktarılabilir. Yetkili kamu kurumlarının hukuka uygun talepleri karşılanabilir. Yurt dışına aktarım söz konusu olduğunda KVKK'nın 9. maddesindeki şartlara uyulmalıdır.
+
+            4. KONUM BİLGİLERİ
+            Konum ve adres bilgileri; alış noktasını belirlemek, çağrıyı uygun sürücüye ulaştırmak ve yolculuğu yürütmek için kullanılır. Cihaz konum izni telefon ayarlarından yönetilebilir. İzin kapatıldığında konuma bağlı bazı özellikler çalışmayabilir.
+
+            5. TELEFON NUMARASININ PAYLAŞILMASI
+            Telefon numarası, yolcunun uygulamada yaptığı paylaşım tercihine bağlı olarak ve yolculuğun yürütülmesi için gerekli olduğunda ilgili sürücüyle paylaşılabilir.
+
+            6. UYGULAMA İÇİ MESAJLAR
+            Yolcu ile sürücü arasındaki mesajlar, aktif yolculukla ilgili iletişimin sağlanması amacıyla işlenir. Mesajlara erişim, hizmetin yürütülmesi ve güvenlik için gerekli yetkilerle sınırlıdır.
+
+            7. SAKLAMA VE GÜVENLİK
+            Kişisel veriler, işleme amacı için gerekli süre ve ilgili mevzuattaki saklama süreleri boyunca tutulur. Süre sonunda mevzuata uygun şekilde silinir, yok edilir veya anonim hâle getirilir. Verilerin güvenliği için uygun teknik ve idari tedbirler uygulanır.
+
+            8. KVKK KAPSAMINDAKİ HAKLARINIZ
+            KVKK'nın 11. maddesi kapsamında kişisel verilerinizin işlenip işlenmediğini öğrenebilir, bilgi ve kopya talep edebilir, düzeltme veya kanuni şartları varsa silme/yok etme isteyebilir, aktarıldığı kişileri öğrenebilir ve kanunda belirtilen diğer haklarınızı kullanabilirsiniz.
+
+            BAŞVURU VE İLETİŞİM
+            Veri sorumlusu: Ümit Erbuğa
+            İletişim: MERSİGO İletişim e-posta adresi oluşturulduğunda bu bölüm güncellenecektir.
+
+            Bu bilgilendirme, veri işleme süreçleri ve iletişim kanalı kesinleştirildiğinde güncellenmelidir. Yayıma alınmadan önce hukuki kontrol yapılmalıdır.
+        """.trimIndent()
+        val content = TextView(this).apply {
+            text = body
+            textSize = 14f
+            setTextColor(Color.rgb(226, 235, 247))
+            setPadding(dp(20), dp(16), dp(20), dp(18))
+            setLineSpacing(dp(3).toFloat(), 1.05f)
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("MERSİGO • KVKK Aydınlatma")
+            .setView(scroll)
+            .setPositiveButton("KAPAT", null)
+            .create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.78f).toInt()
+        )
+        stylePremiumDialog(dialog)
+    }
+
     private fun ensureCustomerSession() {
         val auth = FirebaseAuth.getInstance()
         val existing = auth.currentUser
@@ -1460,6 +1521,17 @@ class MainActivity : Activity() {
             addView(nameInput, LinearLayout.LayoutParams(-1, dp(52)))
             addView(phoneInput, LinearLayout.LayoutParams(-1, dp(52)).apply {
                 topMargin = dp(10)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "KVKK Aydınlatma Metni"
+                textSize = 13f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(Color.rgb(246, 190, 79))
+                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setPadding(0, dp(14), 0, dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showKvkkInfo() }
             })
         }
         val dialog = android.app.AlertDialog.Builder(this)
