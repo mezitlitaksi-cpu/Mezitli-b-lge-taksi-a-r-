@@ -111,6 +111,8 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    // IncomingRideActivity yolculuğu kabul ettikten sonra MainActivity'ye aktarır.
+    private var pendingAcceptedRideId: String? = null
     private var lastRatingPromptRideId: String? = null
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
     private var locallyArrivalReadyRideId: String? = null
@@ -184,6 +186,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingAcceptedRideId = intent.getStringExtra(IncomingRideActivity.EXTRA_ACCEPTED_RIDE_ID)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
             val selectedLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
@@ -800,6 +803,44 @@ class MainActivity : Activity() {
     }
 
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(IncomingRideActivity.EXTRA_ACCEPTED_RIDE_ID)?.let { rideId ->
+            pendingAcceptedRideId = rideId
+            loadAcceptedRideFromNotification()
+        }
+    }
+
+    private fun loadAcceptedRideFromNotification() {
+        val rideId = pendingAcceptedRideId ?: return
+        val uid = driverUid ?: return
+        if (!::activeRideContainer.isInitialized || !::firebaseStatus.isInitialized) return
+        pendingAcceptedRideId = null
+        val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+        rideRef.get()
+            .addOnSuccessListener { ride ->
+                val status = ride.getString("status")
+                if (!ride.exists() || ride.getString("driverId") != uid ||
+                    status !in listOf("accepted", "arrived", "inProgress")) {
+                    firebaseStatus.text = "Kabul edilen yolculuk artık aktif değil. Yeni çağrıları ana ekrandan takip edebilirsin."
+                    return@addOnSuccessListener
+                }
+                activeRideId = rideId
+                observeActiveRide(rideRef)
+                startDriverLocationUpdates()
+                firebaseStatus.text = when (status) {
+                    "arrived" -> "Aktif yolculuk açıldı. Yolculuğu başlat düğmesi hazır."
+                    "inProgress" -> "Devam eden yolculuk açıldı."
+                    else -> "Yolculuk kabul edildi. Alış konumuna git adımı açıldı."
+                }
+                rideFocusDockScroll?.post { rideFocusDockScroll?.fullScroll(View.FOCUS_DOWN) }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Kabul edilen yolculuk yüklenemedi: ${error.localizedMessage}"
+            }
+    }
+
     private fun languageText(tr: String, en: String, ar: String, ru: String, de: String): String {
         return when (getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr")) {
             "en" -> en
@@ -1357,6 +1398,7 @@ class MainActivity : Activity() {
                     return@addOnSuccessListener
                 }
                 observeDriverProfile(driverRef)
+                loadAcceptedRideFromNotification()
             }
             .addOnFailureListener { error ->
                 firebaseStatus.text = "Sürücü profili okunamadı: ${error.localizedMessage}"
