@@ -31,7 +31,7 @@ android {
         applicationId = "com.mersigo.yolcu"
         minSdk = 26
         targetSdk = 33
-        versionCode = 9
+        versionCode = 12
         versionName = "2.2"
     }
 
