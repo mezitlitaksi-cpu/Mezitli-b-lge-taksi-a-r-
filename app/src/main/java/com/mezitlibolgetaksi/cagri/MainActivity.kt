@@ -871,6 +871,63 @@ class MainActivity : Activity() {
             .show().also { stylePremiumDialog(it) }
     }
 
+    private fun showDriverKvkkInfo() {
+        val body = """
+            VERİ SORUMLUSU
+            Ümit Erbuğa (gerçek kişi)
+            Hizmet: MERSİGO Sürücü
+
+            1. İŞLENEBİLEN KİŞİSEL VERİLER
+            Sürücü hesabı ve profil bilgileri, ad soyad, e-posta ve telefon bilgileri, sürücü tarafından sağlanan araç ve plaka bilgileri, hesap/onay ve çevrim içi durumu, konum ve konum güncelleme bilgileri, kabul edilen yolculukların bilgileri, ücret ve kazanç kayıtları, yolcuyla uygulama içi mesajlar ve uygulamanın çalışması için gerekli teknik kayıtlar işlenebilir.
+
+            2. İŞLEME AMAÇLARI VE HUKUKİ SEBEPLER
+            Veriler; sürücü hesabının oluşturulması ve yönetilmesi, başvurunun ve hesap onayının yürütülmesi, çevrim içi sürücünün gösterilmesi, uygun yolcu çağrılarının iletilmesi, yolculuk ve ücret bilgilerinin yönetilmesi, uygulama içi iletişim, güvenlik ve hukuki yükümlülüklerin yerine getirilmesi amaçlarıyla; KVKK'nın 5. maddesinde belirtilen uygulanabilir hukuki sebeplere dayanılarak işlenir.
+
+            3. VERİLERİN AKTARILMASI
+            Yolculuk için gerekli sürücü bilgileri yolcuya gösterilebilir. Veriler ayrıca hizmetin sunulması için kullanılan barındırma, kimlik doğrulama, veri tabanı ve teknik altyapı sağlayıcılarına, yalnızca gerekli olduğu ölçüde aktarılabilir. Yetkili kamu kurumlarının hukuka uygun talepleri karşılanabilir. Yurt dışına aktarım söz konusu olduğunda KVKK'nın 9. maddesindeki şartlara uyulmalıdır.
+
+            4. KONUM VE ÇEVRİM İÇİ DURUMU
+            Sürücü çevrim içi olduğunda konum bilgisi, uygun çağrıların yönlendirilmesi ve yolcu haritasında gösterim için kullanılabilir. Çevrim dışı duruma geçildiğinde canlı konum paylaşımının durdurulması amaçlanır. Önceden oluşmuş kayıtların saklanması, ilgili saklama kurallarına tabidir.
+
+            5. YOLCU BİLGİLERİ VE MESAJLAR
+            Sürücüye, kabul ettiği yolculuğun yürütülmesi için gerekli yolcu ve yolculuk bilgileri gösterilebilir. Uygulama içi mesajlar, aktif yolculukla ilgili iletişimin sağlanması amacıyla işlenir.
+
+            6. SAKLAMA VE GÜVENLİK
+            Kişisel veriler, işleme amacı için gerekli süre ve ilgili mevzuattaki saklama süreleri boyunca tutulur. Süre sonunda mevzuata uygun şekilde silinir, yok edilir veya anonim hâle getirilir. Verilerin güvenliği için uygun teknik ve idari tedbirler uygulanır.
+
+            7. KVKK KAPSAMINDAKİ HAKLARINIZ
+            KVKK'nın 11. maddesi kapsamında kişisel verilerinizin işlenip işlenmediğini öğrenebilir, bilgi ve kopya talep edebilir, düzeltme veya kanuni şartları varsa silme/yok etme isteyebilir, aktarıldığı kişileri öğrenebilir ve kanunda belirtilen diğer haklarınızı kullanabilirsiniz.
+
+            BAŞVURU VE İLETİŞİM
+            Veri sorumlusu: Ümit Erbuğa
+            İletişim: MERSİGO İletişim e-posta adresi oluşturulduğunda bu bölüm güncellenecektir.
+
+            Bu bilgilendirme, veri işleme süreçleri ve iletişim kanalı kesinleştirildiğinde güncellenmelidir. Yayıma alınmadan önce hukuki kontrol yapılmalıdır.
+        """.trimIndent()
+        val content = TextView(this).apply {
+            text = body
+            textSize = 14f
+            setTextColor(Color.rgb(226, 235, 247))
+            setPadding(dp(20), dp(16), dp(20), dp(18))
+            setLineSpacing(dp(3).toFloat(), 1.05f)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("MERSİGO • KVKK Aydınlatma")
+            .setView(scroll)
+            .setPositiveButton("KAPAT", null)
+            .create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.78f).toInt()
+        )
+        stylePremiumDialog(dialog)
+    }
+
     private fun showDriverMenu() {
         val accent = Color.rgb(246, 190, 79)
         val surface = Color.rgb(16, 27, 43)
@@ -880,6 +937,7 @@ class MainActivity : Activity() {
             Triple("▣", "Hesap bilgileri", "Sürücü hesabını ve puanını görüntüle"),
             Triple("ⓘ", "Uygulama bilgileri", "MERSİGO sürüm bilgilerini görüntüle"),
             Triple("⚙", "Ayarlar", "Dil, harita görünümü ve uygulama tercihleri"),
+            Triple("⌑", "Gizlilik ve KVKK", "Kişisel verilerin işlenmesine ilişkin bilgilendirme"),
             Triple("⇥", "Çıkış yap", "Sürücü hesabından güvenli çıkış yap")
         )
         val content = LinearLayout(this).apply {
@@ -972,7 +1030,8 @@ class MainActivity : Activity() {
                                 .show()
                         }
                         2 -> ayarlariGoster()
-                        3 -> {
+                        3 -> showDriverKvkkInfo()
+                        4 -> {
                             AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Çıkış yap")
                                 .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
@@ -1302,6 +1361,17 @@ class MainActivity : Activity() {
         form.addView(nameInput)
         form.addView(emailInput)
         form.addView(passwordInput)
+        form.addView(TextView(this).apply {
+            text = "KVKK Aydınlatma Metni"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(246, 190, 79))
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setPadding(0, dp(14), 0, dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showDriverKvkkInfo() }
+        })
 
         val dialog = AlertDialog.Builder(this)
             .setTitle("Yeni sürücü kaydı")
