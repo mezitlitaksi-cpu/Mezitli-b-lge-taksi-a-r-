@@ -160,7 +160,7 @@ class RideChatActivity : Activity() {
         messageList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        messageScroll.addView(messageList, ScrollView.LayoutParams(-1, -2))
+        messageScroll.addView(messageList, android.widget.FrameLayout.LayoutParams(-1, -2))
         root.addView(messageScroll, LinearLayout.LayoutParams(-1, 0, 1f).apply {
             topMargin = dp(4)
             bottomMargin = dp(10)
