@@ -3069,6 +3069,19 @@ class MainActivity : Activity() {
             background = arkaPlan(kirmizi, 13)
             setOnClickListener { confirmDriverCancellation(rideRef) }
         }, genislik(MATCH, dp(48), dp(2)))
+        if (status == "accepted" || status == "arrived") {
+            // Kabul ve alış noktasına varış aşamalarında aktif yolculuk kartı
+            // listenin altında kalıp gizlenmesin; paneli otomatik genişlet ve karta kaydır.
+            rideFocusDockScroll?.let { scroll ->
+                val params = scroll.layoutParams as? FrameLayout.LayoutParams
+                if (params != null) {
+                    params.height = dp(270)
+                    params.bottomMargin = dp(84)
+                    scroll.layoutParams = params
+                }
+                scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+            }
+        }
         if (status == "inProgress") {
             // Sürüş sırasında yalnızca harita ve yolculuk işlem düğmeleri görünür.
             activeRideContainer.getChildAt(0)?.visibility = View.GONE
