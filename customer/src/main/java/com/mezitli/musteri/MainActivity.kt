@@ -1794,6 +1794,7 @@ class MainActivity : Activity() {
                         return@addSnapshotListener
                     }
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
+                    val previousRideStatus = currentRideStatus
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
                     when (rideStatus) {
@@ -1853,11 +1854,24 @@ class MainActivity : Activity() {
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
+                        val liveDriverLocation = snapshot.get("driverLocation") as? Map<*, *>
                         updateDriverMarker(
-                            snapshot.get("driverLocation") as? Map<*, *>,
+                            liveDriverLocation,
                             snapshot.get("pickup") as? Map<*, *>,
                             rideStatus == "accepted"
                         )
+                        if (rideStatus == "inProgress" && previousRideStatus != "inProgress") {
+                            val driverLat = (liveDriverLocation?.get("latitude") as? Number)?.toDouble()
+                            val driverLon = (liveDriverLocation?.get("longitude") as? Number)?.toDouble()
+                            if (driverLat != null && driverLon != null &&
+                                driverLat in -90.0..90.0 && driverLon in -180.0..180.0) {
+                                val rideStartFocus = GeoPoint(driverLat, driverLon)
+                                mapView.post {
+                                    mapView.controller.animateTo(rideStartFocus)
+                                    mapView.controller.setZoom(16.5)
+                                }
+                            }
+                        }
                     }
                 }
             }
