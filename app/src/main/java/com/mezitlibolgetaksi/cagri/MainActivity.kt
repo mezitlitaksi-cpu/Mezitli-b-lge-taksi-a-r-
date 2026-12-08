@@ -822,11 +822,12 @@ class MainActivity : Activity() {
         val field = Color.rgb(31, 48, 70)
         val muted = Color.rgb(220, 232, 247)
         val items = listOf(
-            Triple("✓", "Sürücü onay", "Hesabının onay durumunu görüntüle"),
+            Triple("▣", "Hesap bilgileri", "Sürücü hesabını ve puanını görüntüle"),
+            Triple("ⓘ", "Uygulama bilgileri", "MERSİGO sürüm bilgilerini görüntüle"),
+            Triple("文", "Dil seçimi", "Uygulama dilini seç"),
+            Triple("⌖", "Harita görünümü", "Harita görünümünü değiştir"),
             Triple("⚙", "Ayarlar", "Uygulama tercihlerini düzenle"),
-            Triple("⌖", "Haritalar", "Harita görünümünü değiştir"),
-            Triple("文", "Dil seçenekleri", "Uygulama dilini seç"),
-            Triple("▣", "Hesaplar", "Sürücü hesap bilgilerini görüntüle")
+            Triple("⇥", "Çıkış yap", "Sürücü hesabından güvenli çıkış yap")
         )
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -871,17 +872,42 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     dialog.dismiss()
                     when (index) {
-                        0 -> showDriverApprovalStatus()
-                        1 -> ayarlariGoster()
-                        2 -> {
+                        0 -> showDriverAccountInfo()
+                        1 -> {
+                            val info = try {
+                                val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                                "MERSİGO Sürücü\\nSürüm: ${packageInfo.versionName ?: "Bilinmiyor"}\\nYapı: ${packageInfo.longVersionCode}"
+                            } catch (_: Exception) {
+                                "MERSİGO Sürücü"
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle("Uygulama bilgileri")
+                                .setMessage(info)
+                                .setPositiveButton("TAMAM", null)
+                                .show()
+                        }
+                        2 -> showLanguagePicker()
+                        3 -> {
                             nightMapMode = !nightMapMode
                             getSharedPreferences("map_theme", MODE_PRIVATE).edit()
                                 .putBoolean("night", nightMapMode).apply()
                             applyMapTheme()
                             firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
                         }
-                        3 -> showLanguagePicker()
-                        4 -> showDriverAccountInfo()
+                        4 -> ayarlariGoster()
+                        5 -> {
+                            AlertDialog.Builder(this)
+                                .setTitle("Çıkış yap")
+                                .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
+                                .setNegativeButton("İPTAL", null)
+                                .setPositiveButton("ÇIKIŞ YAP") { _, _ ->
+                                    FirebaseAuth.getInstance().signOut()
+                                    driverUid = null
+                                    firebaseStatus.text = "Oturum kapatıldı. Yeniden giriş yapabilirsin."
+                                    showDriverLogin()
+                                }
+                                .show()
+                        }
                     }
                 }
             }
