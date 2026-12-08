@@ -1,0 +1,38 @@
+# Live Firestore rules proposal — pending driver rejection
+
+IMPORTANT:
+- This is a proposal snippet only. It is NOT deployed.
+- Do NOT replace the repository's firestore.rules with this snippet.
+- Insert this additional OR-branch inside the existing allow update expression
+  for /rideRequests/{rideId} in the LIVE Firestore rules, alongside the other
+  permitted update branches.
+- This snippet assumes the live rules use the helper names signedIn() and
+  approvedDriver(uid), as in the live rules supplied by the user.
+
+|| (signedIn()
+  && resource.data.status == "pending"
+  && resource.data.driverId == null
+  && resource.data.targetDriverId == request.auth.uid
+  && approvedDriver(request.auth.uid)
+  && request.resource.data.status == "cancelled"
+  && request.resource.data.cancelledBy == "driver"
+  && request.resource.data.cancelledAt == request.time
+  && request.resource.data.rejectedAt == request.time
+  && request.resource.data.diff(resource.data).affectedKeys()
+    .hasOnly(["status", "cancelledBy", "cancelledAt", "rejectedAt"]))
+
+Security intent:
+- Only the approved driver specifically targeted by the pending ride can reject it.
+- The ride must still be pending and unassigned.
+- The only changed fields are status, cancelledBy, cancelledAt and rejectedAt.
+- Both timestamps must be server timestamps (request.time).
+- The driverId field is deliberately not written by the rejection action.
+- rejectedAt is deliberately preserved because the passenger app uses it to
+  distinguish a declined request from a cancellation during an active trip.
+
+Before applying to production:
+1. Confirm the exact helper name in the currently deployed rules.
+2. Run Firestore Emulator tests for target driver allow, other driver deny,
+   unapproved driver deny, already assigned ride deny, and missing/wrong
+   timestamps deny.
+3. Confirm passenger app displays its existing "driver rejected" flow.
