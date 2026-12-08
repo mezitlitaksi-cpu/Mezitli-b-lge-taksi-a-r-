@@ -6,7 +6,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn()
+        && request.auth.token.email == "mezitlitaksi@mezitlitaksiagency.com"
+        && request.auth.token.email_verified == true;
     }
 
     function driverApproved(uid) {
@@ -61,7 +63,12 @@ service cloud.firestore {
     }
 
     match /publicDriverLocations/{uid} {
-      allow read: if signedIn();
+      // Yolcular yalnızca çevrimiçi sürücüleri görebilir; sürücü kendi
+      // kaydını, yönetici ise tüm kayıtları okuyabilir.
+      allow read: if signedIn()
+        && (resource.data.isOnline == true
+          || request.auth.uid == uid
+          || isAdmin());
       allow create, update: if driverApproved(uid)
         && request.resource.data.keys().hasOnly(["isOnline", "latitude", "longitude", "updatedAt"])
         && request.resource.data.isOnline == true
