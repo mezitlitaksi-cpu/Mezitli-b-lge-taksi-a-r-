@@ -91,6 +91,7 @@ class MainActivity : Activity() {
     private var locationListener: LocationListener? = null
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
+    private var adminBadge: TextView? = null
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
@@ -295,6 +296,20 @@ class MainActivity : Activity() {
             includeFontPadding = false
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        adminBadge = TextView(this).apply {
+            text = "YÖNETİCİ"
+            textSize = 8f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.rgb(16, 27, 43))
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            background = rounded(accent, 9)
+            visibility = View.GONE
+            contentDescription = "Yönetici hesabı"
+        }
+        topBar.addView(adminBadge, LinearLayout.LayoutParams(-2, dp(28)).apply {
+            rightMargin = dp(6)
+        })
         topBar.addView(Button(this).apply {
             text = "🔔"
             textSize = 18f
@@ -919,6 +934,7 @@ class MainActivity : Activity() {
                                 .setNegativeButton("İPTAL", null)
                                 .setPositiveButton("ÇIKIŞ YAP") { _, _ ->
                                     FirebaseAuth.getInstance().signOut()
+                                    adminBadge?.visibility = View.GONE
                                     driverUid = null
                                     firebaseStatus.text = "Oturum kapatıldı. Yeniden giriş yapabilirsin."
                                     showDriverLogin()
@@ -1348,7 +1364,23 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun refreshAdminBadge() {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            adminBadge?.visibility = View.GONE
+            return
+        }
+        user.getIdToken(false)
+            .addOnSuccessListener { token ->
+                adminBadge?.visibility = if (token.claims["admin"] == true) View.VISIBLE else View.GONE
+            }
+            .addOnFailureListener {
+                adminBadge?.visibility = View.GONE
+            }
+    }
+
     private fun observeDriverProfile(driverRef: com.google.firebase.firestore.DocumentReference) {
+        refreshAdminBadge()
         driverDocListener?.remove()
         driverDocListener = driverRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
