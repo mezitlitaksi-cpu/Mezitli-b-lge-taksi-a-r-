@@ -133,7 +133,7 @@ service cloud.firestore {
               .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
             || (
               request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt", "actualDistanceKm"])
+                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt", "actualDistanceKm", "estimatedFare"])
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
