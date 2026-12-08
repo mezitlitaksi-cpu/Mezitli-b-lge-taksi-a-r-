@@ -20,6 +20,14 @@
         android:label="MERSİGO Sürücü" android:icon="@drawable/ic_mersin_surucu">
 
         <activity
+            android:name=".IncomingRideActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
