@@ -710,7 +710,7 @@ class MainActivity : Activity() {
                 0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
                 3 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
                     .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("Tamam", null).show()
+                    .setPositiveButton("Tamam", null).show().also { stylePremiumDialog(it) }
                 2 -> {
                     val prefs = getSharedPreferences("mersigo_favorites", MODE_PRIVATE)
                     val saved = prefs.getStringSet("destinations", emptySet())?.toList()?.sorted().orEmpty()
@@ -729,7 +729,7 @@ class MainActivity : Activity() {
                             prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
                             Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
                         } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
-                    }.setPositiveButton("Kapat", null).show()
+                    }.setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
                 }
                 4 -> {
                     val uid = FirebaseAuth.getInstance().currentUser?.uid
@@ -740,6 +740,7 @@ class MainActivity : Activity() {
                         showPassengerRegistration(uid, customerName, customerPhone)
                     }
                     dialog.show()
+                    stylePremiumDialog(dialog)
                 }
                 1 -> showRideHistory()
             }
@@ -826,10 +827,10 @@ class MainActivity : Activity() {
                             .setTitle("Yolculuk detayı")
                             .setMessage(summaries[which])
                             .setPositiveButton("Kapat", null)
-                            .show()
+                            .show().also { stylePremiumDialog(it) }
                     }
                     .setPositiveButton("Kapat", null)
-                    .show()
+                    .show().also { stylePremiumDialog(it) }
             }
             .addOnFailureListener { error ->
                 android.app.AlertDialog.Builder(this)
@@ -2444,6 +2445,56 @@ class MainActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+    // Menü içi pencerelerde ortak MERSİGO premium görünümü.
+    private fun stylePremiumDialog(dialog: android.app.AlertDialog) {
+        val surface = Color.rgb(16, 27, 43)
+        val accent = Color.rgb(246, 190, 79)
+        val text = Color.rgb(245, 249, 255)
+        val secondary = Color.rgb(190, 207, 228)
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(surface)
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), Color.rgb(72, 101, 139))
+        })
+        dialog.findViewById<TextView>(android.R.id.alertTitle)?.apply {
+            setTextColor(accent)
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setPadding(dp(22), dp(17), dp(22), dp(7))
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.apply {
+            setTextColor(text)
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(22), dp(8), dp(22), dp(16))
+        }
+        dialog.listView?.apply {
+            setBackgroundColor(surface)
+            dividerHeight = 0
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            post {
+                for (index in 0 until childCount) {
+                    (getChildAt(index) as? TextView)?.apply {
+                        setTextColor(text)
+                        textSize = 14f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setPadding(dp(14), dp(13), dp(14), dp(13))
+                    }
+                }
+            }
+        }
+        listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE,
+            android.app.AlertDialog.BUTTON_NEUTRAL).forEach { which ->
+            dialog.getButton(which)?.apply {
+                setTextColor(accent)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                isAllCaps = false
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
