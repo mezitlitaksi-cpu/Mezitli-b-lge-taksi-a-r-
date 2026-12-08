@@ -86,7 +86,7 @@ service cloud.firestore {
         && (!("phoneSharingConsent" in request.resource.data)
           || request.resource.data.phoneSharingConsent is bool)
         && (!("passengerCount" in request.resource.data)
-          || request.resource.data.passengerCount in [1, 2])
+          || request.resource.data.passengerCount in [1, 2, 3, 4])
         && (
           !("stop1Location" in request.resource.data)
           && !("stop2Location" in request.resource.data)
@@ -133,10 +133,20 @@ service cloud.firestore {
               .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
             || (
               request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
+                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt", "actualDistanceKm"])
               && request.resource.data.status in [
                 "accepted", "arrived", "inProgress", "completed"
               ]
+              && (!("actualDistanceKm" in request.resource.data)
+                || (request.resource.data.actualDistanceKm is number
+                  && request.resource.data.actualDistanceKm >= 0))
+            )
+            || (
+              resource.data.status == "inProgress"
+              && request.resource.data.status == "inProgress"
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["actualDistanceKm"])
+              && request.resource.data.actualDistanceKm is number
+              && request.resource.data.actualDistanceKm >= resource.data.actualDistanceKm
             )
             || (
               resource.data.status == "inProgress"
