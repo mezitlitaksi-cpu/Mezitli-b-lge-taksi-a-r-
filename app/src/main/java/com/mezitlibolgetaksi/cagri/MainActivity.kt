@@ -97,6 +97,9 @@ class MainActivity : Activity() {
     // Keep local GPS/arrival checks frequent, but throttle remote location writes.
     private var lastPublicLocationSyncAtMillis = 0L
     private var lastRideLocationSyncAtMillis = 0L
+    private var lastRideDistanceSyncAtMillis = 0L
+    private var lastRideDistanceFix: Location? = null
+    private var rideDistanceTrackingActive = false
     private var driverDocListener: ListenerRegistration? = null
     private var completedRidesSummaryListener: ListenerRegistration? = null
     private lateinit var completedRideCountValue: TextView
@@ -1678,6 +1681,19 @@ class MainActivity : Activity() {
                         lastRideLocationSyncAtMillis = now
                         sendDriverLocationToRide(rideId, location)
                     }
+                    // During an active trip, add real GPS distance to the persistent trip odometer.
+                    if (rideDistanceTrackingActive && now - lastRideDistanceSyncAtMillis >= 5_000L) {
+                        lastRideDistanceSyncAtMillis = now
+                        val previousFix = lastRideDistanceFix
+                        if (previousFix != null) {
+                            val meters = previousFix.distanceTo(location)
+                            if (meters in 2f..300f) {
+                                FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+                                    .update("actualDistanceKm", FieldValue.increment(meters.toDouble() / 1000.0))
+                            }
+                        }
+                        lastRideDistanceFix = Location(location)
+                    }
                     // Arrival detection still runs on every local GPS fix (not throttled).
                     checkPickupArrivalProximity(rideId, location)
                 }
@@ -2606,6 +2622,8 @@ class MainActivity : Activity() {
     ) {
         val status = snapshot.getString("status") ?: return
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
+        rideDistanceTrackingActive = status == "inProgress"
+        if (!rideDistanceTrackingActive) lastRideDistanceFix = null
         setRideFocusMode(status == "inProgress")
         rideDestinationPanel?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
         if (status == "completed" || status == "cancelled") {
@@ -2763,8 +2781,11 @@ class MainActivity : Activity() {
             }
             mapView?.invalidate()
         }
-        val distanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
-        val fare = (snapshot.get("estimatedFare") as? Number)?.toInt()
+        val estimatedDistanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
+        val actualDistanceKm = (snapshot.get("actualDistanceKm") as? Number)?.toDouble()
+        val distanceKm = if (status == "inProgress" && actualDistanceKm != null) actualDistanceKm else estimatedDistanceKm
+        val fare = distanceKm?.let { km -> if (km <= 3.0) 230 else kotlin.math.ceil(50.0 + km * 60.0).toInt() }
+            ?: (snapshot.get("estimatedFare") as? Number)?.toInt()
         val passengerCount = (snapshot.get("passengerCount") as? Number)?.toInt() ?: 1
         val stopSummary = if (hasTwoStops) {
             "\n1. Durak: ${snapshot.getString("stop1").orEmpty()}\n2. Durak: ${snapshot.getString("stop2").orEmpty()}"
@@ -2839,8 +2860,10 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
                     return@addSwipeAction
                 }
+                lastRideDistanceFix = lastDriverLocation?.let { Location(it) }
+                lastRideDistanceSyncAtMillis = 0L
                 rideRef.update(
-                    mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
+                    mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp(), "actualDistanceKm" to 0.0)
                 ).addOnSuccessListener {
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
