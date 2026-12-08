@@ -2990,7 +2990,6 @@ class MainActivity : Activity() {
                     mapOf(
                         "status" to "cancelled",
                         "cancelledBy" to "driver",
-                        "driverId" to uid,
                         "cancelledAt" to FieldValue.serverTimestamp(),
                         "rejectedAt" to FieldValue.serverTimestamp()
                     )
