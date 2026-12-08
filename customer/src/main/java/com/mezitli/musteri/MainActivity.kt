@@ -733,19 +733,7 @@ class MainActivity : Activity() {
                     }
                     dialog.show()
                 }
-                1 -> {
-                    val status = when (currentRideStatus) {
-                        "requested" -> "Sürücü aranıyor."
-                        "accepted" -> "Sürücü yolculuğu kabul etti."
-                        "arrived" -> "Sürücü alış noktasında."
-                        "inProgress" -> "Yolculuğun devam ediyor."
-                        "completed" -> "Yolculuk tamamlandı."
-                        "cancelled" -> "Yolculuk iptal edildi."
-                        else -> "Şu anda aktif yolculuğun yok."
-                    }
-                    android.app.AlertDialog.Builder(this).setTitle("Yolculuklarım")
-                        .setMessage(status).setPositiveButton("Kapat", null).show()
-                }
+                1 -> showRideHistory()
             }
         }
         tabs.forEachIndexed { index, title ->
@@ -778,6 +766,71 @@ class MainActivity : Activity() {
         }
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         setContentView(root)
+    }
+
+    private fun showRideHistory() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid == null) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Yolculuk geçmişim")
+                .setMessage("Yolculuk geçmişini görmek için güvenli bağlantı hazırlanmalı.")
+                .setPositiveButton("Kapat", null).show()
+            return
+        }
+
+        rideStatusLabel.text = "Yolculuk geçmişi yükleniyor..."
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("customerId", uid)
+            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(30)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val rides = snapshot.documents
+                if (rides.isEmpty()) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Yolculuk geçmişim")
+                        .setMessage("Henüz kayıtlı bir yolculuğun yok.")
+                        .setPositiveButton("Kapat", null).show()
+                    return@addOnSuccessListener
+                }
+
+                val formatter = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR"))
+                val summaries = rides.map { ride ->
+                    val date = ride.getTimestamp("createdAt")?.toDate()?.let { formatter.format(it) } ?: "Tarih bilgisi yok"
+                    val status = when (ride.getString("status")) {
+                        "completed" -> "Tamamlandı"
+                        "cancelled" -> "İptal edildi"
+                        "pending", "requested" -> "Sürücü aranıyor"
+                        "accepted" -> "Sürücü kabul etti"
+                        "arrived" -> "Taksi ulaştı"
+                        "inProgress" -> "Devam ediyor"
+                        else -> "Durum bilinmiyor"
+                    }
+                    val destinationName = ride.getString("destination").orEmpty().ifBlank { "Varış adresi belirtilmemiş" }
+                    val fare = ride.getLong("estimatedFare")?.let { "$it TL (tahmini)" } ?: "Belirtilmemiş"
+                    "$date  •  $status\n$destinationName\nÜcret: $fare"
+                }.toTypedArray()
+
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Yolculuk geçmişim")
+                    .setItems(summaries) { _, which ->
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Yolculuk detayı")
+                            .setMessage(summaries[which])
+                            .setPositiveButton("Kapat", null)
+                            .show()
+                    }
+                    .setPositiveButton("Kapat", null)
+                    .show()
+            }
+            .addOnFailureListener { error ->
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Yolculuk geçmişi açılamadı")
+                    .setMessage("Kayıtlar şu anda alınamadı. Bağlantını kontrol edip tekrar dene.\\n\\n" +
+                        (error.localizedMessage ?: "Bilinmeyen hata"))
+                    .setPositiveButton("Kapat", null)
+                    .show()
+            }
     }
 
     private fun startPublicDriverMapListener() {
