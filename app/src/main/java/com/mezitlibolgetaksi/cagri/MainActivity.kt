@@ -823,7 +823,7 @@ class MainActivity : Activity() {
                 recreate()
             }
             .setNegativeButton("İptal", null)
-            .show()
+            .show().also { stylePremiumDialog(it) }
     }
 
     private fun showDriverMenu() {
@@ -1037,12 +1037,12 @@ class MainActivity : Activity() {
                     .setTitle("Sürücü hesabı")
                     .setMessage("E-posta: $email\\nHesap kimliği: $uid\\n\\n⭐ Puan: %.1f / 5\\nDeğerlendirme: %d".format(java.util.Locale.US, average, values.size))
                     .setPositiveButton("KAPAT", null)
-                    .show()
+                    .show().also { stylePremiumDialog(it) }
             }
             .addOnFailureListener {
                 AlertDialog.Builder(this).setTitle("Sürücü hesabı")
                     .setMessage("E-posta: $email\\nHesap kimliği: $uid\\nPuan bilgisi şu anda alınamadı.")
-                    .setPositiveButton("KAPAT", null).show()
+                    .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
             }
     }
 
