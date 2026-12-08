@@ -286,41 +286,33 @@ class MainActivity : Activity() {
             letterSpacing = .08f
             includeFontPadding = false
         })
+        brand.addView(text("SÜRÜCÜ", 10f, white, true).apply {
+            letterSpacing = .18f
+            includeFontPadding = false
+        })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         topBar.addView(Button(this).apply {
-            text = currentLanguage.uppercase(Locale.ROOT)
-            textSize = 9f
+            text = "🔔"
+            textSize = 18f
             minHeight = 0
             minWidth = 0
-            setPadding(0, 0, 0, 0)
             isAllCaps = false
-            setTextColor(Color.rgb(220, 38, 48))
+            setTextColor(white)
             background = rounded(field, 13)
-            setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
-        val mapThemeButton = Button(this).apply {
-            text = if (nightMapMode) "☀" else "☾"
-            textSize = 17f
-            minHeight = 0
-            minWidth = 0
-            setPadding(0, 0, 0, 0)
-            isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(240, 245, 245), 13)
+            contentDescription = "Bildirimler"
             setOnClickListener {
-                nightMapMode = !nightMapMode
-                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
-                applyMapTheme()
-                text = if (nightMapMode) "☀" else "☾"
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Bildirimler")
+                    .setMessage("Yeni çağrı ve yolculuk uyarıları telefonunun bildirimlerinde gösterilir.")
+                    .setPositiveButton("KAPAT", null).show()
             }
-        }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
-            text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
-            textSize = 12f
-            minHeight = dp(44)
-            minWidth = dp(122)
-            setPadding(dp(6), 0, dp(6), 0)
+            text = "YÖNETİCİ\nBAĞLANIYOR"
+            textSize = 13f
+            minHeight = dp(56)
+            minWidth = dp(230)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
             isAllCaps = false
             isEnabled = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -328,9 +320,6 @@ class MainActivity : Activity() {
             background = rounded(yesil, 13)
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(104), dp(44)).apply {
-            rightMargin = dp(5)
-        })
         val driverMenuButton = Button(this).apply {
             text = "☰"
             textSize = 21f
@@ -348,6 +337,9 @@ class MainActivity : Activity() {
         rideFocusTopBar = topBar
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
+        })
+        root.addView(onlineButton, FrameLayout.LayoutParams(dp(252), dp(56), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(84)
         })
 
         // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
@@ -931,14 +923,14 @@ class MainActivity : Activity() {
             }
             labels.addView(TextView(this).apply {
                 text = item.second
-                textSize = 14f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
             })
             labels.addView(TextView(this).apply {
                 text = item.third
-                textSize = 11f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 setTextColor(muted)
                 setPadding(0, dp(3), 0, 0)
             })
@@ -1355,7 +1347,7 @@ class MainActivity : Activity() {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.text = if (driverOnline) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
@@ -1499,14 +1491,14 @@ class MainActivity : Activity() {
         }
         val next = !driverOnline
         onlineButton.isEnabled = false
-        onlineButton.text = languageText("GÜNCELLENİYOR", "UPDATING", "جارٍ التحديث", "ОБНОВЛЕНИЕ", "WIRD AKTUALISIERT")
+        onlineButton.text = "YÖNETİCİ\nGÜNCELLENİYOR"
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update("isOnline", next)
             .addOnSuccessListener {
                 driverOnline = next
                 playOnlineStatusTone(next)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (next) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.text = if (next) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
                 onlineButton.background = arkaPlan(if (next) yesil else kirmizi, dp(13))
                 startFloatingBubbleService()
                 if (next) {
@@ -1520,7 +1512,7 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
+                onlineButton.text = if (driverOnline) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
