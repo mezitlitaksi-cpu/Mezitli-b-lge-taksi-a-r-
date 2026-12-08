@@ -126,6 +126,11 @@ class MainActivity : Activity() {
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
+    private var activeRoutePoints: List<GeoPoint> = emptyList()
+    private var lastOffRouteCheckMillis = 0L
+    private var lastRouteRecalculationMillis = 0L
+    private var activeNavigationTarget: GeoPoint? = null
+    private var activeRideCameraFocused = false
     // Avoid starting a new OSRM request for every GPS snapshot.
     // During an active trip, redraw when the destination or ride phase changes.
     private var lastActiveRouteKey: String? = null
@@ -1605,6 +1610,7 @@ class MainActivity : Activity() {
                 lastDriverLocation = location
                 updateNavigationVoice(location)
                 val point = GeoPoint(location.latitude, location.longitude)
+                if (navigationGuidanceActive) runOnUiThread { checkAndRecalculateOffRoute(location) }
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
@@ -2009,6 +2015,7 @@ class MainActivity : Activity() {
 
     // Draw the latest road route and fit its complete geometry into the map viewport.
     private fun drawActiveRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double) {
+        activeNavigationTarget = GeoPoint(endLat, endLon)
         val requestId = ++activeRouteRequestId
         Thread {
             try {
@@ -2057,6 +2064,7 @@ class MainActivity : Activity() {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
+                    activeRoutePoints = points
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
@@ -2080,11 +2088,38 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
-                    if (points.size >= 2) mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
+                    if (points.size >= 2 && !activeRideCameraFocused) {
+                        mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
+                    } else if (activeRideCameraFocused) {
+                        mapView?.controller?.setZoom(18.5)
+                        lastDriverLocation?.let { mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude)) }
+                    }
                     mapView?.invalidate()
                 }
             } catch (_: Exception) { }
         }.start()
+    }
+
+    private fun checkAndRecalculateOffRoute(location: Location) {
+        val now = System.currentTimeMillis()
+        if (now - lastOffRouteCheckMillis < 3000L) return
+        lastOffRouteCheckMillis = now
+        if (activeRoutePoints.size < 2 || now - lastRouteRecalculationMillis < 12000L) return
+        val target = activeNavigationTarget ?: return
+
+        // GPS drift tolerance: only recalculate after the vehicle is clearly away from the route.
+        var nearestMeters = Float.MAX_VALUE
+        val distance = FloatArray(1)
+        for (point in activeRoutePoints) {
+            Location.distanceBetween(location.latitude, location.longitude, point.latitude, point.longitude, distance)
+            if (distance[0] < nearestMeters) nearestMeters = distance[0]
+            if (nearestMeters <= 35f) break
+        }
+        if (nearestMeters > 75f) {
+            lastRouteRecalculationMillis = now
+            firebaseStatus.text = "Güzergâhtan ayrıldın. Yeni rota hesaplanıyor..."
+            drawActiveRoadRoute(location.latitude, location.longitude, target.latitude, target.longitude)
+        }
     }
 
     private fun listenForPendingRides() {
@@ -2515,6 +2550,7 @@ class MainActivity : Activity() {
     ) {
         val status = snapshot.getString("status") ?: return
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
+        if (status != "inProgress") activeRideCameraFocused = false
         setRideFocusMode(status == "inProgress")
         rideDestinationPanel?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
         if (status == "completed" || status == "cancelled") {
@@ -2580,6 +2616,14 @@ class MainActivity : Activity() {
             "Sıradaki hedef: $targetLabel"
         } else {
             "Son varış adresi"
+        }
+        if (status == "inProgress" && !activeRideCameraFocused) {
+            activeRideCameraFocused = true
+            mapView?.controller?.setZoom(18.5)
+            lastDriverLocation?.let { current ->
+                mapView?.controller?.animateTo(GeoPoint(current.latitude, current.longitude))
+                myLocationOverlay?.enableFollowLocation()
+            }
         }
         if (lat != null && lon != null) {
             val driverLat = lastDriverLocation?.latitude
@@ -2759,6 +2803,27 @@ class MainActivity : Activity() {
                 }
             }
             "inProgress" -> {
+                if (targetLat != null && targetLon != null) {
+                    activeRideContainer.addView(Button(this).apply {
+                        text = "GOOGLE HARİTALAR'DA AÇ"
+                        isAllCaps = false
+                        textSize = 13f
+                        setTextColor(Color.WHITE)
+                        background = arkaPlan(Color.rgb(35, 112, 75), 12)
+                        setOnClickListener {
+                            val googleNav = Uri.parse("google.navigation:q=$targetLat,$targetLon&mode=d")
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, googleNav).setPackage("com.google.android.apps.maps"))
+                            } catch (_: Exception) {
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$targetLat,$targetLon&travelmode=driving")))
+                                } catch (_: Exception) {
+                                    firebaseStatus.text = "Google Haritalar açılamadı. Uygulamanın yüklü olduğunu kontrol et."
+                                }
+                            }
+                        }
+                    }, genislik(MATCH, dp(46), dp(5)))
+                }
                 if (hasTwoStops && currentStopIndex < 2) {
                     val stopButtonText = if (currentStopIndex == 0) "1. DURAĞA ULAŞTIM · ONAYLA" else "2. DURAĞA ULAŞTIM · ONAYLA"
                     activeRideContainer.addView(Button(this).apply {
