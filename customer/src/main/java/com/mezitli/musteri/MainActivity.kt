@@ -110,6 +110,7 @@ class MainActivity : Activity() {
     private var customerPhone: String = ""
     private lateinit var sharePhoneWithDriverCheck: android.widget.CheckBox
     private var lastDriverCancellationNotifiedId: String? = null
+    private var lastRatingPromptRideId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
     private var pickupMarker: Marker? = null
@@ -1962,10 +1963,12 @@ class MainActivity : Activity() {
 
     private fun showRideRatingPrompt(rideId: String, rateeId: String, rateeRole: String) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (lastRatingPromptRideId == rideId) return
+        lastRatingPromptRideId = rideId
         val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests")
             .document(rideId).collection("ratings").document(uid)
         ratingRef.get().addOnSuccessListener { existing ->
-            if (existing.exists()) return@addOnSuccessListener
+            if (existing.exists() || isFinishing || isDestroyed) return@addOnSuccessListener
             val form = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(8), dp(20), dp(4))
