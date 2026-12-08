@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
 test("new ride notification resolves only the explicitly targeted driver", () => {
   assert.match(source, /ride\.targetDriverId/);
   assert.match(source, /collection\(["']drivers["']\)\.doc\(targetDriverId\)/);
-  assert.match(source, /driverSnapshot\.get\(\)/);
+  assert.match(source, /await driverRef\\.get\\(\\)/);
   assert.match(source, /driver\.isOnline !== true/);
   assert.match(source, /driver\.approvalStatus !== ["']approved["']/);
 });
