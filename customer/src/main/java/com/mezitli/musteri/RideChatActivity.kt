@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -19,6 +20,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import java.util.Locale
 
 class RideChatActivity : Activity() {
     companion object {
@@ -44,6 +46,10 @@ class RideChatActivity : Activity() {
     private var rideId = ""
     private var role = ""
     private var myUid = ""
+    private var messageAnnouncementTts: TextToSpeech? = null
+    private var messageAnnouncementReady = false
+    private var initialMessagesLoaded = false
+    private var lastMessageAnnouncementAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +66,11 @@ class RideChatActivity : Activity() {
         }
 
         buildChatScreen()
+        messageAnnouncementTts = TextToSpeech(this) { status ->
+            messageAnnouncementReady = status == TextToSpeech.SUCCESS &&
+                (messageAnnouncementTts?.setLanguage(Locale("tr", "TR"))
+                    ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
+        }
         val db = FirebaseFirestore.getInstance()
         val rideRef = db.collection("rideRequests").document(rideId)
 
@@ -101,6 +112,21 @@ class RideChatActivity : Activity() {
                 if (error != null) {
                     statusLabel.text = "Mesajlar alınamadı. Bağlantıyı kontrol edin."
                     return@addSnapshotListener
+                }
+                // İlk yüklemede eski mesajlar seslendirilmez; yalnızca sonradan gelen
+                // karşı taraf mesajları, içerik okunmadan kısa bir sesli uyarı verir.
+                if (!initialMessagesLoaded) {
+                    initialMessagesLoaded = true
+                } else {
+                    snapshot?.documentChanges
+                        ?.filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }
+                        ?.forEach { change ->
+                            val senderId = change.document.getString("senderId").orEmpty()
+                            val incomingText = change.document.getString("text").orEmpty()
+                            if (senderId.isNotBlank() && senderId != myUid && incomingText.isNotBlank()) {
+                                announceNewMessage()
+                            }
+                        }
                 }
                 messageList.removeAllViews()
                 snapshot?.documents?.forEach { document ->
@@ -226,6 +252,20 @@ class RideChatActivity : Activity() {
             }
     }
 
+    private fun announceNewMessage() {
+        if (!messageAnnouncementReady) return
+        val now = System.currentTimeMillis()
+        if (now - lastMessageAnnouncementAt < 1200L) return
+        lastMessageAnnouncementAt = now
+        // Mesajın metni hiçbir zaman TTS'e verilmez.
+        messageAnnouncementTts?.speak(
+            "Yeni mesajınız var.",
+            TextToSpeech.QUEUE_ADD,
+            null,
+            "mersigo_new_message_$now"
+        )
+    }
+
     private fun updateComposerState() {
         if (!::composer.isInitialized) return
         composer.isEnabled = canSend
@@ -268,6 +308,9 @@ class RideChatActivity : Activity() {
     override fun onDestroy() {
         messageListener?.remove()
         rideListener?.remove()
+        messageAnnouncementTts?.stop()
+        messageAnnouncementTts?.shutdown()
+        messageAnnouncementTts = null
         super.onDestroy()
     }
 }
