@@ -572,7 +572,11 @@ class MainActivity : Activity() {
         activeRideContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(Color.WHITE, 16)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(13, 27, 46))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(52, 91, 139))
+            }
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
@@ -2893,29 +2897,111 @@ class MainActivity : Activity() {
         val fare = distanceKm?.let { km -> if (km <= 3.0) 230 else kotlin.math.ceil(50.0 + km * 60.0).toInt() }
             ?: (snapshot.get("estimatedFare") as? Number)?.toInt()
         val passengerCount = (snapshot.get("passengerCount") as? Number)?.toInt() ?: 1
-        val stopSummary = if (hasTwoStops) {
-            "\n1. Durak: ${snapshot.getString("stop1").orEmpty()}\n2. Durak: ${snapshot.getString("stop2").orEmpty()}"
-        } else ""
-        val title = TextView(this).apply {
+        val statusLabel = when (status) {
+            "accepted" -> "Alış konumuna gidiliyor"
+            "arrived" -> "Yolcuya ulaşıldı"
+            "inProgress" -> "Yolculuk devam ediyor"
+            else -> status
+        }
+        val destinationLabel = if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) {
+            targetLabel
+        } else {
+            destination
+        }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
             text = "AKTİF YOLCULUK"
             textSize = 12f
-            setTextColor(Color.rgb(25, 118, 255))
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        activeRideContainer.addView(title)
-        activeRideContainer.addView(TextView(this).apply {
-            text = "Durum: " + when (status) {
-                "accepted" -> "Müşteriye doğru yoldasın"
-                "arrived" -> "Müşteriye ulaştın"
-                "inProgress" -> "Yolculuk devam ediyor"
-                else -> status
-            } + "\nYolcu sayısı: $passengerCount kişi" + stopSummary +
-                "\n" + (if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "Sıradaki durak: $targetLabel" else "Varış: $destination") +
-                (if (distanceKm != null && fare != null) "\nMesafe: %.1f km  •  Ücret: %d TL".format(Locale.getDefault(), distanceKm, fare) else "\nÜcret bilgisi yok")
-            textSize = 14f
-            setTextColor(Color.rgb(24, 31, 38))
-            setPadding(0, dp(7), 0, dp(8))
+            setTextColor(Color.WHITE)
+            letterSpacing = 0.08f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        titleRow.addView(TextView(this).apply {
+            text = "●  CANLI"
+            textSize = 9f
+            setTextColor(Color.rgb(112, 226, 177))
+            typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(24, 66, 67))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(42, 119, 105))
+            }
         })
+        activeRideContainer.addView(titleRow)
+        activeRideContainer.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(45, 91, 145))
+        }, LinearLayout.LayoutParams(MATCH, dp(1)).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(10)
+        })
+
+        fun infoTile(label: String, value: String, valueColor: Int = Color.WHITE): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(11), dp(9), dp(11), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(23, 42, 65))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), Color.rgb(42, 66, 96))
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 9f
+                    letterSpacing = 0.06f
+                    setTextColor(Color.rgb(157, 181, 211))
+                    typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = value
+                    textSize = 13f
+                    setTextColor(valueColor)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    maxLines = 3
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+        }
+
+        val statusAndPassengerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        statusAndPassengerRow.addView(infoTile("DURUM", statusLabel, Color.rgb(119, 203, 255)),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) })
+        statusAndPassengerRow.addView(infoTile("YOLCU", "$passengerCount kişi"),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
+        activeRideContainer.addView(statusAndPassengerRow)
+
+        activeRideContainer.addView(infoTile(
+            if (status == "inProgress" && hasTwoStops && currentStopIndex < 2) "SIRADAKİ DURAK" else "VARIŞ NOKTASI",
+            destinationLabel,
+            Color.WHITE
+        ), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+
+        val distanceText = distanceKm?.let {
+            "%.1f km".format(Locale.getDefault(), it)
+        } ?: "Hesaplanıyor"
+        val fareText = fare?.let { "$it TL" } ?: "Hesaplanıyor"
+        val distanceAndFareRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        distanceAndFareRow.addView(infoTile("TOPLAM MESAFE", distanceText, Color.rgb(119, 203, 255)),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) })
+        distanceAndFareRow.addView(infoTile("ÜCRET", fareText, Color.rgb(255, 205, 105)),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
+        activeRideContainer.addView(distanceAndFareRow, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(8)
+        })
+        if (status == "inProgress" && hasTwoStops) {
+            activeRideContainer.addView(infoTile(
+                "YOLCULUK DURAKLARI",
+                "1. Durak: ${snapshot.getString("stop1").orEmpty()}\\n2. Durak: ${snapshot.getString("stop2").orEmpty()}",
+                Color.rgb(211, 190, 255)
+            ), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        }
         // Numara yalnızca yolcu açıkça izin verdiyse ve bu sürücü yolculuğu kabul ettiyse alınır.
         activeCustomerPhone = ""
         (activeCallAction.parent as? View)?.visibility = View.GONE
