@@ -3194,29 +3194,6 @@ class MainActivity : Activity() {
             topMargin = dp(8)
         })
 
-        if (status in listOf("accepted", "arrived", "inProgress")) {
-            val chatButton = Button(this).apply {
-                text = "YOLCUYA MESAJ GÖNDER"
-                textSize = 12f
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(25, 118, 255))
-                    cornerRadius = dp(12).toFloat()
-                }
-                setOnClickListener {
-                    startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
-                        putExtra(RideChatActivity.EXTRA_RIDE_ID, rideRef.id)
-                        putExtra(RideChatActivity.EXTRA_ROLE, "driver")
-                        putExtra(RideChatActivity.EXTRA_PEER_NAME, snapshot.getString("customerName").orEmpty().ifBlank { "Yolcu" })
-                    })
-                }
-            }
-            activeRideContainer.addView(chatButton, LinearLayout.LayoutParams(MATCH, dp(46)).apply {
-                topMargin = dp(9)
-            })
-        }
         if (status == "inProgress" && hasTwoStops) {
             activeRideContainer.addView(infoTile(
                 "YOLCULUK DURAKLARI",
