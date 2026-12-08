@@ -152,6 +152,8 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var activeCustomerPhone = ""
     private lateinit var activeCallAction: ImageView
+    private var activeChatRideId: String? = null
+    private var activeChatPeerName: String = "Yolcu"
     private var rideFocusModeActive = false
     private var rideFocusTopBar: View? = null
     private var rideFocusContactActions: View? = null
@@ -468,6 +470,33 @@ class MainActivity : Activity() {
         contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             bottomMargin = dp(7)
         })
+        val activeChatAction = TextView(this).apply {
+            text = "•••"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(38, 145, 255), Color.rgb(18, 86, 190))
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(1), Color.rgb(112, 184, 255))
+            }
+            elevation = dp(4).toFloat()
+            contentDescription = "Yolcuya mesaj gönder"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val rideId = activeChatRideId ?: return@setOnClickListener
+                startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
+                    putExtra(RideChatActivity.EXTRA_RIDE_ID, rideId)
+                    putExtra(RideChatActivity.EXTRA_ROLE, "driver")
+                    putExtra(RideChatActivity.EXTRA_PEER_NAME, activeChatPeerName)
+                })
+            }
+        }
+        contactActions.addView(activeChatAction, LinearLayout.LayoutParams(dp(48), dp(48)))
         rideFocusContactActions = contactActions
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(190), dp(14), 0)
@@ -2772,7 +2801,6 @@ class MainActivity : Activity() {
         rideFocusTopBar?.visibility = View.VISIBLE
         onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
-        if (enabled) rideFocusContactActions?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
         firebaseStatus.visibility = normalVisibility
         rideFocusDockHeader?.visibility = normalVisibility
@@ -2814,6 +2842,7 @@ class MainActivity : Activity() {
             activeRideContainer.removeAllViews()
             activeRideContainer.visibility = View.GONE
             activeCustomerPhone = ""
+            activeChatRideId = null
             if (::activeCallAction.isInitialized) {
                 (activeCallAction.parent as? View)?.visibility = View.GONE
             }
@@ -2835,6 +2864,10 @@ class MainActivity : Activity() {
             return
         }
         activeRideContainer.visibility = View.VISIBLE
+        activeChatRideId = rideRef.id
+        activeChatPeerName = snapshot.getString("customerName").orEmpty().ifBlank { "Yolcu" }
+        rideFocusContactActions?.visibility = View.VISIBLE
+        activeCallAction.visibility = View.GONE
         activeRideContainer.removeAllViews()
         // Yolculuk sürerken bitir/iptal alanı mavi zemine sıfır otursun;
         // beyaz varsayılan pencere görünümü bırakılmasın ve alt boşluk oluşmasın.
@@ -3115,7 +3148,7 @@ class MainActivity : Activity() {
         }
         // Numara yalnızca yolcu açıkça izin verdiyse ve bu sürücü yolculuğu kabul ettiyse alınır.
         activeCustomerPhone = ""
-        (activeCallAction.parent as? View)?.visibility = View.GONE
+        activeCallAction.visibility = View.GONE
         if (status in listOf("accepted", "arrived", "inProgress") &&
             snapshot.getBoolean("phoneSharingConsent") == true &&
             snapshot.getString("driverId") == FirebaseAuth.getInstance().currentUser?.uid) {
@@ -3126,7 +3159,7 @@ class MainActivity : Activity() {
                         val phone = contact.getString("phoneNumber").orEmpty()
                         if (phone.matches(Regex("^05\\d{9}$"))) {
                             activeCustomerPhone = phone
-                            if (!rideFocusModeActive) (activeCallAction.parent as? View)?.visibility = View.VISIBLE
+                            activeCallAction.visibility = View.VISIBLE
                         }
                     }
                 }
