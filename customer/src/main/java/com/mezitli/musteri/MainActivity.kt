@@ -783,7 +783,7 @@ class MainActivity : Activity() {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Yolculuk geçmişim")
                 .setMessage("Yolculuk geçmişini görmek için güvenli bağlantı hazırlanmalı.")
-                .setPositiveButton("Kapat", null).show()
+                .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
             return
         }
 
@@ -799,7 +799,7 @@ class MainActivity : Activity() {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Yolculuk geçmişim")
                         .setMessage("Henüz kayıtlı bir yolculuğun yok.")
-                        .setPositiveButton("Kapat", null).show()
+                        .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
                     return@addOnSuccessListener
                 }
 
@@ -838,7 +838,7 @@ class MainActivity : Activity() {
                     .setMessage("Kayıtlar şu anda alınamadı. Bağlantını kontrol edip tekrar dene.\\n\\n" +
                         (error.localizedMessage ?: "Bilinmeyen hata"))
                     .setPositiveButton("Kapat", null)
-                    .show()
+                    .show().also { stylePremiumDialog(it) }
             }
     }
 
