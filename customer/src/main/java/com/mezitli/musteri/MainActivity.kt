@@ -1967,8 +1967,13 @@ class MainActivity : Activity() {
         lastRatingPromptRideId = rideId
         val ratingRef = FirebaseFirestore.getInstance().collection("rideRequests")
             .document(rideId).collection("ratings").document(uid)
-        ratingRef.get().addOnSuccessListener { existing ->
-            if (existing.exists() || isFinishing || isDestroyed) return@addOnSuccessListener
+        // Yolculuk tamamlanma anında puanlama doğrudan gösterilir.
+        // Ön okuma, Firestore okuma izni/kota sorunlarında pencerenin hiç açılmamasına neden olabiliyordu.
+        if (isFinishing || isDestroyed) {
+            lastRatingPromptRideId = null
+            return
+        }
+        run {
             val form = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(8), dp(20), dp(4))
