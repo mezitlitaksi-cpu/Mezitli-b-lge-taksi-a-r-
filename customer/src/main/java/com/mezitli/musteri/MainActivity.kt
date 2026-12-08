@@ -1390,12 +1390,10 @@ class MainActivity : Activity() {
                     customerName = savedName
                     customerPhone = savedPhone
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
-                    loadRatingSummary(uid) { average, count ->
-                        if (count > 0) rideStatusLabel.text =
-                            "Merhaba $savedName • Yolcu puanın: ★ %.1f (%d)".format(Locale.US, average, count)
-                    }
+                    // Profil puanını her açılışta sorgulama; gereksiz collectionGroup okumalarını önle.
+                    // Puan özeti yalnızca yolculuk değerlendirmesi sonrasında yüklenir.
                 } else {
-                    showPassengerRegistration(uid, savedName, savedPhone)
+                    showPassengerRegistration(uid, savedName, savedPhone, profile.exists())
                 }
             }
             .addOnFailureListener {
@@ -1406,7 +1404,8 @@ class MainActivity : Activity() {
     private fun showPassengerRegistration(
         uid: String,
         previousName: String = "",
-        previousPhone: String = ""
+        previousPhone: String = "",
+        profileExists: Boolean = false
     ) {
         val nameInput = EditText(this).apply {
             hint = "Adın ve soyadın"
@@ -1459,24 +1458,18 @@ class MainActivity : Activity() {
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                val db = FirebaseFirestore.getInstance()
-                // Yeni profilde createdAt zorunlu; mevcut profilde yalnızca ad ve telefon güncellenir.
-                db.runTransaction { transaction ->
-                    val existingProfile = transaction.get(profileRef)
-                    val profileData = mapOf(
-                        "displayName" to enteredName,
-                        "phoneNumber" to enteredPhone
-                    )
-                    if (existingProfile.exists()) {
-                        transaction.update(profileRef, profileData)
-                    } else {
-                        transaction.set(
-                            profileRef,
-                            profileData + ("createdAt" to FieldValue.serverTimestamp())
-                        )
-                    }
+                val profileData = mapOf(
+                    "displayName" to enteredName,
+                    "phoneNumber" to enteredPhone
+                )
+                // Profilin varlığı loadPassengerProfile aşamasında zaten biliniyor.
+                // Tekrar transaction.get() yapmadan yalnızca gerekli yazmayı gerçekleştir.
+                val saveTask = if (profileExists) {
+                    profileRef.update(profileData)
+                } else {
+                    profileRef.set(profileData + ("createdAt" to FieldValue.serverTimestamp()))
                 }
-                    .addOnSuccessListener {
+                saveTask.addOnSuccessListener {
                         customerName = enteredName
                         customerPhone = enteredPhone
                         rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
