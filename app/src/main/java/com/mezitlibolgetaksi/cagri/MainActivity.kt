@@ -94,6 +94,9 @@ class MainActivity : Activity() {
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
+    // Keep local GPS/arrival checks frequent, but throttle remote location writes.
+    private var lastPublicLocationSyncAtMillis = 0L
+    private var lastRideLocationSyncAtMillis = 0L
     private var driverDocListener: ListenerRegistration? = null
     private var completedRidesSummaryListener: ListenerRegistration? = null
     private lateinit var completedRideCountValue: TextView
@@ -1598,6 +1601,8 @@ class MainActivity : Activity() {
 
     private fun startDriverLocationUpdates() {
         if (!hasLocationPermission() || locationListener != null) return
+        lastPublicLocationSyncAtMillis = 0L
+        lastRideLocationSyncAtMillis = 0L
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         locationManager = manager
         val listener = object : LocationListener {
@@ -1616,18 +1621,31 @@ class MainActivity : Activity() {
                     mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
-                val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
-                ref.update(
-                    mapOf(
-                        "location" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
-                        "latitude" to location.latitude,
-                        "longitude" to location.longitude,
-                        "locationUpdatedAt" to FieldValue.serverTimestamp()
+                val uid = driverUid ?: return
+                val now = System.currentTimeMillis()
+
+                // Public map markers do not need a Firestore write for every 2-second GPS fix.
+                // A 10-second cadence cuts map-listener reads substantially while local GPS stays fast.
+                if (now - lastPublicLocationSyncAtMillis >= 10_000L) {
+                    lastPublicLocationSyncAtMillis = now
+                    FirebaseFirestore.getInstance().collection("drivers").document(uid).update(
+                        mapOf(
+                            "location" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
+                            "latitude" to location.latitude,
+                            "longitude" to location.longitude,
+                            "locationUpdatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                )
-                publishPublicDriverLocation(location)
+                    publishPublicDriverLocation(location)
+                }
+
                 activeRideId?.let { rideId ->
-                    sendDriverLocationToRide(rideId, location)
+                    // Keep the passenger's active-trip marker fresher than the public map.
+                    if (now - lastRideLocationSyncAtMillis >= 5_000L) {
+                        lastRideLocationSyncAtMillis = now
+                        sendDriverLocationToRide(rideId, location)
+                    }
+                    // Arrival detection still runs on every local GPS fix (not throttled).
                     checkPickupArrivalProximity(rideId, location)
                 }
             }
