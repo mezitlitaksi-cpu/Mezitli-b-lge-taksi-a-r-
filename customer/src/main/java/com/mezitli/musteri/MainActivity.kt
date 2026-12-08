@@ -283,7 +283,7 @@ class MainActivity : Activity() {
         })
 
         val areaChip = label("●  MERSİN VE ÇEVRESİ", 10f, ink, true).apply {
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setPadding(dp(15), dp(12), dp(15), dp(12))
             background = rounded(surface, 16)
             elevation = dp(5).toFloat()
         }
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
         }
         val pickupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setPadding(dp(15), dp(12), dp(15), dp(12))
             background = rounded(Color.rgb(20, 36, 57), 17)
             elevation = dp(2).toFloat()
         }
@@ -351,7 +351,7 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
         pickupHeader.addView(label("●", 13f, Color.rgb(65, 211, 164), true))
-        pickupHeader.addView(label("  ALIŞ NOKTASI", 10f, Color.rgb(150, 190, 225), true), LinearLayout.LayoutParams(0, -2, 1f))
+        pickupHeader.addView(label("  ALIŞ NOKTASI", 11f, Color.rgb(150, 190, 225), true), LinearLayout.LayoutParams(0, -2, 1f))
         val pickupChevron = label("⌄", 17f, Color.rgb(150, 190, 225), true)
         pickupHeader.addView(pickupChevron)
         val pickupContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         }
         val destinationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setPadding(dp(15), dp(12), dp(15), dp(12))
             background = rounded(Color.rgb(24, 42, 68), 17)
             elevation = dp(2).toFloat()
         }
@@ -374,7 +374,7 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
         destinationHeader.addView(label("●", 13f, Color.rgb(83, 165, 255), true))
-        destinationHeader.addView(label("  VARIŞ NOKTASI", 10f, Color.rgb(166, 202, 242), true), LinearLayout.LayoutParams(0, -2, 1f))
+        destinationHeader.addView(label("  VARIŞ NOKTASI", 11f, Color.rgb(166, 202, 242), true), LinearLayout.LayoutParams(0, -2, 1f))
         val destinationChevron = label("⌄", 17f, Color.rgb(166, 202, 242), true)
         destinationHeader.addView(destinationChevron)
         val destinationContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -396,7 +396,7 @@ class MainActivity : Activity() {
             contentDescription = "Alış adresi yazma alanı"
             setHintTextColor(Color.rgb(220, 232, 247))
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = 15f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
             contentDescription = "Varış adresi yazma alanı"
             setHintTextColor(Color.rgb(220, 232, 247))
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 15f
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -1739,7 +1739,7 @@ class MainActivity : Activity() {
             "createdAt" to FieldValue.serverTimestamp()
         )
         // Older deployed Firestore rules reject the new consent field when sharing is off.
-        data["passengerCount"] = if (passengerCountSpinner.selectedItemPosition == 1) 2 else 1
+        data["passengerCount"] = (passengerCountSpinner.selectedItemPosition + 1).coerceIn(1, 4)
         if (stop1Coordinates != null && stop2Coordinates != null) {
             data["stop1"] = stop1Address.text.toString().trim()
             data["stop1Location"] = mapOf("latitude" to stop1Coordinates!!.first, "longitude" to stop1Coordinates!!.second)
