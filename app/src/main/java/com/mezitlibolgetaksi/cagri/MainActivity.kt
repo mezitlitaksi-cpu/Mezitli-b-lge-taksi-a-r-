@@ -3526,6 +3526,7 @@ class MainActivity : Activity() {
     }
 
     // Menü içi pencerelerde ortak MERSİGO premium görünümü.
+    // Başlık kimliği kaynaklardan güvenli biçimde bulunur; desteklenmeyen Android ID'lerine bağlanmaz.
     private fun stylePremiumDialog(dialog: android.app.AlertDialog) {
         val surface = Color.rgb(16, 27, 43)
         val accent = Color.rgb(246, 190, 79)
