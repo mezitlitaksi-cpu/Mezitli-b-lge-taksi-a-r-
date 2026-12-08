@@ -64,6 +64,17 @@ class DriverMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // Çağrı belgesini oku ve bu sürücüye gerçekten atanmış olduğunu doğrula.
+        val ride = Tasks.await(
+            FirebaseFirestore.getInstance().collection("rideRequests").document(rideId).get(),
+            4, TimeUnit.SECONDS
+        )
+        if (!ride.exists() || ride.getString("targetDriverId") != uid) {
+            manager.cancel(rideId.hashCode())
+            return
+        }
+
+        // İptal bildirimi de yalnızca hedef sürücüye gösterilebilir.
         if (message.data["action"] == "cancelRide") {
             manager.cancel(rideId.hashCode())
             showRideNotification(
@@ -75,13 +86,8 @@ class DriverMessagingService : FirebaseMessagingService() {
             return
         }
 
-        // Bildirimi göstermeden önce çağrının hâlâ beklemede olduğunu doğrula.
-        val ride = Tasks.await(
-            FirebaseFirestore.getInstance().collection("rideRequests").document(rideId).get(),
-            4,
-            TimeUnit.SECONDS
-        )
-        if (!ride.exists() || ride.getString("status") != "pending") {
+        // Yeni çağrı bildirimi yalnızca hâlâ bekleyen yolculuk için gösterilir.
+        if (ride.getString("status") != "pending") {
             manager.cancel(rideId.hashCode())
             return
         }
