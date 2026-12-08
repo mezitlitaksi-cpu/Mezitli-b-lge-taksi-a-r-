@@ -229,7 +229,7 @@ class RideChatActivity : Activity() {
     private fun updateComposerState() {
         if (!::composer.isInitialized) return
         composer.isEnabled = canSend
-        sendButton.isEnabled = canSend && composer.text.toString().isNotBlank()
+        sendButton.isEnabled = canSend
         composer.alpha = if (canSend) 1f else 0.55f
         sendButton.alpha = if (canSend) 1f else 0.55f
     }
