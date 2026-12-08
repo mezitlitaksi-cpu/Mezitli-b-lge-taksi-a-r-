@@ -1852,9 +1852,17 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
-                    // Aracın GPS hareket yönünü ekranın üstüne al: araç ilerledikçe harita döner.
-                    // Düşük hızda GPS bearing kararsız olabileceği için son geçerli yön korunur.
-                    if (location.hasBearing() && location.speed >= 1.5f) {
+                    // Harita yönünü yalnızca güvenilir GPS hareket yönünden al.
+                    // Ağ konumu (NETWORK_PROVIDER) yön bilgisi sapabildiği için haritayı döndürmez.
+                    // Düşük hızda veya doğruluğu zayıf ölçümde son geçerli yön korunur.
+                    val reliableGpsHeading =
+                        location.provider == LocationManager.GPS_PROVIDER &&
+                        location.hasBearing() &&
+                        location.speed >= 2.0f &&
+                        location.hasAccuracy() &&
+                        location.accuracy <= 35f &&
+                        (!location.hasBearingAccuracy() || location.bearingAccuracyDegrees <= 35f)
+                    if (reliableGpsHeading) {
                         mapView?.setMapOrientation(-location.bearing)
                     }
                     mapView?.controller?.animateTo(point)
@@ -2432,7 +2440,7 @@ class MainActivity : Activity() {
                         } else {
                             mapView?.post {
                                 mapView?.controller?.animateTo(GeoPoint(startLat, startLon))
-                                mapView?.controller?.setZoom(16.5)
+                                mapView?.controller?.setZoom(18.5)
                             }
                         }
                     }
