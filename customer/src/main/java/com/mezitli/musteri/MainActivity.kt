@@ -739,8 +739,7 @@ class MainActivity : Activity() {
                     if (uid != null) dialog.setNeutralButton("Bilgileri düzenle") { _, _ ->
                         showPassengerRegistration(uid, customerName, customerPhone)
                     }
-                    dialog.show()
-                    stylePremiumDialog(dialog)
+                    stylePremiumDialog(dialog.show())
                 }
                 1 -> showRideHistory()
             }
@@ -2458,7 +2457,8 @@ class MainActivity : Activity() {
             cornerRadius = dp(22).toFloat()
             setStroke(dp(1), Color.rgb(72, 101, 139))
         })
-        dialog.findViewById<TextView>(android.R.id.alertTitle)?.apply {
+        val titleId = resources.getIdentifier("alertTitle", "id", "android")
+        if (titleId != 0) dialog.findViewById<TextView>(titleId)?.apply {
             setTextColor(accent)
             textSize = 19f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
