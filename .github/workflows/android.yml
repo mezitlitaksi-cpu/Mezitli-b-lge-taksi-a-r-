@@ -71,8 +71,8 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v8.apk
-          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v9.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v9.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v10.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
             test -s "$APK"
@@ -84,7 +84,7 @@ jobs:
           done
           "$AAPT" dump badging dist/MERSIGO-Surucu-v8.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v9.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v8.apk | grep -q "versionCode='8'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v8.apk | grep -q "versionCode='10'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v9.apk | grep -q "versionCode='9'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
