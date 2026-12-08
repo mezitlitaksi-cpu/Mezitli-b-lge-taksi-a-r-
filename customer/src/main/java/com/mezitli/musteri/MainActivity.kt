@@ -342,17 +342,21 @@ class MainActivity : Activity() {
         val pickupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = rounded(Color.rgb(20, 36, 57), 17)
-            elevation = dp(2).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(19, 35, 57))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(64, 105, 137))
+            }
+            elevation = dp(3).toFloat()
         }
         val pickupHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
-        pickupHeader.addView(label("●", 13f, Color.rgb(65, 211, 164), true))
-        pickupHeader.addView(label("  ALIŞ NOKTASI", 11f, Color.rgb(150, 190, 225), true), LinearLayout.LayoutParams(0, -2, 1f))
-        val pickupChevron = label("⌄", 17f, Color.rgb(150, 190, 225), true)
+        pickupHeader.addView(label("●", 16f, Color.rgb(65, 225, 169), true))
+        pickupHeader.addView(label("  ALIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
+        val pickupChevron = label("⌄", 19f, Color.WHITE, true)
         pickupHeader.addView(pickupChevron)
         val pickupContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pickupCard.addView(pickupHeader)
@@ -365,17 +369,21 @@ class MainActivity : Activity() {
         val destinationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = rounded(Color.rgb(24, 42, 68), 17)
-            elevation = dp(2).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(24, 40, 65))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(83, 119, 163))
+            }
+            elevation = dp(3).toFloat()
         }
         val destinationHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
-        destinationHeader.addView(label("●", 13f, Color.rgb(83, 165, 255), true))
-        destinationHeader.addView(label("  VARIŞ NOKTASI", 11f, Color.rgb(166, 202, 242), true), LinearLayout.LayoutParams(0, -2, 1f))
-        val destinationChevron = label("⌄", 17f, Color.rgb(166, 202, 242), true)
+        destinationHeader.addView(label("●", 16f, Color.rgb(255, 174, 92), true))
+        destinationHeader.addView(label("  VARIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
+        val destinationChevron = label("⌄", 19f, Color.WHITE, true)
         destinationHeader.addView(destinationChevron)
         val destinationContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         destinationCard.addView(destinationHeader)
@@ -390,13 +398,19 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(3), 0, dp(3))
         }
-        pickupRow.addView(label("●", 15f, accent, true))
+        pickupRow.background = GradientDrawable().apply {
+            setColor(Color.rgb(11, 25, 43))
+            cornerRadius = dp(12).toFloat()
+        }
+        pickupRow.setPadding(dp(8), dp(3), dp(8), dp(3))
+        pickupRow.addView(label("●", 15f, Color.rgb(65, 225, 169), true))
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
-            setHintTextColor(Color.rgb(220, 232, 247))
+            setHintTextColor(Color.rgb(170, 190, 211))
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 16f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -408,8 +422,9 @@ class MainActivity : Activity() {
             setPadding(dp(7), dp(8), dp(7), dp(8))
             setOnClickListener { getMyLocation() }
         })
-        pickupRow.addView(label(textForLanguage("HARİTADAN SEÇ", "PICK ON MAP", "اختر من الخريطة", "ВЫБРАТЬ НА КАРТЕ", "AUF KARTE WÄHLEN"), 8f, accent, true).apply {
-            setPadding(dp(5), dp(8), 0, dp(8))
+        pickupRow.addView(label(textForLanguage("HARİTADAN SEÇ", "PICK ON MAP", "اختر من الخريطة", "ВЫБРАТЬ НА КАРТЕ", "AUF KARTE WÄHLEN"), 9f, Color.rgb(160, 207, 255), true).apply {
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+            background = rounded(Color.rgb(31, 63, 96), 9)
             setOnClickListener {
                 mapSelectionMode = "pickup"
                 rideStatusLabel.text = "Alış noktası için haritaya dokun."
@@ -427,7 +442,9 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(3))
         }
         pickupContent.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
-        routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(11)
+        })
         pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -448,13 +465,19 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        destinationRow.addView(label("●", 15f, Color.rgb(235, 137, 65), true))
+        destinationRow.background = GradientDrawable().apply {
+            setColor(Color.rgb(15, 29, 48))
+            cornerRadius = dp(12).toFloat()
+        }
+        destinationRow.setPadding(dp(8), dp(3), dp(8), dp(3))
+        destinationRow.addView(label("●", 15f, Color.rgb(255, 174, 92), true))
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
-            setHintTextColor(Color.rgb(220, 232, 247))
+            setHintTextColor(Color.rgb(180, 194, 211))
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 16f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -488,7 +511,9 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         destinationContent.addView(destinationRow)
-        routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(13)
+        })
 
         fun addStopRow(number: Int): EditText {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
