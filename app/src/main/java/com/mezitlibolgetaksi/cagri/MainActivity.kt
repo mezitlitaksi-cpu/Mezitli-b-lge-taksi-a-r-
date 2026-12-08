@@ -312,18 +312,20 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
         onlineButton = Button(this).apply {
-            text = "YÖNETİCİ\nBAĞLANIYOR"
-            textSize = 13f
-            minHeight = dp(56)
-            minWidth = dp(230)
-            setPadding(dp(12), dp(4), dp(12), dp(4))
+            text = ""
+            textSize = 1f
+            minHeight = 0
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
             isAllCaps = false
             isEnabled = false
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(white)
-            background = rounded(yesil, 13)
+            background = onlineStatusBackground(kirmizi)
+            contentDescription = "Çevrimdışı. Durumu değiştirmek için dokun."
             setOnClickListener { toggleDriverOnline() }
         }
+        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+            rightMargin = dp(6)
+        })
         val driverMenuButton = Button(this).apply {
             text = "☰"
             textSize = 21f
@@ -341,9 +343,6 @@ class MainActivity : Activity() {
         rideFocusTopBar = topBar
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
             setMargins(dp(6), dp(9), dp(6), 0)
-        })
-        root.addView(onlineButton, FrameLayout.LayoutParams(dp(252), dp(56), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(84)
         })
 
         // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
@@ -1351,8 +1350,8 @@ class MainActivity : Activity() {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
-                onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
+                onlineButton.contentDescription = if (driverOnline) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+                onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
                 firebaseStatus.text = if (driverOnline) "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor." else "Onaylı sürücü hesabı. Çağrı almak için çevrimiçi ol."
                 if (driverOnline) {
                     listenForPendingRides()
@@ -1495,15 +1494,14 @@ class MainActivity : Activity() {
         }
         val next = !driverOnline
         onlineButton.isEnabled = false
-        onlineButton.text = "YÖNETİCİ\nGÜNCELLENİYOR"
-        FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update("isOnline", next)
             .addOnSuccessListener {
                 driverOnline = next
                 playOnlineStatusTone(next)
                 onlineButton.isEnabled = true
-                onlineButton.text = if (next) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
-                onlineButton.background = arkaPlan(if (next) yesil else kirmizi, dp(13))
+                onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+                onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
                 startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
@@ -1516,8 +1514,8 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 onlineButton.isEnabled = true
-                onlineButton.text = if (driverOnline) "YÖNETİCİ\nÇEVRİMİÇİ" else "YÖNETİCİ\nÇEVRİMDIŞI"
-                onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
+                onlineButton.contentDescription = if (driverOnline) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+                onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
                 firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
             }
     }
@@ -2590,7 +2588,9 @@ class MainActivity : Activity() {
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
-        rideFocusTopBar?.visibility = normalVisibility
+        // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
+        rideFocusTopBar?.visibility = View.VISIBLE
+        onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
         if (enabled) rideFocusContactActions?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
@@ -3438,10 +3438,32 @@ class MainActivity : Activity() {
                 == PackageManager.PERMISSION_GRANTED) "Açık" else "Kontrol edilmeli"
         val rehber = if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
             == PackageManager.PERMISSION_GRANTED) "İzin verildi" else "İzin gerekli"
+        val secenekler = arrayOf(
+            "Dil seçimi",
+            if (nightMapMode) "Açık harita görünümüne geç" else "Koyu harita görünümüne geç",
+            "İzin ve bildirim durumu"
+        )
         AlertDialog.Builder(this)
             .setTitle("Ayarlar")
-            .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
-            .setPositiveButton("KAPAT", null)
+            .setItems(secenekler) { dialog, which ->
+                dialog.dismiss()
+                when (which) {
+                    0 -> showLanguagePicker()
+                    1 -> {
+                        nightMapMode = !nightMapMode
+                        getSharedPreferences("map_theme", MODE_PRIVATE).edit()
+                            .putBoolean("night", nightMapMode).apply()
+                        applyMapTheme()
+                        firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
+                    }
+                    2 -> AlertDialog.Builder(this)
+                        .setTitle("İzin ve bildirim durumu")
+                        .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
+                        .setPositiveButton("KAPAT", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("KAPAT", null)
             .show()
     }
 
@@ -3449,6 +3471,14 @@ class MainActivity : Activity() {
         return GradientDrawable().apply {
             setColor(renk)
             cornerRadius = radius.toFloat()
+        }
+    }
+
+    private fun onlineStatusBackground(renk: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(renk)
+            setStroke(dp(2), Color.rgb(225, 235, 248))
         }
     }
 
