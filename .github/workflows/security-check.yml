@@ -1,0 +1,24 @@
+name: MERSİGO Güvenlik Kontrolleri
+
+on:
+  push:
+    branches:
+      - "security/**"
+  workflow_dispatch:
+
+jobs:
+  functions-static-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cloud Functions sözdizimini denetle
+        working-directory: functions
+        run: node --check index.js
+      - name: Güvenlik regresyon testlerini çalıştır
+        working-directory: functions
+        run: npm test
