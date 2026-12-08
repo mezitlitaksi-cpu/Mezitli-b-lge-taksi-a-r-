@@ -2692,7 +2692,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = arkaPlan(color, 13)
             setOnClickListener { onComplete() }
-        }, genislik(MATCH, dp(52), dp(8)))
+        }, genislik(MATCH, dp(52), dp(0)))
     }
 
     private fun setRideFocusMode(enabled: Boolean) {
@@ -2766,6 +2766,23 @@ class MainActivity : Activity() {
         }
         activeRideContainer.visibility = View.VISIBLE
         activeRideContainer.removeAllViews()
+        // Yolculuk sürerken bitir/iptal alanı mavi zemine sıfır otursun;
+        // beyaz varsayılan pencere görünümü bırakılmasın ve alt boşluk oluşmasın.
+        if (status == "inProgress") {
+            activeRideContainer.setPadding(0, 0, 0, 0)
+            activeRideContainer.background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 118, 255))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(93, 169, 255))
+            }
+        } else {
+            activeRideContainer.setPadding(dp(13), dp(11), dp(13), dp(10))
+            activeRideContainer.background = GradientDrawable().apply {
+                setColor(Color.rgb(13, 27, 46))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(52, 91, 139))
+            }
+        }
         val pickup = snapshot.get("pickup") as? Map<*, *>
         val lat = (pickup?.get("latitude") as? Number)?.toDouble()
         val lon = (pickup?.get("longitude") as? Number)?.toDouble()
@@ -3193,10 +3210,15 @@ class MainActivity : Activity() {
         activeRideContainer.addView(Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
             isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             setTextColor(Color.WHITE)
             background = arkaPlan(kirmizi, 13)
             setOnClickListener { confirmDriverCancellation(rideRef) }
-        }, genislik(MATCH, dp(48), dp(2)))
+        }, genislik(MATCH, dp(50), dp(0)))
         if (status == "accepted" || status == "arrived") {
             // Kabul ve alış noktasına varış aşamalarında aktif yolculuk kartı
             // listenin altında kalıp gizlenmesin; paneli otomatik genişlet ve karta kaydır.
