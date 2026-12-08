@@ -53,5 +53,9 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name=".RideChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
