@@ -848,6 +848,36 @@ class MainActivity : Activity() {
             setTextColor(muted)
             setPadding(dp(2), 0, dp(2), dp(13))
         })
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(24, 42, 64))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(65, 91, 126))
+            }
+        }
+        statusRow.addView(TextView(this).apply {
+            text = if (driverOnline) "ÇEVRİMİÇİ" else "ÇEVRİMDIŞI"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(if (driverOnline) yesil else Color.rgb(245, 91, 91))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        statusRow.addView(Button(this).apply {
+            text = "DURUMU DEĞİŞTİR"
+            textSize = 10f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(field, 10)
+            setOnClickListener {
+                dialog.dismiss()
+                toggleDriverOnline()
+            }
+        }, LinearLayout.LayoutParams(-2, dp(40)))
+        content.addView(statusRow, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(10)
+        })
         val dialog = AlertDialog.Builder(this)
             .setView(content)
             .setNegativeButton("KAPAT", null)
@@ -1342,8 +1372,8 @@ class MainActivity : Activity() {
             if (approval != "approved") {
                 firebaseStatus.text = "Hesap onay bekliyor. Yönetici onayından sonra çağrılar açılacak."
                 onlineButton.isEnabled = false
-                onlineButton.text = "YÖNETİCİ ONAYI BEKLENİYOR"
-                onlineButton.background = arkaPlan(Color.rgb(120, 130, 140), dp(13))
+                onlineButton.contentDescription = "Hesap yönetici onayı bekliyor"
+                onlineButton.background = onlineStatusBackground(Color.rgb(120, 130, 140))
                 pendingRidesListener?.remove()
                 ridesContainer.removeAllViews()
             } else {
@@ -2783,7 +2813,7 @@ class MainActivity : Activity() {
         }
         val estimatedDistanceKm = (snapshot.get("distanceKm") as? Number)?.toDouble()
         val actualDistanceKm = (snapshot.get("actualDistanceKm") as? Number)?.toDouble()
-        val distanceKm = if (status == "inProgress" && actualDistanceKm != null) actualDistanceKm else estimatedDistanceKm
+        val distanceKm = if (status in listOf("inProgress", "completed") && actualDistanceKm != null) actualDistanceKm else estimatedDistanceKm
         val fare = distanceKm?.let { km -> if (km <= 3.0) 230 else kotlin.math.ceil(50.0 + km * 60.0).toInt() }
             ?: (snapshot.get("estimatedFare") as? Number)?.toInt()
         val passengerCount = (snapshot.get("passengerCount") as? Number)?.toInt() ?: 1
