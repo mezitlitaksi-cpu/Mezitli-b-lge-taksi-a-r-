@@ -180,7 +180,13 @@ class MainActivity : Activity() {
         val secondary = Color.rgb(220, 232, 247)
         val surface = Color.rgb(16, 27, 43)
         val mapBackdrop = Color.rgb(8, 15, 28)
-        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
+        val mapThemePrefs = getSharedPreferences("map_theme", MODE_PRIVATE)
+        if (!mapThemePrefs.getBoolean("mersigo_dark_map_v1", false)) {
+            nightMapMode = true
+            mapThemePrefs.edit().putBoolean("night", true).putBoolean("mersigo_dark_map_v1", true).apply()
+        } else {
+            nightMapMode = mapThemePrefs.getBoolean("night", true)
+        }
 
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -201,7 +207,7 @@ class MainActivity : Activity() {
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         locationOverlay.setDirectionArrow(createRedDirectionArrow(), createRedDirectionArrow())
         mapView.overlays.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(125, 7, 15, 29) }
+            private val shade = Paint().apply { color = Color.argb(155, 5, 13, 27) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
