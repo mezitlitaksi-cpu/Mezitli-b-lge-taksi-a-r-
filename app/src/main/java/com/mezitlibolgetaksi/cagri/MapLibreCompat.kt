@@ -130,11 +130,12 @@ class MapController(private val owner: MapView) {
 class MapProjection(private val owner: MapView) {
     fun toPixels(point: GeoPoint, out: Point) {
         val p = owner.nativeMap?.projection?.toScreenLocation(LatLng(point.latitude, point.longitude))
-        if (p != null) { out.x = p.x; out.y = p.y }
+        if (p != null) { out.x = p.x.toInt(); out.y = p.y.toInt() }
     }
 }
 
-class MapView(context: Context) : FrameLayout(context) {\n    internal val appContext: Context = context.applicationContext
+class MapView(context: Context) : FrameLayout(context) {
+    internal val appContext: Context = context.applicationContext
     internal var nativeMap: MapLibreMap? = null
     val controller = MapController(this)
     val overlays = OverlayList(this)
