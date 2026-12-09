@@ -44,7 +44,6 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.ceil
 import org.json.JSONArray
-import org.osmdroid.events.MapEventsReceiver
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
