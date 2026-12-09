@@ -668,47 +668,6 @@ class MainActivity : Activity() {
             setBackgroundColor(surface)
             elevation = dp(20).toFloat()
         }
-        val cells = ArrayList<LinearLayout>()
-        val tabs = listOf("Anasayfa", "Yolculuk", "Favoriler", "Ödeme", "Hesabım")
-        val symbols = listOf("⌂", "▣", "♡", "₺", "●")
-        fun openTab(index: Int) {
-            cells.forEachIndexed { i, cell ->
-                val selected = i == index
-                cell.background = rounded(if (selected) Color.rgb(39, 55, 76) else Color.TRANSPARENT, 10)
-                (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
-                (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
-            }
-            when (index) {
-                0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
-                3 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("Tamam", null).show().also { stylePremiumDialog(it) }
-                2 -> {
-                    val prefs = getSharedPreferences("mersigo_favorites", MODE_PRIVATE)
-                    val saved = prefs.getStringSet("destinations", emptySet())?.toList()?.sorted().orEmpty()
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Favori adresler")
-                    if (saved.isEmpty()) dialog.setMessage("Henüz favori adresin yok.")
-                    else dialog.setItems(saved.toTypedArray()) { _, which ->
-                        val address = saved[which]
-                        settingDestinationProgrammatically = true
-                        destination.setText(address)
-                        settingDestinationProgrammatically = false
-                        searchDestinationAddresses(address)
-                    }
-                    dialog.setNeutralButton("Seçili adresi kaydet") { _, _ ->
-                        val address = destination.text.toString().trim()
-                        if (address.length >= 3) {
-                            prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
-                            Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
-                        } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
-                    }.setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
-                }
-                4 -> {
-                    val uid = FirebaseAuth.getInstance().currentUser?.uid
-                    val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
-                        .setNegativeButton("Gizlilik ve KVKK") { _, _ -> showKvkkInfo() }
-                        val tabs = listOf("Anasayfa", "Yolculuk", "Favoriler", "Ödeme", "Hesabım")
         fun openTab(index: Int) {
             when (index) {
                 0 -> {
@@ -753,7 +712,7 @@ class MainActivity : Activity() {
             }
         }
 
-        // Alt sekmeler kaldırıldı; beş ana bölüm sol üstteki tek menüde.
+        // Beş sekme artık yalnızca sol üstteki menüden açılır.
         val menuButton = TextView(this).apply {
             text = "☰"
             textSize = 25f
@@ -790,7 +749,62 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-addOnFailureListener { error ->
+    private fun showRideHistory() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid == null) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Yolculuk geçmişim")
+                .setMessage("Yolculuk geçmişini görmek için güvenli bağlantı hazırlanmalı.")
+                .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
+            return
+        }
+
+        rideStatusLabel.text = "Yolculuk geçmişi yükleniyor..."
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("customerId", uid)
+            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(30)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val rides = snapshot.documents
+                if (rides.isEmpty()) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Yolculuk geçmişim")
+                        .setMessage("Henüz kayıtlı bir yolculuğun yok.")
+                        .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
+                    return@addOnSuccessListener
+                }
+
+                val formatter = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR"))
+                val summaries = rides.map { ride ->
+                    val date = ride.getTimestamp("createdAt")?.toDate()?.let { formatter.format(it) } ?: "Tarih bilgisi yok"
+                    val status = when (ride.getString("status")) {
+                        "completed" -> "Tamamlandı"
+                        "cancelled" -> "İptal edildi"
+                        "pending", "requested" -> "Sürücü aranıyor"
+                        "accepted" -> "Sürücü kabul etti"
+                        "arrived" -> "Taksi ulaştı"
+                        "inProgress" -> "Devam ediyor"
+                        else -> "Durum bilinmiyor"
+                    }
+                    val destinationName = ride.getString("destination").orEmpty().ifBlank { "Varış adresi belirtilmemiş" }
+                    val fare = ride.getLong("estimatedFare")?.let { "$it TL (tahmini)" } ?: "Belirtilmemiş"
+                    "$date  •  $status\n$destinationName\nÜcret: $fare"
+                }.toTypedArray()
+
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Yolculuk geçmişim")
+                    .setItems(summaries) { _, which ->
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Yolculuk detayı")
+                            .setMessage(summaries[which])
+                            .setPositiveButton("Kapat", null)
+                            .show().also { stylePremiumDialog(it) }
+                    }
+                    .setPositiveButton("Kapat", null)
+                    .show().also { stylePremiumDialog(it) }
+            }
+            .addOnFailureListener { error ->
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Yolculuk geçmişi açılamadı")
                     .setMessage("Kayıtlar şu anda alınamadı. Bağlantını kontrol edip tekrar dene.\\n\\n" +
