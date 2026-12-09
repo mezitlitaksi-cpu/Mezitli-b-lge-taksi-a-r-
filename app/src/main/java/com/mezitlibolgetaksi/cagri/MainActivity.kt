@@ -801,7 +801,28 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     dialog.dismiss()
                     when (index) {
-                        0 -> showDriverAccountInfo()
+                        0 -> {
+                            val uid = driverUid
+                            if (uid == null) {
+                                AlertDialog.Builder(this@MainActivity).setTitle("Hesap bilgileri")
+                                    .setMessage("Sürücü hesabı henüz yüklenmedi.")
+                                    .setPositiveButton("KAPAT", null).show()
+                            } else {
+                                FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+                                    .addOnSuccessListener { profile ->
+                                        val name = profile.getString("displayName") ?: "Belirtilmedi"
+                                        val email = profile.getString("email") ?: FirebaseAuth.getInstance().currentUser?.email ?: "Belirtilmedi"
+                                        val plate = profile.getString("plateNumber") ?: profile.getString("plate") ?: "Belirtilmedi"
+                                        val approval = profile.getString("approvalStatus") ?: "Belirtilmedi"
+                                        AlertDialog.Builder(this@MainActivity).setTitle("Hesap bilgileri")
+                                            .setMessage("Ad soyad: $name\\nE-posta: $email\\nPlaka: $plate\\nOnay durumu: $approval")
+                                            .setPositiveButton("KAPAT", null).show()
+                                    }
+                                    .addOnFailureListener { error ->
+                                        firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
+                                    }
+                            }
+                        }
                         1 -> {
                             val version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "Bilinmiyor" } catch (_: Exception) { "Bilinmiyor" }
                             AlertDialog.Builder(this@MainActivity).setTitle("Uygulama bilgileri")
