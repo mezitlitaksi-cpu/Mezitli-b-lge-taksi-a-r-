@@ -661,13 +661,6 @@ class MainActivity : Activity() {
             dockScroll.requestLayout()
         }
 
-        val bottomBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(6), dp(5), dp(6))
-            setBackgroundColor(surface)
-            elevation = dp(20).toFloat()
-        }
         fun openTab(index: Int) {
             when (index) {
                 0 -> {
@@ -725,7 +718,7 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener {
                 val menuItems = arrayOf("⌂   Anasayfa", "▣   Yolculuk", "♡   Favoriler", "₺   Ödeme", "●   Hesabım", "Harita görünümü", "Dil seçimi")
-                android.app.AlertDialog.Builder(this)
+                android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("MERSİGO MENÜ")
                     .setItems(menuItems) { _, which ->
                         when (which) {
@@ -734,7 +727,7 @@ class MainActivity : Activity() {
                                 nightMapMode = !nightMapMode
                                 getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
                                 applyMapTheme()
-                                Toast.makeText(this, if (nightMapMode) "Koyu harita" else "Açık harita", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@MainActivity, if (nightMapMode) "Koyu harita" else "Açık harita", Toast.LENGTH_SHORT).show()
                             }
                             6 -> showLanguagePicker()
                         }
