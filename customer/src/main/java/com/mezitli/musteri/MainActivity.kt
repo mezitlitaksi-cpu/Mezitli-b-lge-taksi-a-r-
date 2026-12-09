@@ -1467,13 +1467,14 @@ class MainActivity : Activity() {
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
                 if (token.isBlank()) return@addOnSuccessListener
-                FirebaseFirestore.getInstance().collection("users").document(uid).set(
+                FirebaseFirestore.getInstance().collection("users").document(uid).update(
                     mapOf(
                         "fcmTokens" to FieldValue.arrayUnion(token),
                         "fcmTokenUpdatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    com.google.firebase.firestore.SetOptions.merge()
-                )
+                    )
+                ).addOnFailureListener { error ->
+                    android.util.Log.w("PassengerFCM", "FCM token update failed", error)
+                }
             }
     }
 
@@ -1481,7 +1482,6 @@ class MainActivity : Activity() {
         val auth = FirebaseAuth.getInstance()
         val existing = auth.currentUser
         if (existing != null) {
-            registerPassengerFcmToken(existing.uid)
             startPublicDriverMapListener()
             loadPassengerProfile(existing.uid)
             return
@@ -1489,7 +1489,6 @@ class MainActivity : Activity() {
         auth.signInAnonymously()
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
-                registerPassengerFcmToken(uid)
                 startPublicDriverMapListener()
                 loadPassengerProfile(uid)
             }
@@ -1504,6 +1503,7 @@ class MainActivity : Activity() {
                 val savedName = profile.getString("displayName")?.trim().orEmpty()
                 val savedPhone = profile.getString("phoneNumber")?.trim().orEmpty()
                 if (savedName.isNotBlank() && savedPhone.matches(Regex("^05\\d{9}$"))) {
+                    registerPassengerFcmToken(uid)
                     customerName = savedName
                     customerPhone = savedPhone
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
@@ -1598,6 +1598,7 @@ class MainActivity : Activity() {
                     profileRef.set(profileData + ("createdAt" to FieldValue.serverTimestamp()))
                 }
                 saveTask.addOnSuccessListener {
+                        registerPassengerFcmToken(uid)
                         customerName = enteredName
                         customerPhone = enteredPhone
                         rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
