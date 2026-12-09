@@ -440,7 +440,7 @@ class MainActivity : Activity() {
                         estimatedDistanceKm = null
                         estimatedDestination = null
                         taxiCallButton.visibility = View.GONE
-                    fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
+                        fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
                         mapView.invalidate()
                     }
                     searchDestinationAddresses(s?.toString().orEmpty())
@@ -731,6 +731,8 @@ class MainActivity : Activity() {
             setMargins(dp(12), dp(12), 0, 0)
         })
         setContentView(root)
+        // Alış noktası kartı gizli olduğundan, başlangıç konumunu ekran açılırken GPS'ten al.
+        getMyLocation()
     }
 
     private fun showRideHistory() {
