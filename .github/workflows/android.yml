@@ -90,9 +90,9 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v12.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v12.apk | grep -q "versionCode='11'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "versionCode='11'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='12'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
