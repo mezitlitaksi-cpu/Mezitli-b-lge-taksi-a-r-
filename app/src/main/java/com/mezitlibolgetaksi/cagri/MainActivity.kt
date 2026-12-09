@@ -2730,6 +2730,17 @@ class MainActivity : Activity() {
                     }
                 }
         }
+        val chatButton = Button(this).apply {
+            text = "YOLCUYA MESAJ GÖNDER"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(39, 91, 137), 12)
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideRef.id))
+            }
+        }
+        activeRideContainer.addView(chatButton, genislik(MATCH, dp(44), dp(5)))
         // Alış noktası ve varış navigasyonu ilgili kaydırma aşamasıyla açılır.
 
         when (status) {
