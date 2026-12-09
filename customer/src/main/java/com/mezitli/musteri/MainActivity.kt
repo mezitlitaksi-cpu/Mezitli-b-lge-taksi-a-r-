@@ -233,73 +233,7 @@ class MainActivity : Activity() {
         })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(11), dp(15), dp(11))
-            background = rounded(surface, 20)
-            elevation = dp(8).toFloat()
-        }
-        val appLogo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_mersin_yolcu)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Mersigo Yolcu uygulama logosu"
-        }
-        topBar.addView(appLogo, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
-            rightMargin = dp(10)
-        })
-        val brandText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-        }
-        brandText.addView(label("MERSİGO", 20f, accent, true).apply {
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            letterSpacing = .08f
-        })
-        brandText.addView(label("YOLCU", 9f, Color.rgb(220, 232, 247), true).apply {
-            letterSpacing = .16f
-            setPadding(0, dp(2), 0, 0)
-        })
-        topBar.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
-        val mapThemeButton = Button(this).apply {
-            text = if (nightMapMode) "☀" else "☾"
-            textSize = 17f
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(239, 244, 244), 13)
-            setOnClickListener {
-                nightMapMode = !nightMapMode
-                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
-                applyMapTheme()
-                text = if (nightMapMode) "☀" else "☾"
-            }
-        }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(5) })
-        topBar.addView(Button(this).apply {
-            text = currentLanguage.uppercase(Locale.ROOT)
-            textSize = 9f
-            isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(239, 244, 244), 13)
-            setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(44), dp(42)).apply { rightMargin = dp(5) })
-        topBar.addView(label("7/24", 11f, accent, true).apply {
-            gravity = Gravity.CENTER
-            background = rounded(Color.rgb(39, 67, 101), 13)
-        }, LinearLayout.LayoutParams(dp(52), dp(38)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(6), dp(9), dp(6), 0)
-        })
-
-        val areaChip = label("●  MERSİN VE ÇEVRESİ", 10f, ink, true).apply {
-            setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = rounded(surface, 16)
-            elevation = dp(5).toFloat()
-        }
-        root.addView(areaChip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(104)
-        })
-
+        // Sade harita ekranı: eski geniş marka kartı ve alan etiketi kaldırıldı.
         val locateButton = TextView(this).apply {
             text = "⌖"
             textSize = 27f
@@ -710,7 +644,7 @@ class MainActivity : Activity() {
             addView(dock)
         }
         root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, dp(78))
+            setMargins(0, 0, 0, dp(12))
         })
 
         // Panel yalnızca küçük tutma alanına dokunularak açılıp kapanır.
@@ -774,6 +708,41 @@ class MainActivity : Activity() {
                     val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
                     val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
                         .setNegativeButton("Gizlilik ve KVKK") { _, _ -> showKvkkInfo() }
+                        val tabs = listOf("Anasayfa", "Yolculuk", "Favoriler", "Ödeme", "Hesabım")
+        fun openTab(index: Int) {
+            when (index) {
+                0 -> {
+                    dockScroll.smoothScrollTo(0, 0)
+                    Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
+                }
+                3 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
+                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
+                    .setPositiveButton("Tamam", null).show().also { stylePremiumDialog(it) }
+                2 -> {
+                    val prefs = getSharedPreferences("mersigo_favorites", MODE_PRIVATE)
+                    val saved = prefs.getStringSet("destinations", emptySet())?.toList()?.sorted().orEmpty()
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Favori adresler")
+                    if (saved.isEmpty()) dialog.setMessage("Henüz favori adresin yok.")
+                    else dialog.setItems(saved.toTypedArray()) { _, which ->
+                        val address = saved[which]
+                        settingDestinationProgrammatically = true
+                        destination.setText(address)
+                        settingDestinationProgrammatically = false
+                        searchDestinationAddresses(address)
+                    }
+                    dialog.setNeutralButton("Seçili adresi kaydet") { _, _ ->
+                        val address = destination.text.toString().trim()
+                        if (address.length >= 3) {
+                            prefs.edit().putStringSet("destinations", (saved + address).toSet()).apply()
+                            Toast.makeText(this, "Favorilere eklendi.", Toast.LENGTH_SHORT).show()
+                        } else Toast.makeText(this, "Önce varış adresi seç.", Toast.LENGTH_SHORT).show()
+                    }.setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
+                }
+                4 -> {
+                    val uid = FirebaseAuth.getInstance().currentUser?.uid
+                    val message = "Ad Soyad: ${customerName.ifBlank { "Henüz girilmedi" }}\nTelefon: ${customerPhone.ifBlank { "Henüz girilmedi" }}"
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Hesabım").setMessage(message)
+                        .setNegativeButton("Gizlilik ve KVKK") { _, _ -> showKvkkInfo() }
                         .setPositiveButton("Kapat", null)
                     if (uid != null) dialog.setNeutralButton("Bilgileri düzenle") { _, _ ->
                         showPassengerRegistration(uid, customerName, customerPhone)
@@ -783,94 +752,45 @@ class MainActivity : Activity() {
                 1 -> showRideHistory()
             }
         }
-        tabs.forEachIndexed { index, title ->
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(2), dp(3), dp(2), dp(3))
-                isClickable = true
-                isFocusable = true
+
+        // Alt sekmeler kaldırıldı; beş ana bölüm sol üstteki tek menüde.
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            background = rounded(surface, 16)
+            elevation = dp(9).toFloat()
+            contentDescription = "Ana menüyü aç"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val menuItems = arrayOf("⌂   Anasayfa", "▣   Yolculuk", "♡   Favoriler", "₺   Ödeme", "●   Hesabım", "Harita görünümü", "Dil seçimi")
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("MERSİGO MENÜ")
+                    .setItems(menuItems) { _, which ->
+                        when (which) {
+                            in 0..4 -> openTab(which)
+                            5 -> {
+                                nightMapMode = !nightMapMode
+                                getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
+                                applyMapTheme()
+                                Toast.makeText(this, if (nightMapMode) "Koyu harita" else "Açık harita", Toast.LENGTH_SHORT).show()
+                            }
+                            6 -> showLanguagePicker()
+                        }
+                    }
+                    .setNegativeButton("Kapat", null)
+                    .show().also { stylePremiumDialog(it) }
             }
-            cell.addView(TextView(this).apply {
-                text = symbols[index]
-                textSize = 30f
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                gravity = Gravity.CENTER
-                setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(35)))
-            cell.addView(TextView(this).apply {
-                text = title
-                textSize = 13f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                gravity = Gravity.CENTER
-                maxLines = 1
-                includeFontPadding = false
-                setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(25)))
-            cell.setOnClickListener { openTab(index) }
-            cells.add(cell)
-            bottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
+        root.addView(menuButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(12), dp(12), 0, 0)
+        })
         setContentView(root)
     }
 
-    private fun showRideHistory() {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
-        if (uid == null) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Yolculuk geçmişim")
-                .setMessage("Yolculuk geçmişini görmek için güvenli bağlantı hazırlanmalı.")
-                .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
-            return
-        }
-
-        rideStatusLabel.text = "Yolculuk geçmişi yükleniyor..."
-        FirebaseFirestore.getInstance().collection("rideRequests")
-            .whereEqualTo("customerId", uid)
-            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-            .limit(30)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val rides = snapshot.documents
-                if (rides.isEmpty()) {
-                    android.app.AlertDialog.Builder(this)
-                        .setTitle("Yolculuk geçmişim")
-                        .setMessage("Henüz kayıtlı bir yolculuğun yok.")
-                        .setPositiveButton("Kapat", null).show().also { stylePremiumDialog(it) }
-                    return@addOnSuccessListener
-                }
-
-                val formatter = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR"))
-                val summaries = rides.map { ride ->
-                    val date = ride.getTimestamp("createdAt")?.toDate()?.let { formatter.format(it) } ?: "Tarih bilgisi yok"
-                    val status = when (ride.getString("status")) {
-                        "completed" -> "Tamamlandı"
-                        "cancelled" -> "İptal edildi"
-                        "pending", "requested" -> "Sürücü aranıyor"
-                        "accepted" -> "Sürücü kabul etti"
-                        "arrived" -> "Taksi ulaştı"
-                        "inProgress" -> "Devam ediyor"
-                        else -> "Durum bilinmiyor"
-                    }
-                    val destinationName = ride.getString("destination").orEmpty().ifBlank { "Varış adresi belirtilmemiş" }
-                    val fare = ride.getLong("estimatedFare")?.let { "$it TL (tahmini)" } ?: "Belirtilmemiş"
-                    "$date  •  $status\n$destinationName\nÜcret: $fare"
-                }.toTypedArray()
-
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("Yolculuk geçmişim")
-                    .setItems(summaries) { _, which ->
-                        android.app.AlertDialog.Builder(this)
-                            .setTitle("Yolculuk detayı")
-                            .setMessage(summaries[which])
-                            .setPositiveButton("Kapat", null)
-                            .show().also { stylePremiumDialog(it) }
-                    }
-                    .setPositiveButton("Kapat", null)
-                    .show().also { stylePremiumDialog(it) }
-            }
-            .addOnFailureListener { error ->
+addOnFailureListener { error ->
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Yolculuk geçmişi açılamadı")
                     .setMessage("Kayıtlar şu anda alınamadı. Bağlantını kontrol edip tekrar dene.\\n\\n" +
