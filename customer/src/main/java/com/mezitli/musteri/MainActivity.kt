@@ -44,18 +44,7 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.ceil
 import org.json.JSONArray
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.views.overlay.Overlay
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -202,7 +191,6 @@ class MainActivity : Activity() {
     // Fresh map-first rider experience: bright, minimal and teal-accented.
     // New Yandex Go-inspired rider home: map-first, compact top controls and a focused booking dock.
     private fun buildScreen() {
-        Configuration.getInstance().userAgentValue = packageName
         val accent = Color.rgb(255, 196, 45)
         val ink = Color.WHITE
         val secondary = Color.rgb(220, 232, 247)
