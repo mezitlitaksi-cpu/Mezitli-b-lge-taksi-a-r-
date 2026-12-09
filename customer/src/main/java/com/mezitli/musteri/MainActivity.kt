@@ -2247,6 +2247,8 @@ class MainActivity : Activity() {
         driverMarker = null
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
+        routeLineHalo?.let { mapView.overlays.remove(it) }
+        routeLineHalo = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
         driverApproachRouteLine = null
         approachRouteRequestId++
