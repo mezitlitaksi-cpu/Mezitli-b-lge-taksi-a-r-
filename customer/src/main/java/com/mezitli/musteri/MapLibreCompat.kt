@@ -1,4 +1,4 @@
-package com.mezitli.musteri
+package com.mersigo.yolcu
 
 import android.content.Context
 import android.graphics.Bitmap
