@@ -129,6 +129,7 @@ class MainActivity : Activity() {
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
+    private var pendingSafetyAnnouncementRideId: String? = null
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
@@ -202,6 +203,31 @@ class MainActivity : Activity() {
             }
             navigationVoiceReady = status == TextToSpeech.SUCCESS &&
                 (navigationTts?.setLanguage(ttsLocale) ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
+            if (navigationVoiceReady) {
+                navigationTts?.let { tts ->
+                    // Prefer an explicitly identified male voice when the installed Turkish voice pack offers one.
+                    val maleVoice = tts.voices
+                        ?.filter { it.locale.language == ttsLocale.language }
+                        ?.filter {
+                            val voiceName = it.name.lowercase(Locale.ROOT)
+                            voiceName.contains("male") || voiceName.contains("erkek") ||
+                                voiceName.contains("masculine")
+                        }
+                        ?.maxByOrNull { it.quality }
+                    if (maleVoice != null) tts.voice = maleVoice
+                    tts.setSpeechRate(0.90f)
+                    tts.setPitch(0.86f)
+                }
+                if (pendingSafetyAnnouncementRideId != null) {
+                    navigationTts?.speak(
+                        "Can güvenliğiniz için emniyet kemerinizi takınız.",
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "ride_safety_" + pendingSafetyAnnouncementRideId
+                    )
+                    pendingSafetyAnnouncementRideId = null
+                }
+            }
         }
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
@@ -2432,6 +2458,25 @@ class MainActivity : Activity() {
         navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
     }
 
+    private fun announceRideSafetyOnce(rideId: String) {
+        if (rideId.isBlank()) return
+        val prefs = getSharedPreferences("navigation_voice", MODE_PRIVATE)
+        val key = "safety_announced_$rideId"
+        if (prefs.getBoolean(key, false)) return
+        // Persist before speaking so repeated Firestore snapshots cannot repeat the warning.
+        prefs.edit().putBoolean(key, true).apply()
+        if (navigationVoiceReady) {
+            navigationTts?.speak(
+                "Can güvenliğiniz için emniyet kemerinizi takınız.",
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "ride_safety_$rideId"
+            )
+        } else {
+            pendingSafetyAnnouncementRideId = rideId
+        }
+    }
+
     private fun clearNavigationVoice() {
         navigationInstructions.clear()
         navigationTts?.stop()
@@ -3062,6 +3107,7 @@ class MainActivity : Activity() {
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
         val status = snapshot.getString("status") ?: return
+        if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
         rideDistanceTrackingActive = status == "inProgress"
         if (!rideDistanceTrackingActive) lastRideDistanceFix = null
