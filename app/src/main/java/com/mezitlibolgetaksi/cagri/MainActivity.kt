@@ -713,7 +713,7 @@ class MainActivity : Activity() {
             elevation = dp(22).toFloat()
         }
         val driverTabCells = ArrayList<LinearLayout>()
-        val driverTabTitles = listOf("Ana Sayfa", "Ücret", "Favoriler", "Hesap", "Yolculuk")
+        val driverTabTitles = listOf("Ana Sayfa", "Kazanç", "Favoriler", "Hesap", "Yolculuk")
         val driverTabSymbols = listOf("⌂", "₺", "♡", "●", "▣")
         fun openDriverTab(index: Int) {
             driverTabCells.forEachIndexed { i, cell ->
@@ -728,11 +728,7 @@ class MainActivity : Activity() {
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
-                1 -> AlertDialog.Builder(this)
-                    .setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("TAMAM", null)
-                    .show().also { stylePremiumDialog(it) }
+                1 -> driverUid?.let { showDailyEarningsHistory(it) }
                 2 -> {
                     val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
                     val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
