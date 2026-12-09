@@ -223,72 +223,112 @@ class MainActivity : Activity() {
         })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
-        val topBar = LinearLayout(this).apply {
+        // Harita üstü sade görünüm: tüm üst araçlar sol üst menüye taşındı.
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(surface, 16)
+            elevation = dp(9).toFloat()
+            contentDescription = "Menüyü aç"
+        }
+        root.addView(menuButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(12), dp(12), 0, 0)
+        })
+
+        val menuPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = rounded(surface, 22)
+            elevation = dp(16).toFloat()
+            visibility = View.GONE
+        }
+        val menuHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(11), dp(15), dp(11))
-            background = rounded(surface, 20)
-            elevation = dp(8).toFloat()
         }
         val appLogo = ImageView(this).apply {
             setImageResource(R.drawable.ic_mersin_yolcu)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Mersigo Yolcu uygulama logosu"
+            contentDescription = "Mersigo Yolcu logosu"
         }
-        topBar.addView(appLogo, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
-            rightMargin = dp(10)
-        })
-        val brandText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-        }
-        brandText.addView(label("MERSİGO", 20f, accent, true).apply {
+        menuHeader.addView(appLogo, LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(10) })
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandText.addView(label("MERSİGO", 18f, accent, true).apply {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .08f
         })
-        brandText.addView(label("YOLCU", 9f, Color.rgb(220, 232, 247), true).apply {
-            letterSpacing = .16f
-            setPadding(0, dp(2), 0, 0)
+        brandText.addView(label("YOLCU", 9f, secondary, true).apply { letterSpacing = .16f })
+        menuHeader.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        menuHeader.addView(TextView(this).apply {
+            text = "×"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(secondary)
+            setOnClickListener { menuPanel.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(dp(34), dp(42)))
+        menuPanel.addView(menuHeader)
+
+        menuPanel.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(55, 72, 94))
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(12); bottomMargin = dp(10)
         })
-        topBar.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
-        val mapThemeButton = Button(this).apply {
-            text = if (nightMapMode) "☀" else "☾"
-            textSize = 17f
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(239, 244, 244), 13)
+
+        val menuThemeButton = TextView(this).apply {
+            text = if (nightMapMode) "☀  Gündüz haritası" else "☾  Gece haritası"
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(ink)
+            setPadding(dp(10), dp(13), dp(10), dp(13))
+            background = rounded(field, 13)
             setOnClickListener {
                 nightMapMode = !nightMapMode
                 getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
                 applyMapTheme()
-                text = if (nightMapMode) "☀" else "☾"
+                text = if (nightMapMode) "☀  Gündüz haritası" else "☾  Gece haritası"
             }
         }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(5) })
-        topBar.addView(Button(this).apply {
-            text = currentLanguage.uppercase(Locale.ROOT)
-            textSize = 9f
-            isAllCaps = false
-            setTextColor(ink)
-            background = rounded(Color.rgb(239, 244, 244), 13)
-            setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(44), dp(42)).apply { rightMargin = dp(5) })
-        topBar.addView(label("7/24", 11f, accent, true).apply {
-            gravity = Gravity.CENTER
-            background = rounded(Color.rgb(39, 67, 101), 13)
-        }, LinearLayout.LayoutParams(dp(52), dp(38)))
-        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(6), dp(9), dp(6), 0)
-        })
+        menuPanel.addView(menuThemeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
 
-        val areaChip = label("●  MERSİN VE ÇEVRESİ", 10f, ink, true).apply {
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(surface, 16)
-            elevation = dp(5).toFloat()
-        }
-        root.addView(areaChip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(104)
+        menuPanel.addView(TextView(this).apply {
+            text = "文   Dil seçimi   ·   ${currentLanguage.uppercase(Locale.ROOT)}"
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(ink)
+            setPadding(dp(10), dp(13), dp(10), dp(13))
+            background = rounded(field, 13)
+            setOnClickListener {
+                menuPanel.visibility = View.GONE
+                showLanguagePicker()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+
+        menuPanel.addView(TextView(this).apply {
+            text = "◷   7/24 hizmet"
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(accent)
+            setPadding(dp(10), dp(13), dp(10), dp(13))
+            background = rounded(field, 13)
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+
+        menuPanel.addView(TextView(this).apply {
+            text = "●   Mersin ve çevresi"
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(ink)
+            setPadding(dp(10), dp(13), dp(10), dp(13))
+            background = rounded(field, 13)
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+
+        root.addView(menuPanel, FrameLayout.LayoutParams(dp(286), -2, Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(12), dp(72), 0, 0)
         })
+        menuButton.setOnClickListener {
+            menuPanel.visibility = if (menuPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
 
         val locateButton = TextView(this).apply {
             text = "⌖"
