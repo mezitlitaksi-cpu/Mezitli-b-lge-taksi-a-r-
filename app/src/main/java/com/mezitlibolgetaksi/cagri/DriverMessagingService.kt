@@ -11,6 +11,9 @@ import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
@@ -30,7 +33,7 @@ class DriverMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
 
         // FirebaseMessagingService bu metodu kendi arka plan iş parçacığında çalıştırır.
-        // Firestore kontrollerini tamamlamadan geri dönme; aksi halde servis erken bitebilir.
+        // Bildirim, gecikmeden kullanıcıya gösterilir; çağrı kabul ekranı güncel durumu ayrıca doğrular.
         try {
             handleIncomingMessage(message)
         } catch (_: Exception) {
