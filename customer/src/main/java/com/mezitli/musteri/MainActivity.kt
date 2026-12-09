@@ -96,6 +96,7 @@ class MainActivity : Activity() {
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
     private lateinit var driverInfoCard: LinearLayout
+    private lateinit var chatButton: Button
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
@@ -625,6 +626,25 @@ class MainActivity : Activity() {
         driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
         dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(9)
+        })
+        chatButton = Button(this).apply {
+            text = "SÜRÜCÜYE MESAJ GÖNDER"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(39, 91, 137), 12)
+            visibility = View.GONE
+            setOnClickListener {
+                val rideId = currentRideId
+                if (rideId.isNullOrBlank()) {
+                    rideStatusLabel.text = "Aktif yolculuk bulunamadı."
+                } else {
+                    startActivity(Intent(this@MainActivity, ChatActivity::class.java).putExtra("rideId", rideId))
+                }
+            }
+        }
+        dock.addView(chatButton, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            topMargin = dp(7)
         })
         cancelRideButton = Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
@@ -1381,12 +1401,26 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun registerPassengerFcmToken(uid: String) {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (token.isBlank()) return@addOnSuccessListener
+                FirebaseFirestore.getInstance().collection("users").document(uid).update(
+                    mapOf(
+                        "fcmTokens" to FieldValue.arrayUnion(token),
+                        "fcmTokenUpdatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+    }
+
     private fun loadPassengerProfile(uid: String) {
         FirebaseFirestore.getInstance().collection("users").document(uid).get()
             .addOnSuccessListener { profile ->
                 val savedName = profile.getString("displayName")?.trim().orEmpty()
                 val savedPhone = profile.getString("phoneNumber")?.trim().orEmpty()
                 if (savedName.isNotBlank() && savedPhone.matches(Regex("^05\\d{9}$"))) {
+                    registerPassengerFcmToken(uid)
                     customerName = savedName
                     customerPhone = savedPhone
                     rideStatusLabel.text = "Merhaba $savedName • Taksi çağırabilirsin"
@@ -1477,6 +1511,7 @@ class MainActivity : Activity() {
                     }
                 }
                     .addOnSuccessListener {
+                        registerPassengerFcmToken(uid)
                         customerName = enteredName
                         customerPhone = enteredPhone
                         rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
@@ -1789,16 +1824,19 @@ class MainActivity : Activity() {
                     when (rideStatus) {
                         "pending" -> {
                             driverInfoCard.visibility = View.GONE
+                            chatButton.visibility = View.GONE
                             rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "accepted" -> {
                             driverInfoCard.visibility = View.VISIBLE
+                            chatButton.visibility = View.VISIBLE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "arrived" -> {
                             driverInfoCard.visibility = View.VISIBLE
+                            chatButton.visibility = View.VISIBLE
                             if (lastDriverArrivalNotifiedId != snapshot.id) {
                                 lastDriverArrivalNotifiedId = snapshot.id
                                 showDriverArrivedNotification(snapshot.id)
@@ -1808,6 +1846,7 @@ class MainActivity : Activity() {
                         }
                         "inProgress" -> {
                             driverInfoCard.visibility = View.VISIBLE
+                            chatButton.visibility = View.VISIBLE
                             rideStatusLabel.text = "Yolculuğun başladı."
                             cancelRideButton.visibility = View.VISIBLE
                         }
@@ -2059,6 +2098,7 @@ class MainActivity : Activity() {
 
     private fun clearCancelledRideUi(message: String) {
         driverInfoCard.visibility = View.GONE
+        if (::chatButton.isInitialized) chatButton.visibility = View.GONE
         currentRideId = null
         currentRideStatus = null
         selectedDriverId = null
