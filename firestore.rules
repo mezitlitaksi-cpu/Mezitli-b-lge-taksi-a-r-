@@ -99,7 +99,8 @@ service cloud.firestore {
           "stop2", "stop2Location", "currentStopIndex", "targetDriverId"
         ])
         && request.resource.data.targetDriverId is string
-        && driverApproved(request.resource.data.targetDriverId)
+        && exists(/databases/$(database)/documents/drivers/$(request.resource.data.targetDriverId))
+        && get(/databases/$(database)/documents/drivers/$(request.resource.data.targetDriverId)).data.approvalStatus == "approved"
         && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt is timestamp
