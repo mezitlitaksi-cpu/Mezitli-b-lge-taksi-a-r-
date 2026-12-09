@@ -253,7 +253,13 @@ class MainActivity : Activity() {
             setBackgroundColor(mapBackdrop)
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
-        nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
+        val mapThemePrefs = getSharedPreferences("map_theme", MODE_PRIVATE)
+        if (!mapThemePrefs.getBoolean("mersigo_dark_map_v1", false)) {
+            nightMapMode = true
+            mapThemePrefs.edit().putBoolean("night", true).putBoolean("mersigo_dark_map_v1", true).apply()
+        } else {
+            nightMapMode = mapThemePrefs.getBoolean("night", true)
+        }
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
@@ -265,7 +271,7 @@ class MainActivity : Activity() {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
         mapView?.overlays?.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(125, 7, 15, 29) }
+            private val shade = Paint().apply { color = Color.argb(155, 5, 13, 27) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
