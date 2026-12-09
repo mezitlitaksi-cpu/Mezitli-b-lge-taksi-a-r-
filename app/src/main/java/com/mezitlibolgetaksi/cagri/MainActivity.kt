@@ -488,19 +488,41 @@ class MainActivity : Activity() {
         val dockHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(2))
         }
         val handle = View(this).apply { background = rounded(Color.rgb(75, 91, 112), 4) }
-        dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+        dockHeader.addView(handle, LinearLayout.LayoutParams(dp(30), dp(4)).apply {
             rightMargin = dp(10)
         })
-        dockHeader.addView(text("Yolculuk talepleri", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        dockHeader.addView(text("CANLI", 9f, accent, true).apply {
-            setPadding(dp(9), dp(6), dp(9), dp(6))
-            background = rounded(pale, 10)
+        val dockTitleColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        dockTitleColumn.addView(text("SÜRÜCÜ KONTROL MERKEZİ", 8f, accent, true).apply {
+            letterSpacing = .12f
+            includeFontPadding = false
+        })
+        dockTitleColumn.addView(text("Yolculuklar", 20f, ink, true).apply {
+            setPadding(0, dp(2), 0, 0)
+            includeFontPadding = false
+        })
+        dockHeader.addView(dockTitleColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = rounded(Color.rgb(29, 69, 62), 12)
+            addView(View(this@MainActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(yesil)
+                }
+            }, LinearLayout.LayoutParams(dp(7), dp(7)).apply { rightMargin = dp(6) })
+            addView(text("CANLI", 9f, Color.rgb(126, 239, 184), true))
         })
         dock.addView(dockHeader)
-        val dockSubtitle = text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
-            setPadding(0, dp(5), 0, dp(10))
+        val dockSubtitle = text("Yeni çağrıları takip et, aktif yolculuğunu buradan yönet.", 11f, secondary).apply {
+            setPadding(0, dp(7), 0, dp(12))
         }
         dock.addView(dockSubtitle)
         rideFocusDockHeader = dockHeader
@@ -514,16 +536,16 @@ class MainActivity : Activity() {
             background = rounded(field, 15)
         }
         val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, secondary, true))
-        completedRideCountValue = text("0", 22f, ink, true)
+        countColumn.addView(text("TAMAMLANAN YOLCULUK", 8f, secondary, true).apply { letterSpacing = .06f })
+        completedRideCountValue = text("0", 25f, ink, true)
         countColumn.addView(completedRideCountValue)
         summaryCard.addView(countColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val fareColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
         }
-        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, secondary, true))
-        completedRideFareValue = text("0 TL", 22f, yesil, true)
+        fareColumn.addView(text("TOPLAM KAZANÇ", 8f, secondary, true).apply { letterSpacing = .06f })
+        completedRideFareValue = text("0 TL", 25f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
         rideFocusSummaryCard = summaryCard
@@ -697,8 +719,7 @@ class MainActivity : Activity() {
         }
         rideFocusBottomBar = driverBottomBar
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
-        setContentView(root)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+        setContentView(root)        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("Sürücü baloncuğu")
                 .setMessage("Sürücü uygulamasını diğer uygulamaların üzerinde küçük bir baloncuk olarak göstermek için izin verin.")
@@ -1397,8 +1418,7 @@ class MainActivity : Activity() {
         val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
         val toneType = if (isOnline) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK
         tone.startTone(toneType, 190)
-        Handler(Looper.getMainLooper()).postDelayed({
-            tone.release()
+        Handler(Looper.getMainLooper()).postDelayed({            tone.release()
         }, 300L)
     }
 
@@ -2097,8 +2117,7 @@ class MainActivity : Activity() {
                     mapView?.invalidate()
                     stopIncomingRideRingtone()
                     return@addSnapshotListener
-                }
-                ridesContainer.removeAllViews()
+                }                ridesContainer.removeAllViews()
                 // Show all still-pending requests while this approved driver is online.
                 // Do not require the request to be newer than the driver's online session:
                 // that hid valid passenger calls created just before the driver connected.
@@ -2797,8 +2816,7 @@ class MainActivity : Activity() {
                             val stopDistance = FloatArray(1)
                             Location.distanceBetween(driverFix.latitude, driverFix.longitude, stopLat, stopLon, stopDistance)
                             if (stopDistance[0] > 100f) {
-                                firebaseStatus.text = "Durağa henüz 100 metre içinde değilsin. Kalan: ${stopDistance[0].toInt()} m"
-                                return@setOnClickListener
+                                firebaseStatus.text = "Durağa henüz 100 metre içinde değilsin. Kalan: ${stopDistance[0].toInt()} m"                                return@setOnClickListener
                             }
                             isEnabled = false
                             rideRef.update("currentStopIndex", currentStopIndex + 1)
