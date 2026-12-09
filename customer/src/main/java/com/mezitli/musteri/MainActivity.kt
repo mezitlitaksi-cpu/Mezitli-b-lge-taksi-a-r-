@@ -18,6 +18,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Point
+import android.animation.ValueAnimator
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
@@ -129,22 +131,29 @@ class MainActivity : Activity() {
     private var lastApproachRouteRequestAt = 0L
     private var approachRouteRequestId = 0
     private var nightMapMode = false
+    private var directionPulsePhase = 0f
+    private var directionPulseAnimator: ValueAnimator? = null
 
     override fun onResume() {
         super.onResume()
         if (::mapView.isInitialized) mapView.onResume()
         if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
+        startDirectionPulse()
         startPublicDriverMapListener()
     }
 
     override fun onPause() {
         stopPublicDriverMapListener()
+        directionPulseAnimator?.cancel()
+        directionPulseAnimator = null
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        directionPulseAnimator?.cancel()
+        directionPulseAnimator = null
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         rideListener?.remove()
@@ -208,7 +217,24 @@ class MainActivity : Activity() {
         }
         applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
-        locationOverlay.setDirectionArrow(createRedDirectionArrow(), createRedDirectionArrow())
+        locationOverlay.setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
+        mapView.overlays.add(object : Overlay() {
+            private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+            }
+            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+                if (shadow) return
+                val current = locationOverlay.myLocation ?: return
+                val screen = Point()
+                map.projection.toPixels(current, screen)
+                val phase = directionPulsePhase
+                pulsePaint.color = Color.argb(((1f - phase) * 155f).toInt(), 35, 145, 255)
+                val radius = dp(7) + phase * dp(9)
+                canvas.drawCircle(screen.x.toFloat(), screen.y.toFloat(), radius, pulsePaint)
+            }
+        })
+        startDirectionPulse()
         mapView.overlays.add(0, object : Overlay() {
             private val shade = Paint().apply { color = Color.argb(155, 5, 13, 27) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
@@ -2234,7 +2260,7 @@ class MainActivity : Activity() {
                     }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(25, 118, 255)
+                        outlinePaint.color = Color.rgb(255, 190, 45)
                         outlinePaint.strokeWidth = dp(6).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
@@ -2264,7 +2290,7 @@ class MainActivity : Activity() {
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
             newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            newMarker.icon = BitmapDrawable(resources, createRedDirectionArrow())
+            newMarker.icon = BitmapDrawable(resources, createBlueDirectionArrow())
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
@@ -2344,7 +2370,7 @@ class MainActivity : Activity() {
                     driverApproachRouteLine?.let { mapView.overlays.remove(it) }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(25, 118, 255)
+                        outlinePaint.color = Color.rgb(255, 190, 45)
                         outlinePaint.strokeWidth = dp(7).toFloat()
                         outlinePaint.isAntiAlias = true
                     }
@@ -2356,15 +2382,14 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // High-contrast red navigation arrow, clearly visible on the light OSM map.
-    private fun createRedDirectionArrow(): Bitmap {
-        val size = dp(60)
+    // Small blue navigation arrow; its location halo pulses on the map.
+    private fun createBlueDirectionArrow(): Bitmap {
+        val size = dp(30)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = size / 48f
         canvas.save()
         canvas.scale(scale, scale)
-
         val arrow = Path().apply {
             moveTo(24f, 3f)
             lineTo(43f, 43f)
@@ -2379,13 +2404,26 @@ class MainActivity : Activity() {
             strokeJoin = Paint.Join.ROUND
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(220, 38, 38)
+            color = Color.rgb(35, 145, 255)
             style = Paint.Style.FILL
         }
         canvas.drawPath(arrow, outline)
         canvas.drawPath(arrow, fill)
         canvas.restore()
         return bitmap
+    }
+
+    private fun startDirectionPulse() {
+        if (directionPulseAnimator?.isRunning == true || !::mapView.isInitialized) return
+        directionPulseAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100L
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener {
+                directionPulsePhase = it.animatedValue as Float
+                mapView.invalidate()
+            }
+            start()
+        }
     }
 
     private fun hasLocationPermission(): Boolean =
