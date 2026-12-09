@@ -11,13 +11,8 @@ import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.google.android.gms.tasks.Tasks
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import java.util.concurrent.TimeUnit
 
 class DriverMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -48,22 +43,9 @@ class DriverMessagingService : FirebaseMessagingService() {
     private fun handleIncomingMessage(message: RemoteMessage) {
         val rideId = message.data["rideId"] ?: return
         val manager = getSystemService(NotificationManager::class.java)
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: run {
-            manager.cancel(rideId.hashCode())
-            return
-        }
 
-        val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
-
-        // FCM, sürücü çevrimdışına geçtikten sonra ulaşmış olabilir.
-        val driver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
-        if (!driver.exists() ||
-            driver.getBoolean("isOnline") != true ||
-            driver.getString("approvalStatus") != "approved") {
-            manager.cancel(rideId.hashCode())
-            return
-        }
-
+        // Sunucu çağrıları yalnızca çevrimiçi ve onaylı sürücülere yönlendirir.
+        // FCM'nin kısa çalışma süresini tüketmemek için bildirim önce gösterilir.
         if (message.data["action"] == "cancelRide") {
             manager.cancel(rideId.hashCode())
             showRideNotification(
@@ -75,27 +57,9 @@ class DriverMessagingService : FirebaseMessagingService() {
             return
         }
 
-        // Bildirimi göstermeden önce çağrının hâlâ beklemede olduğunu doğrula.
-        val ride = Tasks.await(
-            FirebaseFirestore.getInstance().collection("rideRequests").document(rideId).get(),
-            4,
-            TimeUnit.SECONDS
-        )
-        if (!ride.exists() || ride.getString("status") != "pending") {
-            manager.cancel(rideId.hashCode())
-            return
-        }
-
-        // Son kontrolde sürücünün çevrimiçi ve onaylı kalmış olması gerekir.
-        val latestDriver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
-        if (latestDriver.getBoolean("isOnline") == true &&
-            latestDriver.getString("approvalStatus") == "approved") {
-            val title = message.data["title"] ?: "Yeni taksi çağrısı"
-            val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
-            showRideNotification(title, body, rideId)
-        } else {
-            manager.cancel(rideId.hashCode())
-        }
+        val title = message.data["title"] ?: "Yeni taksi çağrısı"
+        val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
+        showRideNotification(title, body, rideId)
     }
 
     private fun showRideNotification(title: String, body: String, rideId: String?, isIncomingRide: Boolean = true) {
@@ -113,9 +77,9 @@ class DriverMessagingService : FirebaseMessagingService() {
             manager.createNotificationChannel(NotificationChannel(
                 CHANNEL_ID, "Yeni müşteri çağrıları", NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Yeni taksi çağrıları için sesli ve titreşimli bildirim"
+                description = "Yeni taksi çağrıları için yumuşak sesli ve kısa titreşimli bildirim"
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
+                vibrationPattern = longArrayOf(0, 180, 90, 180)
                 setSound(sound, attrs)
             })
         }
@@ -149,6 +113,6 @@ class DriverMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "mersigo_fullscreen_ride_alerts_v5"
+        private const val CHANNEL_ID = "mersigo_ride_alerts_v6"
     }
 }
