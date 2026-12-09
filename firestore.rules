@@ -55,6 +55,27 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /drivers/{uid}/dailyEarnings/{dayId} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if driverApproved(uid)
+        && request.resource.data.keys().hasOnly([
+          "driverId", "businessDate", "startAt", "endAt",
+          "completedRideCount", "totalEarnings", "updatedAt"
+        ])
+        && request.resource.data.driverId == uid
+        && request.resource.data.businessDate == dayId
+        && dayId.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        && request.resource.data.startAt is timestamp
+        && request.resource.data.endAt is timestamp
+        && request.resource.data.endAt > request.resource.data.startAt
+        && request.resource.data.completedRideCount is int
+        && request.resource.data.completedRideCount >= 1
+        && request.resource.data.totalEarnings is int
+        && request.resource.data.totalEarnings >= 0
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /publicDriverLocations/{uid} {
       allow read: if signedIn();
       allow create, update: if driverApproved(uid)
