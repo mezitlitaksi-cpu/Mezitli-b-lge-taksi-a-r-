@@ -1259,7 +1259,7 @@ class MainActivity : Activity() {
                                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                                                 icon = BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
                                             }
-                                            mapView.overlays.add(pickupMarker)
+                                            mapView.overlays.add(pickupMarker!!)
                                             mapView.controller.animateTo(point)
                                             mapView.invalidate()
                                             if (destinationCoordinates != null) calculateFare()
@@ -1315,7 +1315,7 @@ class MainActivity : Activity() {
                                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                                             icon = BitmapDrawable(resources, createMapPin(Color.rgb(235, 137, 65)))
                                         }
-                                        mapView.overlays.add(destinationMarker)
+                                        mapView.overlays.add(destinationMarker!!)
                                         settingDestinationProgrammatically = true
                                         destination.setText(candidate.first)
                                         settingDestinationProgrammatically = false
