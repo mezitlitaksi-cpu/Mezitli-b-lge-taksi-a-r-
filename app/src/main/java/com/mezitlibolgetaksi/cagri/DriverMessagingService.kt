@@ -44,6 +44,10 @@ class DriverMessagingService : FirebaseMessagingService() {
     }
 
     private fun handleIncomingMessage(message: RemoteMessage) {
+        if (message.data["action"] == "chatMessage") {
+            showChatNotification(message.data["rideId"].orEmpty(), message.data["messageId"].orEmpty())
+            return
+        }
         val rideId = message.data["rideId"] ?: return
         val manager = getSystemService(NotificationManager::class.java)
 
@@ -63,6 +67,44 @@ class DriverMessagingService : FirebaseMessagingService() {
         val title = message.data["title"] ?: "Yeni taksi çağrısı"
         val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
         showRideNotification(title, body, rideId)
+    }
+
+    private fun showChatNotification(rideId: String, messageId: String) {
+        if (rideId.isBlank() || messageId.isBlank()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+        val manager = getSystemService(NotificationManager::class.java)
+        val channelId = "mersigo_chat_messages_v1"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(channelId) == null) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "Yolculuk mesajları", NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Yolcu ve sürücü arasındaki yeni mesaj bildirimleri"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 140, 80, 140)
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), null)
+            })
+        }
+        val openChat = PendingIntent.getActivity(
+            this, messageId.hashCode(),
+            Intent(this, ChatActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("rideId", rideId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle("MERSİGO • Yeni mesaj")
+            .setContentText("Yolcunuzdan yeni bir mesajınız var.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(openChat)
+            .build()
+        manager.notify(messageId.hashCode(), notification)
     }
 
     private fun showRideNotification(title: String, body: String, rideId: String?, isIncomingRide: Boolean = true) {
