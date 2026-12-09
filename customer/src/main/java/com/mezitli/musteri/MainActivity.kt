@@ -524,7 +524,7 @@ class MainActivity : Activity() {
             adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi", "3 kişi", "4 kişi"))
         }
         passengerRow.addView(passengerCountSpinner, LinearLayout.LayoutParams(dp(110), dp(42)))
-        routeBox.addView(passengerRow)
+        // Yolcu sayısı satırı ana çağrı ekranından kaldırıldı; varsayılan değer korunuyor.
         destinationSuggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -539,16 +539,9 @@ class MainActivity : Activity() {
             setTextColor(secondary)
             isChecked = false
         }
-        dock.addView(sharePhoneWithDriverCheck)
-        dock.addView(label("Onay verirsen numaran yalnızca yolculuğu kabul eden sürücüye gösterilir.", 11f, secondary, false).apply {
-            setPadding(dp(3), dp(2), dp(3), dp(2))
-        })
-
-        fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
-        dock.addView(fareLabel, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(9)
-            bottomMargin = dp(7)
-        })
+        // Telefon paylaşımı ve ücret özeti alt penceresi ana ekrandan kaldırıldı.
+        // İlgili durum alanları çağrı akışıyla uyumluluk için korunuyor.
+        fareLabel = label("", 12f, secondary, true)
 
         val call = Button(this).apply {
             text = textForLanguage("TAKSİ ÇAĞIR  →", "REQUEST TAXI  →", "اطلب سيارة أجرة  ←", "ВЫЗВАТЬ ТАКСИ  →", "TAXI RUFEN  →")
@@ -643,7 +636,7 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(dock)
         }
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(365), Gravity.BOTTOM).apply {
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(12))
         })
 
@@ -655,7 +648,7 @@ class MainActivity : Activity() {
         handle.setOnClickListener {
             dockExpanded = !dockExpanded
             val params = dockScroll.layoutParams as FrameLayout.LayoutParams
-            params.height = dp(if (dockExpanded) 365 else 76)
+            params.height = dp(if (dockExpanded) 300 else 76)
             dockScroll.layoutParams = params
             if (dockExpanded) dockScroll.smoothScrollTo(0, 0)
             dockScroll.requestLayout()
