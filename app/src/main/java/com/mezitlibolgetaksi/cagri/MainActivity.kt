@@ -1679,6 +1679,14 @@ class MainActivity : Activity() {
         scheduleDailyEarningsBoundary(uid)
     }
 
+    private fun showDriverFareTariff() {
+        AlertDialog.Builder(this)
+            .setTitle("Ücret tarifesi")
+            .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
+            .setPositiveButton("TAMAM", null)
+            .show().also { stylePremiumDialog(it) }
+    }
+
     private fun showDailyEarningsHistory(uid: String) {
         val db = FirebaseFirestore.getInstance()
         db.collection("drivers").document(uid).collection("dailyEarnings")
@@ -1690,7 +1698,8 @@ class MainActivity : Activity() {
                     AlertDialog.Builder(this)
                         .setTitle("Kazançlar")
                         .setMessage("Henüz tamamlanmış yolculuk kaydı bulunmuyor.")
-                        .setPositiveButton("KAPAT", null)
+                        .setPositiveButton("ÜCRET TARİFESİ") { _, _ -> showDriverFareTariff() }
+                        .setNegativeButton("KAPAT", null)
                         .show().also { stylePremiumDialog(it) }
                     return@addOnSuccessListener
                 }
@@ -1708,6 +1717,7 @@ class MainActivity : Activity() {
                         val date = days[which].getString("businessDate") ?: days[which].id
                         showEarningsForDay(uid, date)
                     }
+                    .setPositiveButton("ÜCRET TARİFESİ") { _, _ -> showDriverFareTariff() }
                     .setNegativeButton("KAPAT", null)
                     .show().also { stylePremiumDialog(it) }
             }
