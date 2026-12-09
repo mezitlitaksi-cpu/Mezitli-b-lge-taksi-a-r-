@@ -201,7 +201,7 @@ class MainActivity : Activity() {
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         locationOverlay.setDirectionArrow(createRedDirectionArrow(), createRedDirectionArrow())
         mapView.overlays.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(105, 10, 16, 24) }
+            private val shade = Paint().apply { color = Color.argb(125, 7, 15, 29) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
