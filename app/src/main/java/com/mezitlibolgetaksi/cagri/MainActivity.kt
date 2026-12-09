@@ -255,7 +255,7 @@ class MainActivity : Activity() {
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         applyMapTheme()
-        myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView).apply {
+        myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView!!).apply {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
         mapView?.overlays?.add(0, object : Overlay() {
