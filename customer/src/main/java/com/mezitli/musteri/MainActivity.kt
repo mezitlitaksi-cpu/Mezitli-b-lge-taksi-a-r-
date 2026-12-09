@@ -133,17 +133,33 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var directionPulsePhase = 0f
     private var directionPulseAnimator: ValueAnimator? = null
+    private var gpsLocationManager: LocationManager? = null
+    private var waitingForGpsPickup = false
+    private val gpsLocationListener = object : android.location.LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (!location.hasAccuracy() || location.accuracy > 100f) return
+            val ageMs = (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
+            if (ageMs > 30000L) return
+            if (waitingForGpsPickup) acceptGpsPickupLocation(location)
+            // MyLocationNewOverlay uses the fresh GPS bearing/speed to rotate its blue arrow.
+            if (::mapView.isInitialized) mapView.invalidate()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
         if (::mapView.isInitialized) mapView.onResume()
-        if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
+        if (::locationOverlay.isInitialized && hasLocationPermission()) {
+            locationOverlay.enableMyLocation()
+            startGpsLocationUpdates()
+        }
         startDirectionPulse()
         startPublicDriverMapListener()
     }
 
     override fun onPause() {
         stopPublicDriverMapListener()
+        stopGpsLocationUpdates()
         directionPulseAnimator?.cancel()
         directionPulseAnimator = null
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
@@ -2490,44 +2506,87 @@ class MainActivity : Activity() {
             return
         }
         try {
+            waitingForGpsPickup = true
             locationOverlay.enableMyLocation()
-            locationLabel.text = "Konum aranıyor..."
+            locationLabel.text = "GPS konumu aranıyor..."
+            startGpsLocationUpdates()
+
+            // Use a cached fix only when it is genuinely recent and reasonably accurate.
             val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val providers = manager.getProviders(true)
-            var best: Location? = null
-            for (provider in providers) {
-                val candidate = manager.getLastKnownLocation(provider) ?: continue
-                if (best == null || candidate.accuracy < best!!.accuracy) best = candidate
+            var recent: Location? = null
+            for (provider in manager.getProviders(true)) {
+                val candidate = try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } ?: continue
+                val ageMs = (System.currentTimeMillis() - candidate.time).coerceAtLeast(0L)
+                if (ageMs <= 15000L && candidate.hasAccuracy() && candidate.accuracy <= 60f &&
+                    (recent == null || candidate.accuracy < recent!!.accuracy)) recent = candidate
             }
-            if (best != null) {
-                pickupLocation = best
-                locationLabel.text = "Konum alındı • Adres belirleniyor…"
-                settingPickupProgrammatically = true
-                pickupAddress.setText("Adres belirleniyor…")
-                settingPickupProgrammatically = false
-                val selectedLocation = best!!
-                Thread {
-                    val address = reverseGeocodeAddress(selectedLocation.latitude, selectedLocation.longitude)
-                    runOnUiThread {
-                        if (pickupLocation === selectedLocation) {
-                            val display = address ?: "Yakın adres bulunamadı • Haritadan seçebilirsin"
-                            locationLabel.text = display
-                            settingPickupProgrammatically = true
-                            pickupAddress.setText(display)
-                            settingPickupProgrammatically = false
-                        }
-                    }
-                }.start()
-                mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
-                mapView.controller.setZoom(17.0)
-            } else {
-                locationLabel.text = "Konum bulunamadı. GPS'i açıp tekrar dene."
-            }
+            recent?.let { acceptGpsPickupLocation(it) }
         } catch (_: SecurityException) {
+            waitingForGpsPickup = false
             Toast.makeText(this, "Konum izni gerekli", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
-            locationLabel.text = "Konum şu anda alınamadı."
+            locationLabel.text = "GPS konumu şu anda alınamadı. GPS'i açıp tekrar dene."
         }
+    }
+
+    private fun startGpsLocationUpdates() {
+        if (!hasLocationPermission()) return
+        try {
+            val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            gpsLocationManager = manager
+            var registered = false
+            for (provider in manager.getProviders(true)) {
+                try {
+                    manager.requestLocationUpdates(provider, 1500L, 3f, gpsLocationListener, Looper.getMainLooper())
+                    registered = true
+                } catch (_: IllegalArgumentException) {
+                    // A device may not provide every Android location provider.
+                }
+            }
+            if (!registered && waitingForGpsPickup) {
+                locationLabel.text = "GPS sağlayıcısı bulunamadı. Konum ayarlarını kontrol et."
+            }
+        } catch (_: SecurityException) {
+            if (waitingForGpsPickup) locationLabel.text = "Konum izni gerekli."
+        } catch (_: Exception) {
+            if (waitingForGpsPickup) locationLabel.text = "GPS bağlantısı kurulamadı."
+        }
+    }
+
+    private fun stopGpsLocationUpdates() {
+        try {
+            gpsLocationManager?.removeUpdates(gpsLocationListener)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun acceptGpsPickupLocation(location: Location) {
+        if (!waitingForGpsPickup) return
+        waitingForGpsPickup = false
+        pickupLocation = Location(location)
+        val selectedLocation = Location(location)
+        locationLabel.text = "GPS konumu alındı • Adres belirleniyor…"
+        settingPickupProgrammatically = true
+        pickupAddress.setText("Adres belirleniyor…")
+        settingPickupProgrammatically = false
+        mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+        mapView.controller.setZoom(17.0)
+        Thread {
+            val address = reverseGeocodeAddress(selectedLocation.latitude, selectedLocation.longitude)
+            runOnUiThread {
+                val current = pickupLocation
+                if (current != null &&
+                    current.latitude == selectedLocation.latitude &&
+                    current.longitude == selectedLocation.longitude) {
+                    val display = address ?: "Yakın adres bulunamadı • Haritadan seçebilirsin"
+                    locationLabel.text = display
+                    settingPickupProgrammatically = true
+                    pickupAddress.setText(display)
+                    settingPickupProgrammatically = false
+                }
+            }
+        }.start()
+        mapView.invalidate()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
