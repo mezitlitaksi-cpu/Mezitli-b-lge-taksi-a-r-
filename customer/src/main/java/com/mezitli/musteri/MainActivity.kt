@@ -259,23 +259,8 @@ class MainActivity : Activity() {
             }
             elevation = dp(18).toFloat()
         }
-        val dockHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val handle = View(this).apply { background = rounded(Color.rgb(75, 91, 112), 4) }
-        dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            rightMargin = dp(11)
-        })
-        dockHeader.addView(label(textForLanguage("Yolculuğunu başlat", "Start your ride", "ابدأ رحلتك", "Начать поездку", "Fahrt starten"), 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        dockHeader.addView(label(textForLanguage("GÜVENLİ YOLCULUK", "SAFE RIDE", "رحلة آمنة", "БЕЗОПАСНАЯ ПОЕЗДКА", "SICHERE FAHRT"), 8f, accent, true).apply {
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = rounded(Color.rgb(39, 67, 101), 10)
-        })
-        dock.addView(dockHeader)
         dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(220, 232, 247), false).apply {
-            setPadding(0, dp(7), 0, dp(11))
+            setPadding(0, dp(2), 0, dp(8))
         })
 
         val routeBox = LinearLayout(this).apply {
@@ -300,16 +285,9 @@ class MainActivity : Activity() {
         }
         pickupHeader.addView(label("●", 16f, Color.rgb(65, 225, 169), true))
         pickupHeader.addView(label("  ALIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
-        val pickupChevron = label("⌄", 19f, Color.WHITE, true)
-        pickupHeader.addView(pickupChevron)
         val pickupContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pickupCard.addView(pickupHeader)
         pickupCard.addView(pickupContent)
-        pickupHeader.setOnClickListener {
-            val show = pickupContent.visibility != View.VISIBLE
-            pickupContent.visibility = if (show) View.VISIBLE else View.GONE
-            pickupChevron.text = if (show) "⌄" else "›"
-        }
         val destinationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
@@ -327,16 +305,9 @@ class MainActivity : Activity() {
         }
         destinationHeader.addView(label("●", 16f, Color.rgb(255, 174, 92), true))
         destinationHeader.addView(label("  VARIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
-        val destinationChevron = label("⌄", 19f, Color.WHITE, true)
-        destinationHeader.addView(destinationChevron)
         val destinationContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         destinationCard.addView(destinationHeader)
         destinationCard.addView(destinationContent)
-        destinationHeader.setOnClickListener {
-            val show = destinationContent.visibility != View.VISIBLE
-            destinationContent.visibility = if (show) View.VISIBLE else View.GONE
-            destinationChevron.text = if (show) "⌄" else "›"
-        }
         val pickupRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -386,7 +357,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(3))
         }
         pickupContent.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
-        // Alış kartı ekranda gösterilmiyor; GPS alış konumu arka planda korunuyor.
+        // Alış adresi kartı görünür; GPS konumu ve elle seçilen adres aynı alanda kullanılır.
         pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -454,6 +425,7 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         destinationContent.addView(destinationRow)
+        routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2))
         routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
 
         fun addStopRow(number: Int): EditText {
@@ -634,23 +606,11 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(dock)
         }
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(210), Gravity.BOTTOM).apply {
+        // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
+        // İki adres kartı ve taksi çağır düğmesi sabit görünür.
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(360), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(12))
         })
-
-        // Panel yalnızca küçük tutma alanına dokunularak açılıp kapanır.
-        var dockExpanded = true
-        handle.isClickable = true
-        handle.isFocusable = true
-        handle.contentDescription = "Adres panelini aç veya kapat"
-        handle.setOnClickListener {
-            dockExpanded = !dockExpanded
-            val params = dockScroll.layoutParams as FrameLayout.LayoutParams
-            params.height = dp(if (dockExpanded) 210 else 76)
-            dockScroll.layoutParams = params
-            if (dockExpanded) dockScroll.smoothScrollTo(0, 0)
-            dockScroll.requestLayout()
-        }
 
         fun openTab(index: Int) {
             when (index) {
