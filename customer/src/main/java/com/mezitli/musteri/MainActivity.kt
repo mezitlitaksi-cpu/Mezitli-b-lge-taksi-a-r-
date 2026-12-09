@@ -22,6 +22,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.location.Location
+import android.location.Geocoder
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
@@ -1053,50 +1054,52 @@ class MainActivity : Activity() {
         mapView.invalidate()
         if (pickupLocation != null && destinationCoordinates != null) calculateFare()
         Thread {
-            try {
-                val query = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.latitude}&lon=${point.longitude}"
-                val connection = (URL(query).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+            val address = reverseGeocodeAddress(point.latitude, point.longitude)
+            runOnUiThread {
+                marker.snippet = address ?: "Adres adı alınamadı"
+                if (isPickup && pickupMarker === marker) {
+                    val display = address ?: "Adres belirlenemedi • Haritadan seçildi"
+                    locationLabel.text = display
+                    settingPickupProgrammatically = true
+                    pickupAddress.setText(display)
+                    settingPickupProgrammatically = false
+                } else if (isStop1 && stop1Marker === marker) {
+                    settingStop1Programmatically = true
+                    stop1Address.setText(address ?: "Haritadan seçilen durak")
+                    settingStop1Programmatically = false
+                    rideStatusLabel.text = "1. durak adresi seçildi."
+                } else if (isStop2 && stop2Marker === marker) {
+                    settingStop2Programmatically = true
+                    stop2Address.setText(address ?: "Haritadan seçilen durak")
+                    settingStop2Programmatically = false
+                    rideStatusLabel.text = "2. durak adresi seçildi."
+                } else if (!isPickup && destinationMarker === marker) {
+                    settingDestinationProgrammatically = true
+                    destination.setText(address ?: "Haritadan seçilen varış noktası")
+                    settingDestinationProgrammatically = false
+                    rideStatusLabel.text = "Varış adresi haritadan seçildi."
                 }
-                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
-                val address = org.json.JSONObject(body).optString("display_name").substringBefore(", Mersin").ifBlank {
-                    org.json.JSONObject(body).optString("display_name")
-                }
-                runOnUiThread {
-                    marker.snippet = address
-                    if (isPickup && pickupMarker === marker) {
-                        locationLabel.text = address.ifBlank { "Haritadan seçilen alış noktası" }
-                        settingPickupProgrammatically = true
-                        pickupAddress.setText(address)
-                        settingPickupProgrammatically = false
-                    } else if (isStop1 && stop1Marker === marker) {
-                        settingStop1Programmatically = true
-                        stop1Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
-                        settingStop1Programmatically = false
-                        rideStatusLabel.text = "1. durak adresi seçildi."
-                    } else if (isStop2 && stop2Marker === marker) {
-                        settingStop2Programmatically = true
-                        stop2Address.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
-                        settingStop2Programmatically = false
-                        rideStatusLabel.text = "2. durak adresi seçildi."
-                    } else if (!isPickup && destinationMarker === marker) {
-                        settingDestinationProgrammatically = true
-                        destination.setText(address.ifBlank { String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude) })
-                        settingDestinationProgrammatically = false
-                        rideStatusLabel.text = "Varış adresi haritadan seçildi. Ücreti hesaplayabilirsin."
-                    }
-                    mapView.invalidate()
-                }
-            } catch (_: Exception) {
-                runOnUiThread {
-                    if (!isPickup && destinationMarker === marker) {
-                        rideStatusLabel.text = "Konum seçildi. Adres adı alınamadı; koordinatla devam edebilirsin."
-                    }
-                }
+                mapView.invalidate()
             }
         }.start()
+    }
+
+    private fun reverseGeocodeAddress(latitude: Double, longitude: Double): String? {
+        return try {
+            if (!Geocoder.isPresent()) return null
+            @Suppress("DEPRECATION")
+            val results = Geocoder(this, Locale.forLanguageTag("tr-TR"))
+                .getFromLocation(latitude, longitude, 1)
+            val address = results?.firstOrNull() ?: return null
+            val street = listOfNotNull(address.thoroughfare, address.subThoroughfare)
+                .filter { it.isNotBlank() }.joinToString(" ")
+            val neighbourhood = address.subLocality?.takeIf { it.isNotBlank() }
+            val district = address.locality?.takeIf { it.isNotBlank() }
+                ?: address.subAdminArea?.takeIf { it.isNotBlank() }
+            val city = address.adminArea?.takeIf { it.isNotBlank() }
+            listOf(street, neighbourhood, district, city).filterNotNull().distinct()
+                .joinToString(", ").takeIf { it.isNotBlank() }
+        } catch (_: Exception) { null }
     }
 
     private fun searchDestinationAddresses(rawQuery: String, target: String = "destination") {
@@ -1124,7 +1127,7 @@ class MainActivity : Activity() {
 
         val task = Runnable {
             suggestions.removeAllViews()
-            val loading = label("Adresler aranıyor…", 12f, Color.rgb(113, 124, 133), false)
+            val loading = label("Adresler aranıyor…", 12f, Color.rgb(190, 207, 228), false)
             loading.setPadding(dp(10), dp(10), dp(10), dp(10))
             suggestions.addView(loading)
             suggestions.visibility = View.VISIBLE
@@ -1144,9 +1147,9 @@ class MainActivity : Activity() {
                     val photonFeatures = try {
                         val url = "https://photon.komoot.io/api/?q=$encoded&limit=20&lang=tr&lat=$biasLat&lon=$biasLon&zoom=13"
                         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 10000
-                            readTimeout = 10000
-                            setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
+                            connectTimeout = 5000
+                            readTimeout = 6000
+                            setRequestProperty("User-Agent", "MERSIGO/1.0 (passenger address search)")
                             setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
                         }
                         val body = try {
@@ -1164,9 +1167,9 @@ class MainActivity : Activity() {
                         val fallbackEncoded = URLEncoder.encode(regionalQuery, "UTF-8")
                         val fallbackUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=15&countrycodes=tr&accept-language=tr&q=$fallbackEncoded"
                         val connection = (URL(fallbackUrl).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 12000
-                            readTimeout = 12000
-                            setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0 (customer address search)")
+                            connectTimeout = 6000
+                            readTimeout = 7000
+                            setRequestProperty("User-Agent", "MERSIGO/1.0 (passenger address search)")
                             setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
                         }
                         val body = try {
@@ -1249,9 +1252,10 @@ class MainActivity : Activity() {
                                 val option = TextView(this).apply {
                                     text = "📍  ${candidate.first}"
                                     textSize = 12f
-                                    setTextColor(Color.rgb(24, 31, 38))
-                                    setPadding(dp(10), dp(11), dp(10), dp(11))
-                                    background = rounded(Color.WHITE, 9)
+                                    setTextColor(Color.rgb(241, 247, 255))
+                                    setPadding(dp(14), dp(13), dp(12), dp(13))
+                                    background = rounded(Color.rgb(20, 37, 59), 12)
+                                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                                     isClickable = true
                                     isFocusable = true
                                     setOnClickListener {
@@ -1375,7 +1379,7 @@ class MainActivity : Activity() {
             }.start()
         }
         addressSearchRunnable = task
-        addressSearchHandler.postDelayed(task, 650)
+        addressSearchHandler.postDelayed(task, 350)
     }
 
     private fun createMapPin(color: Int): Bitmap {
@@ -2523,10 +2527,23 @@ class MainActivity : Activity() {
             }
             if (best != null) {
                 pickupLocation = best
-                locationLabel.text = String.format(Locale.getDefault(), "Konum alındı  •  %.5f, %.5f", best!!.latitude, best!!.longitude)
+                locationLabel.text = "Konum alındı • Adres belirleniyor…"
                 settingPickupProgrammatically = true
-                pickupAddress.setText(String.format(Locale.US, "%.5f, %.5f", best!!.latitude, best!!.longitude))
+                pickupAddress.setText("Adres belirleniyor…")
                 settingPickupProgrammatically = false
+                val selectedLocation = best!!
+                Thread {
+                    val address = reverseGeocodeAddress(selectedLocation.latitude, selectedLocation.longitude)
+                    runOnUiThread {
+                        if (pickupLocation === selectedLocation) {
+                            val display = address ?: "Yakın adres bulunamadı • Haritadan seçebilirsin"
+                            locationLabel.text = display
+                            settingPickupProgrammatically = true
+                            pickupAddress.setText(display)
+                            settingPickupProgrammatically = false
+                        }
+                    }
+                }.start()
                 mapView.controller.animateTo(GeoPoint(best!!.latitude, best!!.longitude))
                 mapView.controller.setZoom(17.0)
             } else {
