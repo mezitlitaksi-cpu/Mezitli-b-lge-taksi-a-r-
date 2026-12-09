@@ -2954,21 +2954,26 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(17, 29, 46))
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), color)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.rgb(18, 31, 49),
+                    Color.rgb(25, 43, 62)
+                )
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.argb(210, Color.red(color), Color.green(color), Color.blue(color)))
             }
-            elevation = dp(5).toFloat()
+            elevation = dp(7).toFloat()
         }
         panel.addView(TextView(this).apply {
-            text = "$label   •   SAĞA KAYDIR"
+            text = "$label   ·   SAĞA KAYDIR"
             gravity = Gravity.CENTER
             textSize = 14f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            letterSpacing = 0.025f
-            setPadding(0, dp(2), 0, dp(3))
+            letterSpacing = 0.055f
+            setPadding(0, dp(5), 0, dp(5))
         }, LinearLayout.LayoutParams(MATCH, dp(27)))
         val slider = android.widget.SeekBar(this).apply {
             max = 100
@@ -3016,11 +3021,22 @@ class MainActivity : Activity() {
             text = label
             isAllCaps = false
             textSize = 14f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            includeFontPadding = false
+            letterSpacing = 0.045f
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE)
-            background = arkaPlan(color, 13)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(0, 119, 82), Color.rgb(0, 165, 112))
+            ).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(89, 211, 165))
+            }
+            elevation = dp(6).toFloat()
             setOnClickListener { onComplete() }
-        }, genislik(MATCH, dp(52), dp(0)))
+        }, genislik(MATCH, dp(54), dp(0)))
     }
 
     private fun setRideFocusMode(enabled: Boolean) {
@@ -3409,7 +3425,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            "arrived" -> addSwipeAction(activeRideContainer, "YOLCULUĞU BAŞLAT", Color.rgb(25, 118, 255)) {
+            "arrived" -> addSwipeAction(activeRideContainer, "YOLCULUĞU BAŞLAT", Color.rgb(232, 170, 45)) {
                 if (destinationLat == null || destinationLon == null) {
                     firebaseStatus.text = "Varış koordinatı kayıtlı değil. Müşteri çağrısını yeni sürümden oluşturmalı."
                     return@addSwipeAction
@@ -3561,12 +3577,20 @@ class MainActivity : Activity() {
             text = "YOLCULUĞU İPTAL ET"
             isAllCaps = false
             textSize = 14f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            letterSpacing = 0.045f
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE)
-            background = arkaPlan(kirmizi, 13)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(105, 27, 43), Color.rgb(157, 39, 58))
+            ).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(205, 87, 101))
+            }
+            elevation = dp(5).toFloat()
             setOnClickListener { confirmDriverCancellation(rideRef) }
         }, genislik(MATCH, dp(50), dp(0)))
         if (status == "accepted" || status == "arrived") {
