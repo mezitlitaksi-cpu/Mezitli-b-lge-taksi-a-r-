@@ -719,7 +719,8 @@ class MainActivity : Activity() {
         }
         rideFocusBottomBar = driverBottomBar
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
-        setContentView(root)        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+        setContentView(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("Sürücü baloncuğu")
                 .setMessage("Sürücü uygulamasını diğer uygulamaların üzerinde küçük bir baloncuk olarak göstermek için izin verin.")
@@ -2114,7 +2115,8 @@ class MainActivity : Activity() {
                     mapView?.invalidate()
                     stopIncomingRideRingtone()
                     return@addSnapshotListener
-                }                ridesContainer.removeAllViews()
+                }
+                ridesContainer.removeAllViews()
                 // Show all still-pending requests while this approved driver is online.
                 // Do not require the request to be newer than the driver's online session:
                 // that hid valid passenger calls created just before the driver connected.
@@ -2813,7 +2815,8 @@ class MainActivity : Activity() {
                             val stopDistance = FloatArray(1)
                             Location.distanceBetween(driverFix.latitude, driverFix.longitude, stopLat, stopLon, stopDistance)
                             if (stopDistance[0] > 100f) {
-                                firebaseStatus.text = "Durağa henüz 100 metre içinde değilsin. Kalan: ${stopDistance[0].toInt()} m"                                return@setOnClickListener
+                                firebaseStatus.text = "Durağa henüz 100 metre içinde değilsin. Kalan: ${stopDistance[0].toInt()} m"
+                                return@setOnClickListener
                             }
                             isEnabled = false
                             rideRef.update("currentStopIndex", currentStopIndex + 1)
