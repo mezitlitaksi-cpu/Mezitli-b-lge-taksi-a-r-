@@ -75,6 +75,10 @@ class Marker(val owner: MapView) : Overlay() {
     private var anchorX = ANCHOR_CENTER
     private var anchorY = ANCHOR_BOTTOM
     private var native: org.maplibre.android.annotations.Marker? = null
+    private var clickListener: ((Marker, MapView) -> Boolean)? = null
+    fun setOnMarkerClickListener(listener: (Marker, MapView) -> Boolean) { clickListener = listener }
+    internal fun matches(value: org.maplibre.android.annotations.Marker): Boolean = native === value
+    internal fun performClick(): Boolean = clickListener?.invoke(this, owner) ?: false
     fun setAnchor(x: Float, y: Float) { anchorX = x; anchorY = y; owner.refresh(this) }
     internal fun sync(map: MapLibreMap) {
         val bitmap = icon?.let { drawableToBitmap(it) }
@@ -168,6 +172,9 @@ class MapView(context: Context) : FrameLayout(context) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(36.745, 34.535)).zoom(16.5).build()
                 overlays.forEach { syncOverlay(it) }
+                map.setOnMarkerClickListener { clicked ->
+                    overlays.filterIsInstance<Marker>().firstOrNull { it.matches(clicked) }?.performClick() ?: false
+                }
                 invalidate()
             }
         }
