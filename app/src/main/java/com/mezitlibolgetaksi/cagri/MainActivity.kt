@@ -32,6 +32,10 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.net.HttpURLConnection
@@ -103,6 +107,8 @@ class MainActivity : Activity() {
     private var rideDistanceTrackingActive = false
     private var driverDocListener: ListenerRegistration? = null
     private var completedRidesSummaryListener: ListenerRegistration? = null
+    private val dailySummaryClockHandler = Handler(Looper.getMainLooper())
+    private var dailySummaryClockRunnable: Runnable? = null
     private lateinit var completedRideCountValue: TextView
     private lateinit var completedRideFareValue: TextView
     private var pendingRidesListener: ListenerRegistration? = null
@@ -587,6 +593,13 @@ class MainActivity : Activity() {
         dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(9)
         })
+        summaryCard.isClickable = true
+        summaryCard.isFocusable = true
+        summaryCard.contentDescription = "Günlük kazanç arşivini aç"
+        summaryCard.setOnClickListener {
+            driverUid?.let { uid -> showDailyEarningsHistory(uid) }
+                ?: Toast.makeText(this, "Sürücü hesabı henüz yüklenmedi.", Toast.LENGTH_SHORT).show()
+        }
 
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1572,17 +1585,91 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun listenForCompletedRideSummary(uid: String) {
-        completedRidesSummaryListener?.remove()
-        // İlk kurulumdan önceki yolculuklar başlangıç toplamına dahil edilmez.
-        // Başlangıç zamanı cihazda saklanır; sonraki açılışlarda değişmez.
-        val summaryPrefs = getSharedPreferences("driver_ride_summary", MODE_PRIVATE)
-        val baselineKey = "start_at_$uid"
-        val summaryStartAt = summaryPrefs.getLong(baselineKey, 0L).let { saved ->
-            if (saved > 0L) saved else System.currentTimeMillis().also { startAt ->
-                summaryPrefs.edit().putLong(baselineKey, startAt).apply()
+    private val turkeyZone: ZoneId = ZoneId.of("Europe/Istanbul")
+    private val earningsDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale("tr", "TR"))
+    private val earningsDateKeyFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+    // İş günü 04.00'te başlar; 00.00–03.59 arasındaki işler önceki güne yazılır.
+    private fun businessDateFor(timestampMillis: Long): LocalDate {
+        val local = Instant.ofEpochMilli(timestampMillis).atZone(turkeyZone)
+        return if (local.hour < 4) local.toLocalDate().minusDays(1) else local.toLocalDate()
+    }
+
+    private fun businessDayStart(date: LocalDate): Long =
+        date.atTime(4, 0).atZone(turkeyZone).toInstant().toEpochMilli()
+
+    private fun processCompletedRideEarnings(uid: String, rides: List<com.google.firebase.firestore.DocumentSnapshot>) {
+        val completed = rides.mapNotNull { ride ->
+            val completedAt = ride.getDate("completedAt")?.time ?: return@mapNotNull null
+            if (ride.getString("status") != "completed") return@mapNotNull null
+            Triple(ride, completedAt, businessDateFor(completedAt))
+        }
+        val grouped = completed.groupBy { it.third }
+        val today = businessDateFor(System.currentTimeMillis())
+        val todaysRides = grouped[today].orEmpty()
+        val todayTotal = todaysRides.sumOf { (it.first.get("estimatedFare") as? Number)?.toLong() ?: 0L }
+
+        if (::completedRideCountValue.isInitialized) completedRideCountValue.text = todaysRides.size.toString()
+        if (::completedRideFareValue.isInitialized) {
+            completedRideFareValue.text = "%,d TL".format(Locale("tr", "TR"), todayTotal)
+        }
+
+        // Her gün tek belge: değerler kaynak yolculuklardan yeniden hesaplandığı için
+        // aynı yolculuk tekrar dinlense bile toplam ikinci kez eklenmez.
+        grouped.forEach { (date, dayRides) ->
+            val count = dayRides.size
+            val total = dayRides.sumOf { (it.first.get("estimatedFare") as? Number)?.toLong() ?: 0L }
+            val key = date.format(earningsDateKeyFormatter)
+            val ref = FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                .collection("dailyEarnings").document(key)
+            ref.get().addOnSuccessListener { existing ->
+                val same = existing.exists() &&
+                    existing.getLong("completedRideCount") == count.toLong() &&
+                    existing.getLong("totalEarnings") == total
+                if (same) return@addOnSuccessListener
+                val startAt = businessDayStart(date)
+                val endAt = businessDayStart(date.plusDays(1))
+                val data = hashMapOf<String, Any>(
+                    "driverId" to uid,
+                    "businessDate" to key,
+                    "startAt" to Date(startAt),
+                    "endAt" to Date(endAt),
+                    "completedRideCount" to count,
+                    "totalEarnings" to total,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                ref.set(data).addOnFailureListener { error ->
+                    firebaseStatus.text = "Günlük kazanç kaydedilemedi: ${error.localizedMessage}"
+                }
+            }.addOnFailureListener { error ->
+                firebaseStatus.text = "Kazanç arşivi kontrol edilemedi: ${error.localizedMessage}"
             }
         }
+    }
+
+    private fun scheduleDailyEarningsBoundary(uid: String) {
+        dailySummaryClockRunnable?.let { dailySummaryClockHandler.removeCallbacks(it) }
+        val now = System.currentTimeMillis()
+        val nextStart = businessDayStart(businessDateFor(now).plusDays(1))
+        val delay = (nextStart - now).coerceAtLeast(1000L)
+        dailySummaryClockRunnable = Runnable {
+            FirebaseFirestore.getInstance().collection("rideRequests")
+                .whereEqualTo("driverId", uid)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    processCompletedRideEarnings(uid, snapshot.documents)
+                    scheduleDailyEarningsBoundary(uid)
+                }
+                .addOnFailureListener { error ->
+                    firebaseStatus.text = "Günlük dönem yenilenemedi: ${error.localizedMessage}"
+                    scheduleDailyEarningsBoundary(uid)
+                }
+        }
+        dailySummaryClockRunnable?.let { dailySummaryClockHandler.postDelayed(it, delay) }
+    }
+
+    private fun listenForCompletedRideSummary(uid: String) {
+        completedRidesSummaryListener?.remove()
         completedRidesSummaryListener = FirebaseFirestore.getInstance()
             .collection("rideRequests")
             .whereEqualTo("driverId", uid)
@@ -1591,19 +1678,83 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Yolculuk toplamları alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
-                val completed = snapshot?.documents.orEmpty().filter { ride ->
+                processCompletedRideEarnings(uid, snapshot?.documents.orEmpty())
+            }
+        scheduleDailyEarningsBoundary(uid)
+    }
+
+    private fun showDailyEarningsHistory(uid: String) {
+        val db = FirebaseFirestore.getInstance()
+        db.collection("drivers").document(uid).collection("dailyEarnings")
+            .orderBy("businessDate", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val days = snapshot.documents
+                if (days.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Kazançlar")
+                        .setMessage("Henüz tamamlanmış yolculuk kaydı bulunmuyor.")
+                        .setPositiveButton("KAPAT", null)
+                        .show().also { stylePremiumDialog(it) }
+                    return@addOnSuccessListener
+                }
+                val rows = days.map { day ->
+                    val date = day.getString("businessDate") ?: day.id
+                    val count = day.getLong("completedRideCount") ?: 0L
+                    val total = day.getLong("totalEarnings") ?: 0L
+                    val parsed = runCatching { LocalDate.parse(date, earningsDateKeyFormatter) }.getOrNull()
+                    val displayDate = parsed?.format(earningsDateFormatter) ?: date
+                    "$displayDate  •  $count yolculuk  •  ${"%,d".format(Locale("tr", "TR"), total)} TL"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("Günlük kazançlar")
+                    .setItems(rows) { _, which ->
+                        val date = days[which].getString("businessDate") ?: days[which].id
+                        showEarningsForDay(uid, date)
+                    }
+                    .setNegativeButton("KAPAT", null)
+                    .show().also { stylePremiumDialog(it) }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Kazanç arşivi açılamadı: ${error.localizedMessage}"
+                Toast.makeText(this, "Kazanç arşivi yüklenemedi.", Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    private fun showEarningsForDay(uid: String, dateKey: String) {
+        val date = runCatching { LocalDate.parse(dateKey, earningsDateKeyFormatter) }.getOrNull() ?: return
+        val startAt = businessDayStart(date)
+        val endAt = businessDayStart(date.plusDays(1))
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("driverId", uid)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val rides = snapshot.documents.filter { ride ->
                     val completedAt = ride.getDate("completedAt")?.time ?: 0L
-                    ride.getString("status") == "completed" && completedAt >= summaryStartAt
+                    ride.getString("status") == "completed" && completedAt >= startAt && completedAt < endAt
+                }.sortedBy { it.getDate("completedAt")?.time ?: 0L }
+                val formatter = java.text.SimpleDateFormat("HH:mm", Locale("tr", "TR")).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("Europe/Istanbul")
                 }
-                val totalFare = completed.sumOf {
-                    (it.get("estimatedFare") as? Number)?.toLong() ?: 0L
+                val lines = rides.map { ride ->
+                    val time = ride.getDate("completedAt")?.let { formatter.format(it) } ?: "--:--"
+                    val fare = (ride.get("estimatedFare") as? Number)?.toLong() ?: 0L
+                    val pickup = ride.getString("pickup")?.takeIf { it.isNotBlank() } ?: "Alış noktası"
+                    val destination = ride.getString("destination")?.takeIf { it.isNotBlank() } ?: "Varış noktası"
+                    "$time  •  ${"%,d".format(Locale("tr", "TR"), fare)} TL\n$pickup → $destination"
                 }
-                if (::completedRideCountValue.isInitialized) {
-                    completedRideCountValue.text = completed.size.toString()
-                }
-                if (::completedRideFareValue.isInitialized) {
-                    completedRideFareValue.text = "%,d TL".format(Locale("tr", "TR"), totalFare)
-                }
+                val total = rides.sumOf { (it.get("estimatedFare") as? Number)?.toLong() ?: 0L }
+                val headingDate = date.format(earningsDateFormatter)
+                val message = if (lines.isEmpty()) "Bu tarihte tamamlanmış yolculuk bulunamadı." else
+                    lines.joinToString("\n\n") + "\n\nToplam: ${"%,d".format(Locale("tr", "TR"), total)} TL"
+                AlertDialog.Builder(this)
+                    .setTitle("Yolculuklar • $headingDate")
+                    .setMessage(message)
+                    .setPositiveButton("KAPAT", null)
+                    .show().also { stylePremiumDialog(it) }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Günlük yolculuklar alınamadı: ${error.localizedMessage}"
             }
     }
 
@@ -4127,6 +4278,7 @@ class MainActivity : Activity() {
         navigationTts = null
         driverDocListener?.remove()
         completedRidesSummaryListener?.remove()
+        dailySummaryClockRunnable?.let { dailySummaryClockHandler.removeCallbacks(it) }
         pendingRidesListener?.remove()
         activeRideListener?.remove()
         mapView?.onDetach()
