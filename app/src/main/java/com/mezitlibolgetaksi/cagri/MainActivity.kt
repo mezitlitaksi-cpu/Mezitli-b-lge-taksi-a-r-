@@ -1719,10 +1719,10 @@ class MainActivity : Activity() {
             "Yeni müşteri çağrıları",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Yeni taksi çağrılarında sesli ve titreşimli uyarı"
+            description = "Yeni taksi çağrıları için yumuşak sesli ve kısa titreşimli uyarı"
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
-            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), audioAttributes)
+            vibrationPattern = longArrayOf(0, 180, 90, 180)
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttributes)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         val cancellationAudioAttributes = AudioAttributes.Builder()
@@ -1840,26 +1840,23 @@ class MainActivity : Activity() {
         }
         startIncomingRideFlash()
         try {
-            // Yeni, daha net ayırt edilen altı notalı çift vuruşlu çağrı melodisi.
+            // Yumuşak, modern dört notalı çağrı melodisi; tiz harmonikler ve yüksek ses azaltıldı.
             val sampleRate = 44100
-            val noteDuration = 0.24
-            val phraseDuration = noteDuration * 6.0
-            val sampleCount = (sampleRate * phraseDuration).toInt()
+            val noteDuration = 0.34
+            val notes = doubleArrayOf(659.25, 783.99, 987.77, 783.99)
+            val sampleCount = (sampleRate * noteDuration * notes.size).toInt()
             val samples = ShortArray(sampleCount)
-            val notes = doubleArrayOf(783.99, 1046.50, 1318.51, 1046.50, 987.77, 1567.98)
             for (i in samples.indices) {
                 val t = i.toDouble() / sampleRate
                 val localTime = t % noteDuration
                 val noteIndex = (t / noteDuration).toInt().coerceIn(0, notes.lastIndex)
                 val frequency = notes[noteIndex]
-                val attack = (localTime / 0.012).coerceIn(0.0, 1.0)
-                val release = ((noteDuration - localTime) / 0.045).coerceIn(0.0, 1.0)
+                val attack = (localTime / 0.045).coerceIn(0.0, 1.0)
+                val release = ((noteDuration - localTime) / 0.11).coerceIn(0.0, 1.0)
                 val envelope = attack * release
-                val bellDecay = kotlin.math.exp(-localTime * 4.2)
                 val fundamental = kotlin.math.sin(2.0 * Math.PI * frequency * t)
-                val brightPartial = kotlin.math.sin(2.0 * Math.PI * frequency * 2.76 * t) * 0.30 * bellDecay
-                val sparkle = kotlin.math.sin(2.0 * Math.PI * frequency * 4.08 * t) * 0.11 * bellDecay
-                val value = ((fundamental * 0.78 + brightPartial + sparkle) * envelope * 27000.0).toInt()
+                val softHarmonic = kotlin.math.sin(2.0 * Math.PI * frequency * 2.0 * t) * 0.08
+                val value = ((fundamental + softHarmonic) * envelope * 10500.0).toInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 samples[i] = value.toShort()
             }
@@ -1869,7 +1866,7 @@ class MainActivity : Activity() {
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build()
             val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             incomingRideAudioTrack = AudioTrack.Builder()
@@ -3551,7 +3548,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val RIDE_CHANNEL_ID = "mezitli_new_ride_alerts_v4"
+        private const val RIDE_CHANNEL_ID = "mersigo_ride_alerts_v6"
         private const val CANCELLATION_CHANNEL_ID = "mezitli_ride_cancellations_sound_v3"
         private const val ROUTE_UPDATED_CHANNEL_ID = "mezitli_route_updated_sound_v1"
         private const val DATABASE_URL = "https://mersin-bc8c1-default-rtdb.firebaseio.com"
