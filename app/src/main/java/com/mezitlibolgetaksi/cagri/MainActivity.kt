@@ -264,14 +264,14 @@ class MainActivity : Activity() {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
         })
-        mapView?.overlays?.add(myLocationOverlay)
+        myLocationOverlay?.let { overlay -> mapView?.overlays?.add(overlay) }
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
             setCopyrightNotice("© OpenStreetMap contributors")
             setTextColor(Color.DKGRAY)
             setAlignBottom(true)
             setAlignRight(false)
         })
-        root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(mapView!!, FrameLayout.LayoutParams(-1, -1))
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2681,7 +2681,7 @@ class MainActivity : Activity() {
                     val pickupLat = (lat as? Number)?.toDouble()
                     val pickupLon = (lon as? Number)?.toDouble()
                     if (pickupLat != null && pickupLon != null) {
-                        val marker = Marker(mapView).apply {
+                        val marker = Marker(mapView!!).apply {
                             position = GeoPoint(pickupLat, pickupLon)
                             title = "Yeni müşteri çağrısı"
                             snippet = "Varış: $destination"
@@ -3205,14 +3205,14 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView).apply {
+            val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView!!).apply {
                 title = "Yolcunun alış konumu"
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
             }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
             pickupMarker.position = GeoPoint(lat, lon)
             if (stop1Lat != null && stop1Lon != null) {
-                val marker1 = activeStop1Marker ?: Marker(mapView).apply {
+                val marker1 = activeStop1Marker ?: Marker(mapView!!).apply {
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
                 }.also { activeStop1Marker = it; mapView?.overlays?.add(it) }
@@ -3224,7 +3224,7 @@ class MainActivity : Activity() {
                 activeStop1Marker = null
             }
             if (stop2Lat != null && stop2Lon != null) {
-                val marker2 = activeStop2Marker ?: Marker(mapView).apply {
+                val marker2 = activeStop2Marker ?: Marker(mapView!!).apply {
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
                 }.also { activeStop2Marker = it; mapView?.overlays?.add(it) }
@@ -3237,7 +3237,7 @@ class MainActivity : Activity() {
             }
             if (destinationLat != null && destinationLon != null) {
                 val target = GeoPoint(destinationLat, destinationLon)
-                val destinationPin = activeDestinationMarker ?: Marker(mapView).apply {
+                val destinationPin = activeDestinationMarker ?: Marker(mapView!!).apply {
                     title = "Yeni varış noktası"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(
