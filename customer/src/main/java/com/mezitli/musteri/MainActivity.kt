@@ -857,26 +857,80 @@ class MainActivity : Activity() {
         driverMarkerExpiryHandler.postDelayed(task, 15000L)
     }
 
+    // Detailed top-down yellow taxi marker, drawn locally so it stays crisp on every map zoom.
     private fun createYellowTaxiIcon(): Bitmap {
-        val bitmap = Bitmap.createBitmap(100, 76, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(112, 88, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = Color.rgb(255, 196, 35)
-        canvas.drawRoundRect(12f, 28f, 88f, 58f, 10f, 10f, paint)
-        canvas.drawRoundRect(29f, 13f, 72f, 39f, 8f, 8f, paint)
-        paint.color = Color.rgb(35, 48, 63)
-        canvas.drawRoundRect(34f, 18f, 48f, 34f, 3f, 3f, paint)
-        canvas.drawRoundRect(52f, 18f, 67f, 34f, 3f, 3f, paint)
-        paint.color = Color.BLACK
-        canvas.drawCircle(29f, 58f, 9f, paint)
-        canvas.drawCircle(71f, 58f, 9f, paint)
-        paint.color = Color.WHITE
-        canvas.drawCircle(29f, 58f, 4f, paint)
-        canvas.drawCircle(71f, 58f, 4f, paint)
-        paint.color = Color.rgb(35, 48, 63)
-        paint.textSize = 10f
-        paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-        canvas.drawText("TAXI", 39f, 49f, paint)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val body = Color.rgb(255, 190, 28)
+        val dark = Color.rgb(27, 38, 52)
+        val glass = Color.rgb(65, 91, 112)
+
+        // Soft shadow beneath the vehicle.
+        p.color = Color.argb(95, 0, 0, 0)
+        canvas.drawRoundRect(13f, 17f, 101f, 77f, 20f, 20f, p)
+
+        // Tires, visible along both sides.
+        p.color = Color.rgb(18, 22, 28)
+        canvas.drawRoundRect(17f, 24f, 29f, 43f, 4f, 4f, p)
+        canvas.drawRoundRect(17f, 54f, 29f, 73f, 4f, 4f, p)
+        canvas.drawRoundRect(83f, 24f, 95f, 43f, 4f, 4f, p)
+        canvas.drawRoundRect(83f, 54f, 95f, 73f, 4f, 4f, p)
+
+        // Main body with dark outline and rounded bumpers.
+        p.color = dark
+        canvas.drawRoundRect(19f, 8f, 93f, 80f, 19f, 19f, p)
+        p.color = body
+        canvas.drawRoundRect(22f, 10f, 90f, 78f, 17f, 17f, p)
+
+        // Hood and trunk panels.
+        p.color = Color.rgb(255, 211, 91)
+        canvas.drawRoundRect(29f, 13f, 83f, 29f, 7f, 7f, p)
+        p.color = Color.rgb(226, 151, 15)
+        p.strokeWidth = 1.4f
+        p.style = Paint.Style.STROKE
+        canvas.drawLine(29f, 30f, 83f, 30f, p)
+        canvas.drawLine(29f, 59f, 83f, 59f, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.rgb(255, 224, 139)
+        canvas.drawRoundRect(29f, 62f, 83f, 74f, 5f, 5f, p)
+
+        // Front and rear windscreens, with subtle reflections.
+        p.color = dark
+        canvas.drawRoundRect(28f, 28f, 84f, 43f, 6f, 6f, p)
+        canvas.drawRoundRect(28f, 46f, 84f, 61f, 6f, 6f, p)
+        p.color = glass
+        canvas.drawRoundRect(31f, 30f, 81f, 41f, 4f, 4f, p)
+        canvas.drawRoundRect(31f, 48f, 81f, 59f, 4f, 4f, p)
+        p.color = Color.argb(100, 210, 238, 255)
+        p.strokeWidth = 2f
+        canvas.drawLine(35f, 32f, 48f, 32f, p)
+        canvas.drawLine(35f, 50f, 48f, 50f, p)
+
+        // Side mirrors and headlights.
+        p.color = dark
+        canvas.drawRoundRect(13f, 28f, 23f, 37f, 3f, 3f, p)
+        canvas.drawRoundRect(89f, 28f, 99f, 37f, 3f, 3f, p)
+        p.color = Color.rgb(255, 250, 208)
+        canvas.drawRoundRect(36f, 8f, 48f, 12f, 2f, 2f, p)
+        canvas.drawRoundRect(64f, 8f, 76f, 12f, 2f, 2f, p)
+        p.color = Color.rgb(220, 55, 48)
+        canvas.drawRoundRect(36f, 76f, 48f, 80f, 2f, 2f, p)
+        canvas.drawRoundRect(64f, 76f, 76f, 80f, 2f, 2f, p)
+
+        // Roof taxi sign.
+        p.color = Color.rgb(248, 248, 242)
+        canvas.drawRoundRect(43f, 42f, 69f, 48f, 2f, 2f, p)
+        p.color = Color.rgb(35, 43, 53)
+        p.textSize = 5.5f
+        p.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        canvas.drawText("TAXI", 46f, 47f, p)
+
+        // Fine center details.
+        p.color = Color.argb(110, 115, 77, 14)
+        p.strokeWidth = 1f
+        canvas.drawLine(56f, 12f, 56f, 27f, p)
+        canvas.drawLine(56f, 62f, 56f, 75f, p)
         return bitmap
     }
     private fun placeMapSelection(point: GeoPoint) {
