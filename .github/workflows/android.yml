@@ -28,9 +28,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 12' app/build.gradle.kts
-          grep -q 'versionName = "2.8"' app/build.gradle.kts
-          echo "Sürücü sürümü: V12 / 2.8"
+          grep -q 'versionCode = 11' app/build.gradle.kts
+          grep -q 'versionName = "2.7"' app/build.gradle.kts
+          echo "Sürücü sürümü: V11 / 2.7"
 
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
@@ -79,7 +79,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v12.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v11.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
@@ -92,7 +92,7 @@ jobs:
           done
           "$AAPT" dump badging dist/MERSIGO-Surucu-v12.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v12.apk | grep -q "versionCode='12'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v12.apk | grep -q "versionCode='11'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='12'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
