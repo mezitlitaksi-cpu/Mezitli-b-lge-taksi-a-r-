@@ -721,23 +721,10 @@ class MainActivity : Activity() {
             else handled
         }
 
-        val bottomBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(6), dp(5), dp(6))
-            setBackgroundColor(surface)
-            elevation = dp(20).toFloat()
-        }
-        val cells = ArrayList<LinearLayout>()
         val tabs = listOf("Anasayfa", "Yolculuk", "Favoriler", "Ödeme", "Hesabım")
         val symbols = listOf("⌂", "▣", "♡", "₺", "●")
         fun openTab(index: Int) {
-            cells.forEachIndexed { i, cell ->
-                val selected = i == index
-                cell.background = rounded(if (selected) Color.rgb(39, 55, 76) else Color.TRANSPARENT, 10)
-                (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
-                (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
-            }
+            menuPanel.visibility = View.GONE
             when (index) {
                 0 -> Toast.makeText(this, "Ana sayfa", Toast.LENGTH_SHORT).show()
                 3 -> android.app.AlertDialog.Builder(this).setTitle("Ücret tarifesi")
@@ -776,35 +763,45 @@ class MainActivity : Activity() {
                 1 -> showRideHistory()
             }
         }
+
+        menuPanel.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(55, 72, 94))
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(12); bottomMargin = dp(10)
+        })
         tabs.forEachIndexed { index, title ->
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(2), dp(3), dp(2), dp(3))
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(field, 13)
                 isClickable = true
                 isFocusable = true
+                setOnClickListener { openTab(index) }
             }
-            cell.addView(TextView(this).apply {
+            item.addView(TextView(this).apply {
                 text = symbols[index]
-                textSize = 30f
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                textSize = 21f
                 gravity = Gravity.CENTER
-                setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(35)))
-            cell.addView(TextView(this).apply {
+                setTextColor(accent)
+            }, LinearLayout.LayoutParams(dp(38), dp(36)))
+            item.addView(TextView(this).apply {
                 text = title
-                textSize = 13f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER_VERTICAL
+                setTextColor(ink)
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+            item.addView(TextView(this).apply {
+                text = "›"
+                textSize = 22f
                 gravity = Gravity.CENTER
-                maxLines = 1
-                includeFontPadding = false
-                setTextColor(if (index == 0) accent else secondary)
-            }, LinearLayout.LayoutParams(-1, dp(25)))
-            cell.setOnClickListener { openTab(index) }
-            cells.add(cell)
-            bottomBar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+                setTextColor(secondary)
+            }, LinearLayout.LayoutParams(dp(24), -1))
+            menuPanel.addView(item, LinearLayout.LayoutParams(-1, dp(52)).apply {
+                bottomMargin = dp(7)
+            })
         }
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         setContentView(root)
     }
 
