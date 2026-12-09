@@ -57,6 +57,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 16, 22)
@@ -1462,10 +1463,25 @@ class MainActivity : Activity() {
         stylePremiumDialog(dialog)
     }
 
+    private fun registerPassengerFcmToken(uid: String) {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (token.isBlank()) return@addOnSuccessListener
+                FirebaseFirestore.getInstance().collection("users").document(uid).set(
+                    mapOf(
+                        "fcmTokens" to FieldValue.arrayUnion(token),
+                        "fcmTokenUpdatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    com.google.firebase.firestore.SetOptions.merge()
+                )
+            }
+    }
+
     private fun ensureCustomerSession() {
         val auth = FirebaseAuth.getInstance()
         val existing = auth.currentUser
         if (existing != null) {
+            registerPassengerFcmToken(existing.uid)
             startPublicDriverMapListener()
             loadPassengerProfile(existing.uid)
             return
@@ -1473,6 +1489,7 @@ class MainActivity : Activity() {
         auth.signInAnonymously()
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
+                registerPassengerFcmToken(uid)
                 startPublicDriverMapListener()
                 loadPassengerProfile(uid)
             }
