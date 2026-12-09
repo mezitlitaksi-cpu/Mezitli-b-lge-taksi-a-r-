@@ -27,13 +27,20 @@ service cloud.firestore {
         && request.resource.data.phoneNumber.matches("^05[0-9]{9}$");
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["displayName", "phoneNumber"])
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() >= 2
-        && request.resource.data.displayName.size() <= 60
-        && request.resource.data.phoneNumber is string
-        && request.resource.data.phoneNumber.matches("^05[0-9]{9}$");
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["displayName", "phoneNumber"])
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() >= 2
+            && request.resource.data.displayName.size() <= 60
+            && request.resource.data.phoneNumber is string
+            && request.resource.data.phoneNumber.matches("^05[0-9]{9}$"))
+          || (request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["fcmTokens", "fcmTokenUpdatedAt"])
+            && request.resource.data.fcmTokens is list
+            && request.resource.data.fcmTokens.size() <= 10
+            && request.resource.data.fcmTokenUpdatedAt == request.time)
+        );
       allow delete: if isAdmin();
     }
 
@@ -178,6 +185,27 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["status", "cancelledAt", "cancelledBy"]));
       allow delete: if isAdmin();
+    }
+
+    match /rideRequests/{rideId}/messages/{messageId} {
+      function parentRide() {
+        return get(/databases/$(database)/documents/rideRequests/$(rideId));
+      }
+      function isRideParticipant() {
+        return signedIn() && (
+          parentRide().data.customerId == request.auth.uid
+          || parentRide().data.driverId == request.auth.uid
+        );
+      }
+      allow read: if isRideParticipant();
+      allow create: if isRideParticipant()
+        && request.resource.data.keys().hasOnly(["senderId", "text", "createdAt"])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /rideRequests/{rideId}/ratings/{raterId} {
