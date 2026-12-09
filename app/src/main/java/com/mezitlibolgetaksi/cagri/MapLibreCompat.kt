@@ -79,7 +79,7 @@ class Marker(val owner: MapView) : Overlay() {
     internal fun sync(map: MapLibreMap) {
         val bitmap = icon?.let { drawableToBitmap(it) }
         val opts = MarkerOptions().position(LatLng(position.latitude, position.longitude)).title(title).snippet(snippet)
-        if (bitmap != null) opts.icon(IconFactory.getInstance(owner.context).fromBitmap(bitmap))
+        if (bitmap != null) opts.icon(IconFactory.getInstance(owner.appContext).fromBitmap(bitmap))
         if (native == null) native = map.addMarker(opts) else {
             native!!.position = LatLng(position.latitude, position.longitude)
             native!!.title = title
@@ -134,7 +134,7 @@ class MapProjection(private val owner: MapView) {
     }
 }
 
-class MapView(val context: Context) : FrameLayout(context) {
+class MapView(context: Context) : FrameLayout(context) {\n    internal val appContext: Context = context.applicationContext
     internal var nativeMap: MapLibreMap? = null
     val controller = MapController(this)
     val overlays = OverlayList(this)
@@ -173,7 +173,7 @@ class MapView(val context: Context) : FrameLayout(context) {
     }
     fun setMultiTouchControls(enabled: Boolean) {}
     fun setBuiltInZoomControls(enabled: Boolean) {}
-    fun setTileSource(source: XYTileSource) { nativeMap?.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) }
+    fun setTileSource(source: XYTileSource) { /* MapLibre style is configured once when the map is initialized. */ }
     fun setMapOrientation(bearing: Float) {
         nativeMap?.let { it.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder(it.cameraPosition).bearing(bearing.toDouble()).build() }
     }
@@ -225,5 +225,5 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
         } catch (_: Exception) { false }
     }
     fun disableMyLocation() { try { listener?.let { providerContextLocationManager()?.removeUpdates(it) } } catch (_: Exception) {}; listener = null }
-    private fun providerContextLocationManager(): LocationManager? = try { map.context.getSystemService(Context.LOCATION_SERVICE) as LocationManager } catch (_: Exception) { null }
+    private fun providerContextLocationManager(): LocationManager? = try { map.appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager } catch (_: Exception) { null }
 }
