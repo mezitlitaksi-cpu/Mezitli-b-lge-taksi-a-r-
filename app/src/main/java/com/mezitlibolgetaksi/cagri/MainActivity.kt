@@ -288,17 +288,7 @@ class MainActivity : Activity() {
             includeFontPadding = false
         })
         topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        topBar.addView(Button(this).apply {
-            text = currentLanguage.uppercase(Locale.ROOT)
-            textSize = 9f
-            minHeight = 0
-            minWidth = 0
-            setPadding(0, 0, 0, 0)
-            isAllCaps = false
-            setTextColor(Color.rgb(220, 38, 48))
-            background = rounded(field, 13)
-            setOnClickListener { showLanguagePicker() }
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
+        // Dil ve harita görünümü seçenekleri sade menüde toplandı.
         val mapThemeButton = Button(this).apply {
             text = if (nightMapMode) "☀" else "☾"
             textSize = 17f
@@ -315,7 +305,7 @@ class MainActivity : Activity() {
                 text = if (nightMapMode) "☀" else "☾"
             }
         }
-        topBar.addView(mapThemeButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
+        // Harita teması menüden değiştiriliyor.
         onlineButton = Button(this).apply {
             text = languageText("BAĞLANIYOR", "CONNECTING", "جارٍ الاتصال", "ПОДКЛЮЧЕНИЕ", "VERBINDEN")
             textSize = 12f
@@ -537,9 +527,7 @@ class MainActivity : Activity() {
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
         rideFocusSummaryCard = summaryCard
-        dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(9)
-        })
+        // Kazanç özeti çağrı ve aktif yolculuk alanlarının altında gösterilir.
 
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -564,6 +552,9 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         dock.addView(activeRideContainer, LinearLayout.LayoutParams(-1, -2))
+        dock.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(9)
+        })
 
         numara = text("", 1f, ink)
         musteri = text("", 1f, ink)
@@ -649,8 +640,8 @@ class MainActivity : Activity() {
             elevation = dp(22).toFloat()
         }
         val driverTabCells = ArrayList<LinearLayout>()
-        val driverTabTitles = listOf("Ana Sayfa", "Ücret", "Favoriler", "Hesap", "Yolculuk")
-        val driverTabSymbols = listOf("⌂", "₺", "♡", "●", "▣")
+        val driverTabTitles = listOf("Ana Sayfa", "Yolculuk")
+        val driverTabSymbols = listOf("⌂", "▣")
         fun openDriverTab(index: Int) {
             driverTabCells.forEachIndexed { i, cell ->
                 val selected = i == index
@@ -823,11 +814,12 @@ class MainActivity : Activity() {
         val field = Color.rgb(31, 48, 70)
         val muted = Color.rgb(220, 232, 247)
         val items = listOf(
-            Triple("✓", "Sürücü onay", "Hesabının onay durumunu görüntüle"),
-            Triple("⚙", "Ayarlar", "Uygulama tercihlerini düzenle"),
-            Triple("⌖", "Haritalar", "Harita görünümünü değiştir"),
-            Triple("文", "Dil seçenekleri", "Uygulama dilini seç"),
-            Triple("▣", "Hesaplar", "Sürücü hesap bilgilerini görüntüle")
+            Triple("●", "Hesap bilgileri", "Sürücü hesabını görüntüle"),
+            Triple("ⓘ", "Uygulama bilgileri", "Sürüm ve uygulama bilgisi"),
+            Triple("文", "Dil seçimi", "Uygulama dilini değiştir"),
+            Triple("⌖", "Harita görünümü", "Açık veya koyu harita"),
+            Triple("⚙", "Ayarlar", "Uygulama tercihleri"),
+            Triple("↪", "Çıkış yap", "Sürücü hesabından güvenli çıkış")
         )
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -839,29 +831,19 @@ class MainActivity : Activity() {
             }
         }
         content.addView(TextView(this).apply {
-            text = "MERSİGO  •  SÜRÜCÜ PANELİ"
+            text = "MERSİGO  •  SÜRÜCÜ MENÜSÜ"
             textSize = 17f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(accent)
             letterSpacing = .04f
-            setPadding(dp(2), dp(3), dp(2), dp(4))
+            setPadding(dp(2), dp(3), dp(2), dp(12))
         })
-        content.addView(TextView(this).apply {
-            text = "İşlemlerini buradan kolayca yönet."
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(muted)
-            setPadding(dp(2), 0, dp(2), dp(13))
-        })
-        val dialog = AlertDialog.Builder(this)
-            .setView(content)
-            .setNegativeButton("KAPAT", null)
-            .create()
+        val dialog = AlertDialog.Builder(this).setView(content).setNegativeButton("KAPAT", null).create()
         items.forEachIndexed { index, item ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(11), dp(12), dp(11))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = GradientDrawable().apply {
                     setColor(field)
                     cornerRadius = dp(15).toFloat()
@@ -872,67 +854,71 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     dialog.dismiss()
                     when (index) {
-                        0 -> showDriverApprovalStatus()
-                        1 -> ayarlariGoster()
-                        2 -> {
+                        0 -> showDriverAccountInfo()
+                        1 -> {
+                            val version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "Bilinmiyor" } catch (_: Exception) { "Bilinmiyor" }
+                            AlertDialog.Builder(this@MainActivity).setTitle("Uygulama bilgileri")
+                                .setMessage("MERSİGO Sürücü\nSürüm: $version").setPositiveButton("TAMAM", null).show()
+                        }
+                        2 -> showLanguagePicker()
+                        3 -> {
                             nightMapMode = !nightMapMode
-                            getSharedPreferences("map_theme", MODE_PRIVATE).edit()
-                                .putBoolean("night", nightMapMode).apply()
+                            getSharedPreferences("map_theme", MODE_PRIVATE).edit().putBoolean("night", nightMapMode).apply()
                             applyMapTheme()
                             firebaseStatus.text = if (nightMapMode) "Koyu harita görünümü açık" else "Açık harita görünümü açık"
                         }
-                        3 -> showLanguagePicker()
-                        4 -> showDriverAccountInfo()
+                        4 -> ayarlariGoster()
+                        5 -> AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Çıkış yapılsın mı?")
+                            .setMessage("Çıkış yapmadan önce çevrimiçi durumun kapatılacak.")
+                            .setNegativeButton("VAZGEÇ", null)
+                            .setPositiveButton("ÇIKIŞ YAP") { _, _ ->
+                                val uid = driverUid
+                                val finishLogout = {
+                                    driverDocListener?.remove()
+                                    pendingRidesListener?.remove()
+                                    activeRideListener?.remove()
+                                    completedRidesSummaryListener?.remove()
+                                    presenceRef?.removeValue()
+                                    clearPublicDriverLocation()
+                                    stopDriverLocationUpdates()
+                                    FirebaseAuth.getInstance().signOut()
+                                    driverUid = null
+                                    driverOnline = false
+                                    showDriverLogin("Oturum kapatıldı. Devam etmek için tekrar giriş yap.")
+                                }
+                                if (uid != null && driverOnline) {
+                                    FirebaseFirestore.getInstance().collection("drivers").document(uid).update("isOnline", false)
+                                        .addOnSuccessListener { finishLogout() }
+                                        .addOnFailureListener { error ->
+                                            AlertDialog.Builder(this@MainActivity).setTitle("Çıkış yapılamadı")
+                                                .setMessage("Çevrimdışı durumu kaydedilemedi: ${error.localizedMessage}")
+                                                .setPositiveButton("TAMAM", null).show()
+                                        }
+                                } else finishLogout()
+                            }.show()
                     }
                 }
             }
             val icon = TextView(this).apply {
                 text = item.first
-                textSize = 23f
+                textSize = 22f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(accent)
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(58, 83, 119))
-                    cornerRadius = dp(12).toFloat()
-                }
+                background = GradientDrawable().apply { setColor(Color.rgb(58, 83, 119)); cornerRadius = dp(12).toFloat() }
             }
-            row.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)).apply {
-                rightMargin = dp(12)
-            })
-            val labels = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            labels.addView(TextView(this).apply {
-                text = item.second
-                textSize = 14f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                setTextColor(Color.WHITE)
-            })
-            labels.addView(TextView(this).apply {
-                text = item.third
-                textSize = 11f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(muted)
-                setPadding(0, dp(3), 0, 0)
-            })
+            row.addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            labels.addView(TextView(this).apply { text = item.second; textSize = 14f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(Color.WHITE) })
+            labels.addView(TextView(this).apply { text = item.third; textSize = 11f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(muted); setPadding(0, dp(3), 0, 0) })
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(TextView(this).apply {
-                text = "›"
-                textSize = 25f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                setTextColor(accent)
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(22), -1))
-            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(9)
-            })
+            row.addView(TextView(this).apply { text = "›"; textSize = 25f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(accent); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(22), -1))
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
-
     private fun showDriverApprovalStatus() {
         val uid = driverUid
         if (uid.isNullOrBlank()) {
