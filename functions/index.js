@@ -62,6 +62,62 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
 );
 
 
+// Yeni sohbet mesajını yalnızca yolculuğun diğer katılımcısına bildir.
+exports.notifyRideParticipantOnNewMessage = onDocumentCreated(
+  { document: "rideRequests/{rideId}/messages/{messageId}" },
+  async (event) => {
+    const message = event.data?.data();
+    if (!message || typeof message.text !== "string" || !message.text.trim()) return;
+    const rideId = String(event.params.rideId);
+    const messageId = String(event.params.messageId);
+    const senderId = String(message.senderId || "");
+    if (!senderId) return;
+
+    const db = getFirestore();
+    const rideSnap = await db.collection("rideRequests").doc(rideId).get();
+    if (!rideSnap.exists) return;
+    const ride = rideSnap.data();
+    const customerId = String(ride.customerId || "");
+    const driverId = String(ride.driverId || "");
+    let recipientId = "";
+    let recipientCollection = "";
+    if (senderId === customerId && driverId) {
+      recipientId = driverId;
+      recipientCollection = "drivers";
+    } else if (senderId === driverId && customerId) {
+      recipientId = customerId;
+      recipientCollection = "users";
+    } else {
+      return;
+    }
+
+    const recipient = await db.collection(recipientCollection).doc(recipientId).get();
+    if (!recipient.exists) return;
+    const tokens = Array.isArray(recipient.data().fcmTokens)
+      ? [...new Set(recipient.data().fcmTokens.filter((token) => typeof token === "string" && token))]
+      : [];
+    for (let i = 0; i < tokens.length; i += 500) {
+      const batch = tokens.slice(i, i + 500);
+      const response = await getMessaging().sendEachForMulticast({
+        tokens: batch,
+        data: { action: "chatMessage", rideId, messageId },
+        android: { priority: "high", ttl: 24 * 60 * 60 * 1000 }
+      });
+      const invalid = [];
+      response.responses.forEach((result, index) => {
+        const code = result.error?.code || "";
+        if (!result.success && (
+          code === "messaging/registration-token-not-registered" ||
+          code === "messaging/invalid-registration-token"
+        )) invalid.push(batch[index]);
+      });
+      if (invalid.length) {
+        await recipient.ref.update({ fcmTokens: FieldValue.arrayRemove(...invalid) });
+      }
+    }
+  }
+);
+
 // Müşteri bekleyen çağrıyı iptal ettiğinde, daha önce bildirim gönderilmiş
 // sürücü cihazlarına data-only iptal mesajı ile bildirimi kaldırt.
 exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
