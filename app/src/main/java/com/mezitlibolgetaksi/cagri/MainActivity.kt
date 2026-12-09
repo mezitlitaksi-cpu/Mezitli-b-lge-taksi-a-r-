@@ -3088,6 +3088,8 @@ class MainActivity : Activity() {
             activeStop2Marker = null
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+            activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
+            activeAlternativeRouteLines.clear()
             activeRouteLine = null
             activeRouteLineHalo = null
             activeRoutePoints = emptyList()
