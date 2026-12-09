@@ -19,6 +19,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="MERSİGO Sürücü" android:icon="@drawable/ic_mersin_surucu">
 
+        <activity android:name=".ChatActivity" android:exported="false" />
         <activity
             android:name=".IncomingRideActivity"
             android:exported="false"
