@@ -655,67 +655,14 @@ class MainActivity : Activity() {
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
-                1 -> AlertDialog.Builder(this)
-                    .setTitle("Ücret tarifesi")
-                    .setMessage("Açılış: 50 TL\nKilometre: 60 TL\n3 km'ye kadar asgari ücret: 230 TL\n\nKesin ücret seçilen rotaya göre hesaplanır.")
-                    .setPositiveButton("TAMAM", null)
-                    .show()
-                2 -> {
-                    val prefs = getSharedPreferences("vertigo_favorite_locations", MODE_PRIVATE)
-                    val saved = prefs.getStringSet("locations", emptySet())?.toList().orEmpty()
-                    val builder = AlertDialog.Builder(this).setTitle("Favori konumlar")
-                    if (saved.isEmpty()) {
-                        builder.setMessage("Henüz favori konum kaydedilmedi.")
-                    } else {
-                        builder.setItems(saved.toTypedArray()) { _, which ->
-                            val parts = saved[which].split(",")
-                            val lat = parts.getOrNull(0)?.toDoubleOrNull()
-                            val lon = parts.getOrNull(1)?.toDoubleOrNull()
-                            if (lat != null && lon != null) mapView?.controller?.animateTo(GeoPoint(lat, lon))
-                        }
-                    }
-                    builder.setPositiveButton("HARİTA MERKEZİNİ KAYDET") { _, _ ->
-                        val center = mapView?.mapCenter
-                        if (center != null) {
-                            val next = prefs.getStringSet("locations", emptySet())?.toMutableSet() ?: mutableSetOf()
-                            next.add(String.format(Locale.US, "%.6f,%.6f", center.latitude, center.longitude))
-                            prefs.edit().putStringSet("locations", next).apply()
-                            Toast.makeText(this, "Harita konumu favorilere eklendi.", Toast.LENGTH_SHORT).show()
-                        }
-                    }.setNegativeButton("KAPAT", null).show()
-                }
-                3 -> {
-                    val uid = driverUid
-                    if (uid == null) {
-                        AlertDialog.Builder(this).setTitle("Hesap bilgilerim")
-                            .setMessage("Sürücü hesabı henüz yüklenmedi.")
-                            .setPositiveButton("KAPAT", null).show()
-                    } else {
-                        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
-                            .addOnSuccessListener { profile ->
-                                val name = profile.getString("displayName") ?: "Belirtilmedi"
-                                val email = profile.getString("email") ?: FirebaseAuth.getInstance().currentUser?.email ?: "Belirtilmedi"
-                                val plate = profile.getString("plateNumber") ?: profile.getString("plate") ?: "Belirtilmedi"
-                                val approval = profile.getString("approvalStatus") ?: "Belirtilmedi"
-                                AlertDialog.Builder(this)
-                                    .setTitle("Hesap bilgilerim")
-                                    .setMessage("Ad soyad: $name\nE-posta: $email\nPlaka: $plate\nOnay durumu: $approval")
-                                    .setPositiveButton("KAPAT", null).show()
-                            }
-                            .addOnFailureListener { error ->
-                                firebaseStatus.text = "Hesap bilgileri alınamadı: ${error.localizedMessage}"
-                            }
-                    }
-                }
-                4 -> {
+                1 -> {
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
                     if (activeRideId != null) {
-                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
-                        AlertDialog.Builder(this).setTitle("Yolculuk")
-                            .setMessage("Şu anda aktif yolculuğun yok. Yeni müşteri çağrıları ana sayfadaki panelde görünür.")
-                            .setPositiveButton("TAMAM", null).show()
+                        firebaseStatus.text = "Aktif yolculuk yok. Yeni çağrılar ana sayfada görünür."
+                        dockScroll.post { dockScroll.smoothScrollTo(0, 0) }
                     }
                 }
             }
