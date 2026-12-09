@@ -11,6 +11,14 @@
         android:icon="@drawable/ic_mersin_yolcu"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+        <activity android:name=".ChatActivity" android:exported="false" />
+        <service
+            android:name=".PassengerMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true">
