@@ -168,6 +168,11 @@ class MainActivity : Activity() {
     private var rideFocusDockScroll: ScrollView? = null
     private var rideFocusBottomBar: View? = null
     private var rideDestinationPanel: LinearLayout? = null
+    private var navigationGuidanceBanner: LinearLayout? = null
+    private var navigationGuidanceArrow: TextView? = null
+    private var navigationGuidanceInstruction: TextView? = null
+    private var navigationGuidanceRoad: TextView? = null
+    private var navigationGuidanceDistance: TextView? = null
     private var rideDestinationAddress: TextView? = null
     private var rideDestinationSubline: TextView? = null
     private var rideDestinationArrow: TextView? = null
@@ -183,6 +188,9 @@ class MainActivity : Activity() {
         val latitude: Double,
         val longitude: Double,
         val text: String,
+        val roadName: String = "",
+        val maneuverType: String = "",
+        val modifier: String = "",
         var announced200m: Boolean = false,
         var announced100m: Boolean = false,
         var announcedTurn: Boolean = false
@@ -456,6 +464,52 @@ class MainActivity : Activity() {
         }
         rideDestinationPanel = destinationPanel
         root.addView(destinationPanel, FrameLayout.LayoutParams(-1, dp(64), Gravity.TOP).apply {
+            setMargins(dp(12), dp(12), dp(12), 0)
+        })
+
+        // Compact turn-by-turn banner replaces the old top cards while a ride is in progress.
+        val guidanceBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(9), dp(14), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(246, 12, 23, 39))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(52, 126, 205))
+            }
+            elevation = dp(12).toFloat()
+            visibility = View.GONE
+        }
+        navigationGuidanceArrow = text("↑", 34f, Color.rgb(255, 202, 74), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, dp(12), 0)
+            minWidth = dp(44)
+        }
+        guidanceBanner.addView(navigationGuidanceArrow, LinearLayout.LayoutParams(dp(48), dp(54)))
+        val guidanceTextColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        navigationGuidanceInstruction = text("DÜZ DEVAM EDİN", 14f, Color.WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        guidanceTextColumn.addView(navigationGuidanceInstruction)
+        navigationGuidanceRoad = text("Yol bilgisi bekleniyor", 11f, Color.rgb(183, 202, 224)).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(3), 0, 0)
+        }
+        guidanceTextColumn.addView(navigationGuidanceRoad)
+        guidanceBanner.addView(guidanceTextColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        navigationGuidanceDistance = text("-- m", 16f, Color.rgb(255, 202, 74), true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(dp(8), 0, 0, 0)
+        }
+        guidanceBanner.addView(navigationGuidanceDistance)
+        navigationGuidanceBanner = guidanceBanner
+        root.addView(guidanceBanner, FrameLayout.LayoutParams(-1, dp(76), Gravity.TOP).apply {
             setMargins(dp(12), dp(12), dp(12), 0)
         })
 
@@ -2025,6 +2079,7 @@ class MainActivity : Activity() {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
                 updateNavigationVoice(location)
+                runOnUiThread { updateNavigationBanner(location) }
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
@@ -2453,6 +2508,43 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun updateNavigationBanner(location: Location) {
+        if (!rideFocusModeActive || !navigationGuidanceActive) return
+        val next = navigationInstructions.firstOrNull { !it.announcedTurn }
+        if (next == null) {
+            navigationGuidanceArrow?.text = "↑"
+            navigationGuidanceInstruction?.text = "ROTAYI TAKİP EDİN"
+            navigationGuidanceRoad?.text = "Güzergâh bilgisi güncelleniyor"
+            navigationGuidanceDistance?.text = ""
+            return
+        }
+        val distance = FloatArray(1)
+        Location.distanceBetween(
+            location.latitude, location.longitude,
+            next.latitude, next.longitude, distance
+        )
+        val meters = distance[0].toInt().coerceAtLeast(0)
+        val modifier = next.modifier.lowercase(Locale.ROOT)
+        val arrow = when {
+            next.maneuverType == "roundabout" || next.maneuverType == "rotary" -> "⟳"
+            modifier.contains("uturn") -> "↶"
+            modifier.contains("left") -> "↰"
+            modifier.contains("right") -> "↱"
+            next.maneuverType == "fork" -> "⑂"
+            else -> "↑"
+        }
+        navigationGuidanceArrow?.text = arrow
+        navigationGuidanceInstruction?.text = next.text
+            .replace(".", "")
+            .uppercase(Locale("tr", "TR"))
+        navigationGuidanceRoad?.text = next.roadName.ifBlank { "Yol adı belirtilmemiş" }
+        navigationGuidanceDistance?.text = if (meters >= 1000) {
+            String.format(Locale("tr", "TR"), "%.1f km", meters / 1000f)
+        } else {
+            "$meters m"
+        }
+    }
+
     private fun speakNavigation(message: String) {
         if (!navigationVoiceEnabled || !navigationVoiceReady) return
         navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
@@ -2479,6 +2571,8 @@ class MainActivity : Activity() {
 
     private fun clearNavigationVoice() {
         navigationInstructions.clear()
+        pendingSafetyAnnouncementRideId = null
+        navigationGuidanceBanner?.visibility = View.GONE
         navigationTts?.stop()
     }
 
@@ -2567,7 +2661,10 @@ class MainActivity : Activity() {
                                 NavigationInstruction(
                                     maneuverLocation.getDouble(1),
                                     maneuverLocation.getDouble(0),
-                                    navigationStepText(type, modifier, roadName)
+                                    navigationStepText(type, modifier, roadName),
+                                    roadName,
+                                    type,
+                                    modifier
                                 )
                             )
                         }
@@ -2600,7 +2697,7 @@ class MainActivity : Activity() {
                             val alternative = Polyline().apply {
                                 setPoints(alternativePoints)
                                 outlinePaint.color = if (routeIndex % 2 == 1) Color.rgb(255, 170, 65) else Color.rgb(155, 115, 235)
-                                outlinePaint.strokeWidth = dp(5).toFloat()
+                                outlinePaint.strokeWidth = dp(3).toFloat()
                                 outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                                 outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                                 outlinePaint.isAntiAlias = true
@@ -2613,7 +2710,7 @@ class MainActivity : Activity() {
                     val halo = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.argb(235, 7, 12, 20)
-                        outlinePaint.strokeWidth = dp(13).toFloat()
+                        outlinePaint.strokeWidth = dp(8).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
@@ -2621,7 +2718,7 @@ class MainActivity : Activity() {
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(25, 118, 255)
-                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeWidth = dp(4).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
@@ -3076,7 +3173,8 @@ class MainActivity : Activity() {
         rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
-        rideFocusTopBar?.visibility = View.VISIBLE
+        rideFocusTopBar?.visibility = if (enabled) View.GONE else View.VISIBLE
+        navigationGuidanceBanner?.visibility = if (enabled) View.VISIBLE else View.GONE
         onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
@@ -3112,7 +3210,9 @@ class MainActivity : Activity() {
         rideDistanceTrackingActive = status == "inProgress"
         if (!rideDistanceTrackingActive) lastRideDistanceFix = null
         setRideFocusMode(status == "inProgress")
-        rideDestinationPanel?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
+        rideDestinationPanel?.visibility = if (status == "inProgress") View.GONE else View.GONE
+        navigationGuidanceBanner?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
+        lastDriverLocation?.let { updateNavigationBanner(it) }
         if (status == "completed" || status == "cancelled") {
             if (status == "completed") {
                 val passengerId = snapshot.getString("customerId").orEmpty()
