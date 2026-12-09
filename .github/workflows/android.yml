@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main, mersigo-location-cost-phase1 ]
+    branches: [ main, mersigo-location-cost-phase1, mersigo-maplibre-migration ]
   workflow_dispatch:
 
 jobs:
