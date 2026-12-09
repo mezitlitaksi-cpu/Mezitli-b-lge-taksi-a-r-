@@ -802,11 +802,24 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun clearPublicDriverMapMarkers() {
+        if (::mapView.isInitialized) {
+            publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
+            mapView.invalidate()
+        }
+        publicDriverMarkers.clear()
+        publicDriverLocationTimes.clear()
+    }
+
     private fun startPublicDriverMapListener() {
-        if (publicDriverLocationsListener != null || !::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
+        if (currentRideId != null || publicDriverLocationsListener != null || !::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
         publicDriverLocationsListener = FirebaseFirestore.getInstance().collection("publicDriverLocations")
             .whereEqualTo("isOnline", true)
             .addSnapshotListener { snapshot, error ->
+                if (currentRideId != null) {
+                    clearPublicDriverMapMarkers()
+                    return@addSnapshotListener
+                }
                 if (error != null) {
                     rideStatusLabel.text = "Canlı taksi konumları alınamadı: " + error.localizedMessage
                     return@addSnapshotListener
@@ -1894,6 +1907,9 @@ class MainActivity : Activity() {
         batch.commit()
             .addOnSuccessListener {
                 currentRideId = rideRef.id
+                // Çağrı oluşturuldu: diğer çevrimiçi taksileri haritadan kaldır ve canlı listeyi durdur.
+                stopPublicDriverMapListener()
+                clearPublicDriverMapMarkers()
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 rideListener?.remove()
                 rideListener = rideRef.addSnapshotListener { snapshot, error ->
@@ -2220,6 +2236,8 @@ class MainActivity : Activity() {
         currentRideId = null
         currentRideStatus = null
         selectedDriverId = null
+        clearPublicDriverMapMarkers()
+        startPublicDriverMapListener()
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
