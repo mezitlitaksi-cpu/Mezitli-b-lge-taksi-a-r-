@@ -5,8 +5,11 @@ on:
   push:
     branches:
       - main
+      - fix/soft-ride-alert-background
     paths:
       - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
+      - app/src/main/java/com/mezitlibolgetaksi/cagri/DriverMessagingService.kt
+      - .github/workflows/android-apk.yml
 
 permissions:
   contents: read
