@@ -62,17 +62,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.views.overlay.Overlay
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -246,7 +235,6 @@ class MainActivity : Activity() {
         window.statusBarColor = surface
         window.navigationBarColor = surface
         window.decorView.systemUiVisibility = 0
-        Configuration.getInstance().userAgentValue = packageName
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
