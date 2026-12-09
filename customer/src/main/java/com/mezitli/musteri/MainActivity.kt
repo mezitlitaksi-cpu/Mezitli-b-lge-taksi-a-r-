@@ -228,7 +228,7 @@ class MainActivity : Activity() {
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
-            controller.setZoom(15.2)
+            controller.setZoom(16.2)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         applyMapTheme()
