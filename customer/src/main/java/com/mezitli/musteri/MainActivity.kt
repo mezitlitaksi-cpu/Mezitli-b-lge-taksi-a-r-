@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private var addressSearchRunnable: Runnable? = null
     private var addressSearchGeneration = 0
     private lateinit var fareLabel: TextView
+    private lateinit var taxiCallButton: Button
     private var estimatedFare: Int? = null
     private var estimatedDistanceKm: Double? = null
     private var estimatedDestination: String? = null
@@ -385,9 +386,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(3))
         }
         pickupContent.addView(pickupSuggestions, LinearLayout.LayoutParams(-1, -2))
-        routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(11)
-        })
+        // Alış kartı ekranda gösterilmiyor; GPS alış konumu arka planda korunuyor.
         pickupAddress.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -440,7 +439,8 @@ class MainActivity : Activity() {
                         estimatedFare = null
                         estimatedDistanceKm = null
                         estimatedDestination = null
-                        fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
+                        taxiCallButton.visibility = View.GONE
+                    fareLabel.text = "Adres seçilince ücret otomatik hesaplanır"
                         mapView.invalidate()
                     }
                     searchDestinationAddresses(s?.toString().orEmpty())
@@ -454,9 +454,7 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         destinationContent.addView(destinationRow)
-        routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(13)
-        })
+        routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
 
         fun addStopRow(number: Int): EditText {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -484,13 +482,13 @@ class MainActivity : Activity() {
                 }
             }, LinearLayout.LayoutParams(dp(90), dp(38)))
             row.visibility = View.GONE
-            routeBox.addView(row)
+            // Durak alanı ana ekranda gösterilmiyor.
             val suggestions = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 visibility = View.GONE
                 setPadding(dp(22), dp(2), 0, dp(3))
             }
-            routeBox.addView(suggestions, LinearLayout.LayoutParams(-1, -2))
+            // Durak önerileri ana ekranda gösterilmiyor.
             addressInput.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -523,8 +521,7 @@ class MainActivity : Activity() {
         passengerCountSpinner = android.widget.Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1 kişi", "2 kişi", "3 kişi", "4 kişi"))
         }
-        passengerRow.addView(passengerCountSpinner, LinearLayout.LayoutParams(dp(110), dp(42)))
-        // Yolcu sayısı satırı ana çağrı ekranından kaldırıldı; varsayılan değer korunuyor.
+        // Yolcu sayısı ana ekranda gösterilmiyor; varsayılan değer korunuyor.
         destinationSuggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -539,8 +536,7 @@ class MainActivity : Activity() {
             setTextColor(secondary)
             isChecked = false
         }
-        // Telefon paylaşımı ve ücret özeti alt penceresi ana ekrandan kaldırıldı.
-        // İlgili durum alanları çağrı akışıyla uyumluluk için korunuyor.
+        // Telefon paylaşımı ve ücret özeti ana ekranda gösterilmiyor.
         fareLabel = label("", 12f, secondary, true)
 
         val call = Button(this).apply {
@@ -550,8 +546,10 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = rounded(accent, 15)
+            visibility = View.GONE
             setOnClickListener { requestTaxi() }
         }
+        taxiCallButton = call
         dock.addView(call, LinearLayout.LayoutParams(-1, dp(51)))
 
         rideStatusLabel = label("Güvenli bağlantı hazırlanıyor...", 10f, secondary, false).apply {
@@ -636,7 +634,7 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(dock)
         }
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM).apply {
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(210), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(12))
         })
 
@@ -648,7 +646,7 @@ class MainActivity : Activity() {
         handle.setOnClickListener {
             dockExpanded = !dockExpanded
             val params = dockScroll.layoutParams as FrameLayout.LayoutParams
-            params.height = dp(if (dockExpanded) 300 else 76)
+            params.height = dp(if (dockExpanded) 210 else 76)
             dockScroll.layoutParams = params
             if (dockExpanded) dockScroll.smoothScrollTo(0, 0)
             dockScroll.requestLayout()
@@ -1706,7 +1704,8 @@ class MainActivity : Activity() {
                     estimatedDestination = destination.text.toString().trim()
                     drawRoadRoute(startLat, startLon, endLat, endLon, true)
                     fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
-                    rideStatusLabel.text = "Ücret otomatik hesaplandı. Taksi çağırabilirsin."
+                    taxiCallButton.visibility = View.VISIBLE
+                    rideStatusLabel.text = "Rota hazır. Taksi çağırabilirsin."
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -1714,6 +1713,7 @@ class MainActivity : Activity() {
                     estimatedFare = null
                     estimatedDistanceKm = null
                     estimatedDestination = null
+                    taxiCallButton.visibility = View.GONE
                     fareLabel.text = "Ücret hesaplanamadı. Harita noktalarını tekrar seç."
                     rideStatusLabel.text = e.localizedMessage ?: "Rota servisine ulaşılamadı."
                 }
