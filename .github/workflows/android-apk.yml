@@ -2,6 +2,11 @@ name: Android APK Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
 
 permissions:
   contents: read
