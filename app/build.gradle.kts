@@ -29,6 +29,9 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    // MapLibre Native is introduced alongside osmdroid while the map interaction
+    // layer is migrated; osmdroid remains the fallback until parity is verified.
+    implementation("org.maplibre.gl:android-sdk:13.6.1")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
