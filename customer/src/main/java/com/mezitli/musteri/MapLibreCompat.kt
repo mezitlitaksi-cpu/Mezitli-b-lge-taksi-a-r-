@@ -147,7 +147,7 @@ class MapView(context: Context) : FrameLayout(context) {\n    internal val appCo
     private val drawLayer = ImageView(context)
     private var started = false
     private val attribution = TextView(context).apply {
-        text = "© OpenStreetMap contributors"
+        text = "© OpenStreetMap contributors · OpenFreeMap"
         textSize = 10f
         setTextColor(android.graphics.Color.WHITE)
         setBackgroundColor(0x88000000.toInt())
@@ -187,7 +187,7 @@ class MapView(context: Context) : FrameLayout(context) {\n    internal val appCo
     internal fun overlayAdded(o: Overlay) { if (o is CopyrightOverlay) attribution.text = o.notice; if (o is MapEventsOverlay) nativeMap?.let(o::attach); syncOverlay(o); invalidate() }
     internal fun overlayRemoved(o: Overlay) { nativeMap?.let { m -> when(o) { is Marker -> o.remove(m); is Polyline -> o.remove(m) } }; invalidate() }
     internal fun refresh(o: Overlay) { syncOverlay(o) }
-    private fun syncOverlay(o: Overlay) { val m = nativeMap ?: return; when(o) { is Marker -> o.sync(m); is Polyline -> { o.owner = this; o.sync(m) } } }
+    private fun syncOverlay(o: Overlay) { val m = nativeMap ?: return; when(o) { is Marker -> o.sync(m); is Polyline -> { o.owner = this; o.sync(m) }; is MapEventsOverlay -> o.attach(m) } }
     override fun invalidate() {
         super.invalidate()
         if (width <= 0 || height <= 0 || overlays.isEmpty()) return
