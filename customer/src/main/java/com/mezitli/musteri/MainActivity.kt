@@ -2653,8 +2653,9 @@ class MainActivity : Activity() {
         val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
-            newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            newMarker.icon = BitmapDrawable(resources, createBlueDirectionArrow())
+            newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            // Aktif yolculukta sürücü, mavi ok yerine aynı sarı taksi simgesiyle görünür.
+            newMarker.icon = BitmapDrawable(resources, createYellowTaxiIcon())
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
