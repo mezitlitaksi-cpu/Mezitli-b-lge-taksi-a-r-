@@ -127,6 +127,7 @@ class MainActivity : Activity() {
     private var activeRouteLineHalo: Polyline? = null
     private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
+    private var googleMapsButton: Button? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
     private var pendingSafetyAnnouncementRideId: String? = null
@@ -228,7 +229,7 @@ class MainActivity : Activity() {
                 }
                 if (pendingSafetyAnnouncementRideId != null) {
                     navigationTts?.speak(
-                        "Can güvenliğiniz için emniyet kemerinizi takınız.",
+                        "Can güvenliğiniz için lütfen emniyet kemerinizi takınız.",
                         TextToSpeech.QUEUE_FLUSH,
                         null,
                         "ride_safety_" + pendingSafetyAnnouncementRideId
@@ -610,6 +611,36 @@ class MainActivity : Activity() {
         rideFocusLocateButton = locate
         root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
             setMargins(0, 0, dp(16), dp(390))
+        })
+
+        // Google Haritalar yalnızca sürücünün açıkça dokunmasıyla açılır.
+        googleMapsButton = Button(this).apply {
+            text = "GOOGLE HARİTALAR'DA AÇ"
+            textSize = 11f
+            isAllCaps = false
+            minHeight = dp(44)
+            minWidth = 0
+            setPadding(dp(12), 0, dp(12), 0)
+            setTextColor(Color.rgb(12, 27, 43))
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            background = GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(14).toFloat()
+            }
+            elevation = dp(9).toFloat()
+            visibility = View.GONE
+            setOnClickListener {
+                val lat = activeNavigationTargetLat
+                val lon = activeNavigationTargetLon
+                if (lat != null && lon != null) {
+                    openGoogleMapsNavigation(lat, lon)
+                } else {
+                    Toast.makeText(this@MainActivity, "Önce yolculuk güzergâhı hazırlanmalı.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        root.addView(googleMapsButton, FrameLayout.LayoutParams(-2, dp(46), Gravity.END or Gravity.BOTTOM).apply {
+            setMargins(0, 0, dp(16), dp(450))
         })
 
         val dock = LinearLayout(this).apply {
@@ -2573,6 +2604,7 @@ class MainActivity : Activity() {
         navigationInstructions.clear()
         pendingSafetyAnnouncementRideId = null
         navigationGuidanceBanner?.visibility = View.GONE
+        googleMapsButton?.visibility = View.GONE
         navigationTts?.stop()
     }
 
@@ -3574,7 +3606,9 @@ class MainActivity : Activity() {
                     val googleTargetLat = if (hasTwoStops) stop1Lat else destinationLat
                     val googleTargetLon = if (hasTwoStops) stop1Lon else destinationLon
                     if (googleTargetLat != null && googleTargetLon != null) {
-                        openGoogleMapsNavigation(googleTargetLat, googleTargetLon)
+                        activeNavigationTargetLat = googleTargetLat
+                        activeNavigationTargetLon = googleTargetLon
+                        googleMapsButton?.visibility = View.VISIBLE
                     }
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
