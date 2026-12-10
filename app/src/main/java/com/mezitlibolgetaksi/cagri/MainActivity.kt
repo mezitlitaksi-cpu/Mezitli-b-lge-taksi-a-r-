@@ -787,9 +787,9 @@ class MainActivity : Activity() {
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     val deltaY = event.rawY - dockTouchStartY
-                    if (deltaY > dp(20)) setDockExpanded(false)
-                    else if (deltaY < -dp(20)) setDockExpanded(true)
-                    else setDockExpanded(!dockExpanded)
+                    if (deltaY > dp(20)) setRideActionPanelExpanded(false)
+                    else if (deltaY < -dp(20)) setRideActionPanelExpanded(true)
+                    else setRideActionPanelExpanded(!rideActionPanelExpanded)
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> true
