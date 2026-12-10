@@ -2212,11 +2212,21 @@ class MainActivity : Activity() {
                         previousCameraFix == null ||
                         (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
                     )
-                    // Sürüş oku her geçerli GPS güncellemesinde tek konumda tutulur.
+                    val movementBearing = when {
+                        location.hasBearing() && location.speed >= 0.8f -> location.bearing
+                        previousCameraFix != null && previousCameraFix.distanceTo(location) >= 3f ->
+                            previousCameraFix.bearingTo(location)
+                        else -> null
+                    }
+                    // Aktif güzergâhta harita aracın hareket yönüne otomatik döner.
                     if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
-                        mapView?.controller?.animateTo(point)
-                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(17.5)
+                        if (activeRoutePoints.size >= 2 && movementBearing != null) {
+                            mapView?.controller?.animateTo(point, movementBearing)
+                            mapView?.controller?.setZoom(17.5)
+                        } else {
+                            mapView?.controller?.animateTo(point)
+                        }
                         lastDriverCameraLocation = Location(location)
                         lastDriverCameraMoveAtMillis = nowForCamera
                     }

@@ -133,6 +133,15 @@ class MapController(private val owner: MapView) {
     fun setZoom(zoom: Double) = owner.nativeMap?.let { it.animateCamera(CameraUpdateFactory.zoomTo(zoom)) }
     fun setCenter(point: GeoPoint) = owner.nativeMap?.let { it.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(point.latitude, point.longitude)).zoom(it.cameraPosition.zoom).build() }
     fun animateTo(point: GeoPoint) = owner.nativeMap?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(point.latitude, point.longitude)))
+    fun animateTo(point: GeoPoint, bearing: Float) = owner.nativeMap?.let { map ->
+        val current = map.cameraPosition
+        val target = org.maplibre.android.camera.CameraPosition.Builder(current)
+            .target(LatLng(point.latitude, point.longitude))
+            .bearing(bearing.toDouble())
+            .zoom(current.zoom.coerceAtLeast(16.5))
+            .build()
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(target), 900)
+    }
 }
 class MapProjection(private val owner: MapView) {
     fun toPixels(point: GeoPoint, out: Point) {

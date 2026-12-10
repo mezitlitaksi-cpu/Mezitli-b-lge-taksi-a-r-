@@ -2315,7 +2315,8 @@ class MainActivity : Activity() {
                         updateDriverMarker(
                             liveDriverLocation,
                             snapshot.get("pickup") as? Map<*, *>,
-                            rideStatus == "accepted"
+                            rideStatus == "accepted",
+                            rideStatus == "inProgress"
                         )
                         if (rideStatus == "inProgress" && previousRideStatus != "inProgress") {
                             val driverLat = (liveDriverLocation?.get("latitude") as? Number)?.toDouble()
@@ -2678,7 +2679,8 @@ class MainActivity : Activity() {
     private fun updateDriverMarker(
         location: Map<*, *>?,
         pickup: Map<*, *>?,
-        isApproachingPickup: Boolean
+        isApproachingPickup: Boolean,
+        isInProgress: Boolean
     ) {
         val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
         val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
@@ -2695,6 +2697,24 @@ class MainActivity : Activity() {
             driverMarker = newMarker
         }
         val previousPoint = marker.position
+        if (isInProgress && !isFirstDriverPosition && previousPoint != null) {
+            val distance = FloatArray(1)
+            android.location.Location.distanceBetween(
+                previousPoint.latitude, previousPoint.longitude,
+                point.latitude, point.longitude, distance
+            )
+            if (distance[0] >= 2f && distance[0] <= 500f) {
+                val previous = Location("ride-camera").apply {
+                    latitude = previousPoint.latitude
+                    longitude = previousPoint.longitude
+                }
+                val current = Location("ride-camera").apply {
+                    latitude = point.latitude
+                    longitude = point.longitude
+                }
+                mapView.controller.animateTo(point, previous.bearingTo(current))
+            }
+        }
         activeRideDriverMarkerAnimator?.cancel()
         if (!isFirstDriverPosition && previousPoint != null) {
             val distance = FloatArray(1)
