@@ -10,6 +10,13 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -146,6 +153,15 @@ class MapView(context: Context) : FrameLayout(context) {
     }
     private val nativeView: NativeMapView
     private val drawLayer = ImageView(context)
+    // Traffic-signal locations are loaded from OpenStreetMap after the map stops moving.
+    private val trafficSignalHandler = Handler(Looper.getMainLooper())
+    private val trafficSignalExecutor = Executors.newSingleThreadExecutor()
+    private val trafficSignalMarkers = mutableListOf<org.maplibre.android.annotations.Marker>()
+    private var trafficSignalRefreshRunnable: Runnable? = null
+    @Volatile private var trafficSignalRequestId = 0
+    private var lastTrafficSignalBoundsKey: String? = null
+    private var lastTrafficSignalFetchAtMillis = 0L
+    private val trafficSignalBitmap: Bitmap by lazy { createTrafficSignalBitmap() }
     private var started = false
     private val attribution = TextView(context).apply {
         text = "© OpenStreetMap contributors · OpenFreeMap"
@@ -168,6 +184,8 @@ class MapView(context: Context) : FrameLayout(context) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(36.745, 34.535)).zoom(16.5).build()
                 overlays.forEach { syncOverlay(it) }
+                map.addOnCameraIdleListener { scheduleTrafficSignalRefresh(map) }
+                scheduleTrafficSignalRefresh(map)
                 invalidate()
             }
         }
@@ -199,6 +217,148 @@ class MapView(context: Context) : FrameLayout(context) {
             drawLayer.setImageBitmap(bitmap)
         } catch (_: Exception) {}
     }
+    private fun scheduleTrafficSignalRefresh(map: MapLibreMap) {
+        trafficSignalRefreshRunnable?.let { trafficSignalHandler.removeCallbacks(it) }
+        val task = Runnable { refreshTrafficSignals(map) }
+        trafficSignalRefreshRunnable = task
+        trafficSignalHandler.postDelayed(task, 900L)
+    }
+
+    private fun refreshTrafficSignals(map: MapLibreMap) {
+        if (map.cameraPosition.zoom < 14.5) {
+            trafficSignalRequestId++
+            clearTrafficSignalMarkers(map)
+            lastTrafficSignalBoundsKey = null
+            return
+        }
+
+        val bounds = try {
+            map.projection.visibleRegion.latLngBounds
+        } catch (_: Exception) {
+            return
+        }
+        val south = bounds.latitudeSouth
+        val west = bounds.longitudeWest
+        val north = bounds.latitudeNorth
+        val east = bounds.longitudeEast
+        if (north <= south || east <= west || (north - south) > 0.16 || (east - west) > 0.16) return
+
+        val boundsKey = String.format(Locale.US, "%.3f,%.3f,%.3f,%.3f", south, west, north, east)
+        val now = System.currentTimeMillis()
+        if (boundsKey == lastTrafficSignalBoundsKey && now - lastTrafficSignalFetchAtMillis < 120_000L) return
+        if (now - lastTrafficSignalFetchAtMillis < 12_000L) return
+
+        lastTrafficSignalBoundsKey = boundsKey
+        lastTrafficSignalFetchAtMillis = now
+        val requestId = ++trafficSignalRequestId
+        trafficSignalExecutor.execute {
+            val points = try {
+                fetchTrafficSignalLocations(south, west, north, east)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            trafficSignalHandler.post {
+                if (requestId != trafficSignalRequestId || nativeMap !== map) return@post
+                clearTrafficSignalMarkers(map)
+                val icon = IconFactory.getInstance(appContext).fromBitmap(trafficSignalBitmap)
+                points.take(120).forEach { point ->
+                    try {
+                        val marker = map.addMarker(
+                            MarkerOptions()
+                                .position(LatLng(point.latitude, point.longitude))
+                                .title("Trafik lambası")
+                                .snippet("OpenStreetMap verisi")
+                                .icon(icon)
+                        )
+                        trafficSignalMarkers.add(marker)
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+
+    private fun fetchTrafficSignalLocations(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double
+    ): List<GeoPoint> {
+        val query = "[out:json][timeout:15];node[\"highway\"=\"traffic_signals\"]($south,$west,$north,$east);out body;"
+        val connection = (URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12_000
+            readTimeout = 18_000
+            doOutput = true
+            setRequestProperty("User-Agent", "MERSIGO-Driver/2.7.1 (OpenStreetMap traffic-signal map layer)")
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+        }
+        try {
+            val payload = "data=" + URLEncoder.encode(query, "UTF-8")
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val response = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val jsonText = response.bufferedReader().use { it.readText() }
+            if (connection.responseCode !in 200..299) return emptyList()
+            val elements = JSONObject(jsonText).optJSONArray("elements") ?: return emptyList()
+            val result = ArrayList<GeoPoint>(elements.length())
+            for (index in 0 until elements.length()) {
+                val element = elements.optJSONObject(index) ?: continue
+                val lat = element.optDouble("lat", Double.NaN)
+                val lon = element.optDouble("lon", Double.NaN)
+                if (lat.isFinite() && lon.isFinite()) result.add(GeoPoint(lat, lon))
+            }
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun clearTrafficSignalMarkers(map: MapLibreMap) {
+        trafficSignalMarkers.toList().forEach { marker ->
+            try { map.removeAnnotation(marker) } catch (_: Exception) {}
+        }
+        trafficSignalMarkers.clear()
+    }
+
+    private fun createTrafficSignalBitmap(): Bitmap {
+        val density = resources.displayMetrics.density
+        val width = (34f * density).toInt().coerceAtLeast(34)
+        val height = (72f * density).toInt().coerceAtLeast(72)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = width / 2f
+        val housingWidth = width * 0.66f
+        val left = cx - housingWidth / 2f
+        val right = cx + housingWidth / 2f
+        val top = height * 0.05f
+        val bottom = height * 0.78f
+
+        paint.color = android.graphics.Color.rgb(48, 54, 62)
+        canvas.drawRoundRect(android.graphics.RectF(left, top, right, bottom), width * 0.16f, width * 0.16f, paint)
+        paint.color = android.graphics.Color.rgb(220, 225, 232)
+        paint.strokeWidth = (2.6f * density).coerceAtLeast(2f)
+        canvas.drawLine(cx, bottom, cx, height * 0.98f, paint)
+
+        val radius = width * 0.105f
+        val lightX = cx
+        val lightYs = floatArrayOf(height * 0.22f, height * 0.42f, height * 0.62f)
+        val colors = intArrayOf(
+            android.graphics.Color.rgb(255, 55, 55),
+            android.graphics.Color.rgb(255, 190, 35),
+            android.graphics.Color.rgb(35, 220, 105)
+        )
+        lightYs.forEachIndexed { index, y ->
+            paint.color = colors[index]
+            canvas.drawCircle(lightX, y, radius, paint)
+            paint.color = 0x66000000
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (0.8f * density).coerceAtLeast(1f)
+            canvas.drawCircle(lightX, y, radius, paint)
+            paint.style = Paint.Style.FILL
+        }
+        return bitmap
+    }
+
 }
 class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: MapView) : Overlay() {
     var myLocation: GeoPoint? = null
