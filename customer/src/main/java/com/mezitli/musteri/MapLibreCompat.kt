@@ -224,7 +224,8 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
                     val m = marker ?: Marker(map).also { marker = it; map.overlays.add(it) }
                     m.position = myLocation!!
                     arrow?.let { m.icon = BitmapDrawable(map.resources, it) }
-                    if (location.hasBearing()) map.setMapOrientation(location.bearing)
+                    // Yolcunun GPS yönü düşük hızda sık değişerek harita kamerasını sağa-sola döndürüyordu.
+                    // Haritayı kuzey-yukarı sabit tut; sürücü konumu marker üzerinden güncellenir.
                 }
             }
             listener = l
