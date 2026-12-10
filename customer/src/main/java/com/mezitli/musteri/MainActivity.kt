@@ -174,6 +174,8 @@ class MainActivity : Activity() {
         override fun onLocationChanged(location: Location) {
             if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
             if (location.hasAccuracy() && location.accuracy > 100f) return
+            if (location.provider == LocationManager.NETWORK_PROVIDER &&
+                gpsLocationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) return
             val ageMs = (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
             if (location.time > 0L && ageMs > 30_000L) return
             if (waitingForGpsPickup) acceptGpsPickupLocation(location)
@@ -3102,17 +3104,26 @@ class MainActivity : Activity() {
         try {
             val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             gpsLocationManager = manager
+            // GPS açıksa yalnızca GPS kullan; kapalıysa ağ konumuna geri dön.
+            // İki sağlayıcıyı aynı anda dinlemek konum işaretinde ileri-geri sıçramaya neden olur.
+            val provider = if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                LocationManager.GPS_PROVIDER
+            } else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                LocationManager.NETWORK_PROVIDER
+            } else {
+                null
+            }
             var registered = false
-            for (provider in manager.getProviders(true)) {
+            if (provider != null) {
                 try {
                     manager.requestLocationUpdates(provider, 1500L, 3f, gpsLocationListener, Looper.getMainLooper())
                     registered = true
                 } catch (_: IllegalArgumentException) {
-                    // Cihazın sunmadığı sağlayıcı atlanır; diğerleri denenmeye devam eder.
+                    registered = false
                 } catch (_: SecurityException) {
-                    // İzin durumu değişmiş olabilir; sonraki sağlayıcı ve yeniden deneme kontrol edilir.
+                    registered = false
                 } catch (_: Exception) {
-                    // Bir sağlayıcı geçici olarak kapalıysa diğer sağlayıcı kullanılabilir.
+                    registered = false
                 }
             }
             gpsUpdatesRegistered = registered
