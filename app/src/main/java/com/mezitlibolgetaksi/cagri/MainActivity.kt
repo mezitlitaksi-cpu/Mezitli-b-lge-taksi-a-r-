@@ -88,6 +88,9 @@ class MainActivity : Activity() {
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
+    // Camera follow is deliberately throttled to avoid restarting animations on every GPS fix.
+    private var lastDriverCameraLocation: Location? = null
+    private var lastDriverCameraMoveAtMillis = 0L
     // Keep local GPS/arrival checks frequent, but throttle remote location writes.
     private var lastPublicLocationSyncAtMillis = 0L
     private var lastRideLocationSyncAtMillis = 0L
@@ -2100,21 +2103,21 @@ class MainActivity : Activity() {
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
-                    myLocationOverlay?.enableFollowLocation()
-                    // Harita yönünü yalnızca güvenilir GPS hareket yönünden al.
-                    // Ağ konumu (NETWORK_PROVIDER) yön bilgisi sapabildiği için haritayı döndürmez.
-                    // Düşük hızda veya doğruluğu zayıf ölçümde son geçerli yön korunur.
-                    val reliableGpsHeading =
-                        location.provider == LocationManager.GPS_PROVIDER &&
-                        location.hasBearing() &&
-                        location.speed >= 2.0f &&
-                        location.hasAccuracy() &&
-                        location.accuracy <= 35f &&
-                        (!location.hasBearingAccuracy() || location.bearingAccuracyDegrees <= 35f)
-                    if (reliableGpsHeading) {
-                        mapView?.setMapOrientation(-location.bearing)
+                    // Kuzey-yukarı sabit harita: yön bilgisi düşük hızda/ağ GPS'inde sıçrayabilir.
+                    // Kamerayı her GPS paketinde değil, anlamlı hareket ve zaman aralığıyla ilerlet.
+                    val nowForCamera = System.currentTimeMillis()
+                    val previousCameraFix = lastDriverCameraLocation
+                    val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
+                    val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
+                    val shouldMoveCamera = cameraFixIsUsable && (
+                        previousCameraFix == null ||
+                        (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
+                    )
+                    if (shouldMoveCamera) {
+                        mapView?.controller?.animateTo(point)
+                        lastDriverCameraLocation = Location(location)
+                        lastDriverCameraMoveAtMillis = nowForCamera
                     }
-                    mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
                 val uid = driverUid ?: return
