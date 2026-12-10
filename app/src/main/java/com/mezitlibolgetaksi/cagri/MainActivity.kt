@@ -119,7 +119,6 @@ class MainActivity : Activity() {
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
     private var smoothedDriverBearing: Float? = null
-    private var lastBearingFix: Location? = null
     // Camera follow is deliberately throttled to avoid restarting animations on every GPS fix.
     private var lastDriverCameraLocation: Location? = null
     private var lastDriverCameraMoveAtMillis = 0L
@@ -2283,7 +2282,6 @@ class MainActivity : Activity() {
                     }
                 }
                 lastDriverLocation = Location(location)
-                lastBearingFix = Location(location)
                 updateNavigationVoice(location)
                 runOnUiThread { updateNavigationBanner(location) }
                 val point = GeoPoint(location.latitude, location.longitude)
@@ -2377,14 +2375,15 @@ class MainActivity : Activity() {
             return
         }
         try {
-            val lastGps = try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
-            val lastNetwork = try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
-            val last = listOfNotNull(lastGps, lastNetwork)
-                .filter {
-                    val age = (System.currentTimeMillis() - it.time).coerceAtLeast(0L)
-                    age <= 15_000L && (!it.hasAccuracy() || it.accuracy <= 75f)
-                }
-                .maxByOrNull { it.time }
+            val gpsEnabled = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            val last = if (gpsEnabled) {
+                try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
+            } else {
+                try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
+            }?.takeIf {
+                val age = (System.currentTimeMillis() - it.time).coerceAtLeast(0L)
+                age <= 15_000L && (!it.hasAccuracy() || it.accuracy <= 75f)
+            }
             if (last != null) {
                 lastDriverLocation = last
                 publishPublicDriverLocation(last)
@@ -4250,9 +4249,12 @@ class MainActivity : Activity() {
             startDriverLocationUpdates()
             val currentFix = try {
                 val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-                val gps = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
-                val network = if (hasLocationPermission()) manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
-                listOfNotNull(lastDriverLocation, gps, network).maxByOrNull { it.time }
+                val gpsEnabled = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                val providerFix = if (hasLocationPermission()) {
+                    if (gpsEnabled) manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                    else manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                } else null
+                lastDriverLocation ?: providerFix
             } catch (_: SecurityException) {
                 lastDriverLocation
             } catch (_: Exception) {
