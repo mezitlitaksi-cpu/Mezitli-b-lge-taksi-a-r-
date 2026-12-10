@@ -437,7 +437,7 @@ class MainActivity : Activity() {
             topMargin = dp(-3)
         })
         root.addView(driverMessageFrame, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(76), dp(9), 0)
+            setMargins(0, dp(90), dp(9), 0)
         })
 
         // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
@@ -546,7 +546,7 @@ class MainActivity : Activity() {
         navigationGuidanceBanner = guidanceBanner
         root.addView(guidanceBanner, FrameLayout.LayoutParams(-1, dp(76), Gravity.TOP).apply {
             // Üst yön kartını sağdan ve soldan biraz daralt.
-            setMargins(dp(22), dp(12), dp(22), 0)
+            setMargins(dp(42), dp(12), dp(42), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
