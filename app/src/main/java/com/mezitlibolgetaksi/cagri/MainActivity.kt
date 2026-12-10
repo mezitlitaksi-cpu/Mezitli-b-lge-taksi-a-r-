@@ -4460,7 +4460,7 @@ class MainActivity : Activity() {
 
     private fun startFloatingBubbleService() {
         val service = Intent(this, DriverBubbleService::class.java)
-        if (!driverOnline) {
+        if (!driverOnline || !hasLocationPermission()) {
             stopService(service)
             return
         }
