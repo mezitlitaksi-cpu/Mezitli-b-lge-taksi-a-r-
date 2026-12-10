@@ -161,6 +161,7 @@ class MainActivity : Activity() {
     private var googleMapsButton: ImageView? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
+    private var externalNavigationActive = false
     private var pendingSafetyAnnouncementRideId: String? = null
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
@@ -263,14 +264,19 @@ class MainActivity : Activity() {
                     tts.setSpeechRate(0.90f)
                     tts.setPitch(0.86f)
                 }
-                if (pendingSafetyAnnouncementRideId != null) {
-                    navigationTts?.speak(
+                if (pendingSafetyAnnouncementRideId != null && !externalNavigationActive) {
+                    val rideId = pendingSafetyAnnouncementRideId!!
+                    val result = navigationTts?.speak(
                         "Can güvenliğiniz için lütfen emniyet kemerinizi takınız.",
                         TextToSpeech.QUEUE_FLUSH,
                         null,
-                        "ride_safety_" + pendingSafetyAnnouncementRideId
-                    )
-                    pendingSafetyAnnouncementRideId = null
+                        "ride_safety_" + rideId
+                    ) ?: TextToSpeech.ERROR
+                    if (result == TextToSpeech.SUCCESS) {
+                        getSharedPreferences("navigation_voice", MODE_PRIVATE)
+                            .edit().putBoolean("safety_announced_v2_$rideId", true).apply()
+                        pendingSafetyAnnouncementRideId = null
+                    }
                 }
             }
         }
@@ -2618,7 +2624,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateNavigationVoice(location: Location) {
-        if (!navigationVoiceEnabled || !navigationVoiceReady || !navigationGuidanceActive || navigationInstructions.isEmpty()) return
+        if (externalNavigationActive || !navigationVoiceEnabled || !navigationVoiceReady || !navigationGuidanceActive || navigationInstructions.isEmpty()) return
         val instruction = navigationInstructions.firstOrNull { !it.announcedTurn } ?: return
         val distance = FloatArray(1)
         Location.distanceBetween(
@@ -2712,24 +2718,29 @@ class MainActivity : Activity() {
     }
 
     private fun speakNavigation(message: String) {
-        if (!navigationVoiceEnabled || !navigationVoiceReady) return
+        if (externalNavigationActive || !navigationVoiceEnabled || !navigationVoiceReady) return
         navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
     }
 
     private fun announceRideSafetyOnce(rideId: String) {
         if (rideId.isBlank()) return
         val prefs = getSharedPreferences("navigation_voice", MODE_PRIVATE)
-        val key = "safety_announced_$rideId"
+        // v2 anahtarı, eski sürümde ses doğrulanmadan kaydedilmiş uyarıları yeniden güvenilir biçimde ele alır.
+        val key = "safety_announced_v2_$rideId"
         if (prefs.getBoolean(key, false)) return
-        // Persist before speaking so repeated Firestore snapshots cannot repeat the warning.
-        prefs.edit().putBoolean(key, true).apply()
-        if (navigationVoiceReady) {
-            navigationTts?.speak(
-                "Can güvenliğiniz için emniyet kemerinizi takınız.",
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "ride_safety_$rideId"
-            )
+        if (externalNavigationActive || !navigationVoiceReady) {
+            pendingSafetyAnnouncementRideId = rideId
+            return
+        }
+        Toast.makeText(this, "Lütfen emniyet kemerinizi takın.", Toast.LENGTH_LONG).show()
+        val result = navigationTts?.speak(
+            "Can güvenliğiniz için lütfen emniyet kemerinizi takınız.",
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "ride_safety_$rideId"
+        ) ?: TextToSpeech.ERROR
+        if (result == TextToSpeech.SUCCESS) {
+            prefs.edit().putBoolean(key, true).apply()
         } else {
             pendingSafetyAnnouncementRideId = rideId
         }
@@ -2745,6 +2756,8 @@ class MainActivity : Activity() {
 
     // Start turn-by-turn navigation in Google Maps while keeping the MERSİGO map active in the app.
     private fun openGoogleMapsNavigation(latitude: Double, longitude: Double) {
+        externalNavigationActive = true
+        navigationTts?.stop()
         val googleNavigation = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("google.navigation:q=$latitude,$longitude&mode=d")
@@ -2759,6 +2772,7 @@ class MainActivity : Activity() {
                 )
                 startActivity(webNavigation)
             } catch (_: Exception) {
+                externalNavigationActive = false
                 Toast.makeText(this, "Google Haritalar açılamadı. Uygulamanın yüklü olduğunu kontrol edin.", Toast.LENGTH_LONG).show()
             }
         }
@@ -4621,6 +4635,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        externalNavigationActive = false
+        pendingSafetyAnnouncementRideId?.let { rideId -> announceRideSafetyOnce(rideId) }
         startFloatingBubbleService()
         startCompassSensor()
         mapView?.onResume()
@@ -4631,6 +4647,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        if (externalNavigationActive) navigationTts?.stop()
         // Pusula sensörünü yalnızca ekran öndeyken çalıştır.
         stopCompassSensor()
         // Çevrimiçi sürücü arka plana geçtiğinde canlı konum ve çağrı dinleyicisi çalışmaya devam etsin.
