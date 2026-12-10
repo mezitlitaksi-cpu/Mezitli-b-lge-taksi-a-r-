@@ -2287,22 +2287,32 @@ class MainActivity : Activity() {
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
-                    // Kuzey-yukarı sabit harita: yön bilgisi düşük hızda/ağ GPS'inde sıçrayabilir.
-                    // Kamerayı her GPS paketinde değil, anlamlı hareket ve zaman aralığıyla ilerlet.
+                    val navigating = rideFocusModeActive
+                    myLocationOverlay?.setNavigationMode(navigating)
                     val nowForCamera = System.currentTimeMillis()
                     val previousCameraFix = lastDriverCameraLocation
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
                     val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
                     val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
-                    val shouldMoveCamera = cameraFixIsUsable && !userRecentlyMovedMap && (
+                    val shouldMoveCamera = cameraFixIsUsable && (
+                        navigating || !userRecentlyMovedMap
+                    ) && (
                         previousCameraFix == null ||
-                        (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
+                        distanceFromCamera >= if (navigating) 3f else 12f ||
+                        nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
                     )
-                    // Harita kuzey-yukarı sabit kalır; GPS yönü haritayı döndürmez.
+                    if (navigating) {
+                        val heading = navigationBearing(location)
+                        if (heading != null) mapView?.setMapOrientation(-heading)
+                    } else {
+                        mapView?.setMapOrientation(0f)
+                    }
                     if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
-                        mapView?.controller?.animateTo(point)
-                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(17.5)
+                        val heading = if (navigating) navigationBearing(location) else null
+                        if (heading != null) mapView?.controller?.animateTo(point, heading)
+                        else mapView?.controller?.animateTo(point)
+                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(if (navigating) 18.0 else 17.5)
                         lastDriverCameraLocation = Location(location)
                         lastDriverCameraMoveAtMillis = nowForCamera
                     }
@@ -2815,6 +2825,23 @@ class MainActivity : Activity() {
     }
 
     private var lastSnappedRouteIndex = 0
+
+    // Aktif yolculukta araç oku ekranın üstünü gösterir; kamera aracın yönüne döner.
+    private fun navigationBearing(location: Location): Float? {
+        if (location.hasBearing() && location.speed >= 1.2f) {
+            return smoothedDriverBearing ?: location.bearing
+        }
+        val points = activeRoutePoints
+        if (points.size >= 2) {
+            val startIndex = lastSnappedRouteIndex.coerceIn(0, points.lastIndex - 1)
+            val start = points[startIndex]
+            val end = points[(startIndex + 1).coerceAtMost(points.lastIndex)]
+            val result = FloatArray(2)
+            Location.distanceBetween(start.latitude, start.longitude, end.latitude, end.longitude, result)
+            if (result[1].isFinite()) return (result[1] + 360f) % 360f
+        }
+        return smoothedDriverBearing ?: if (location.hasBearing()) location.bearing else null
+    }
 
     // GPS noktasını tek ana güzergâha oturtur; rota dışındaki sıçramaları yok sayar.
     private fun updateSingleRouteDirectionArrow(location: Location) {
@@ -3511,6 +3538,8 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
+        myLocationOverlay?.setNavigationMode(enabled)
+        if (!enabled) mapView?.setMapOrientation(0f)
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
         rideFocusTopBar?.visibility = if (enabled) View.GONE else View.VISIBLE
