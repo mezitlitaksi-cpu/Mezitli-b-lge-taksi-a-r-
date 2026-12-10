@@ -2779,45 +2779,8 @@ class MainActivity : Activity() {
 
     // GPS noktasını tek ana güzergâha oturtur; rota dışındaki sıçramaları yok sayar.
     private fun updateSingleRouteDirectionArrow(location: Location) {
-        val points = activeRoutePoints
-        val map = mapView ?: return
-        if (points.size < 2) return
-        if (location.hasAccuracy() && location.accuracy > 45f) return
-        if (location.time > 0L && System.currentTimeMillis() - location.time > 15_000L) return
-
-        val firstIndex = (lastSnappedRouteIndex - 2).coerceAtLeast(0)
-        val lastIndex = (lastSnappedRouteIndex + 80).coerceAtMost(points.lastIndex - 1)
-        var nearestIndex = -1
-        var nearestDistance = Float.MAX_VALUE
-        val candidateLocation = Location("route-snap")
-        for (i in firstIndex..lastIndex) {
-            candidateLocation.latitude = points[i].latitude
-            candidateLocation.longitude = points[i].longitude
-            val distance = candidateLocation.distanceTo(location)
-            if (distance < nearestDistance) {
-                nearestDistance = distance
-                nearestIndex = i
-            }
-        }
-        // 65 m üzerindeki GPS sapması rotayı değiştiremez; ok son geçerli konumunda kalır.
-        if (nearestIndex < 0 || nearestDistance > 65f) return
-        // Tek yönlü ilerleme: GPS geriye sıçrasa da ok rotanın gerisine dönmez.
-        lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearestIndex)
-        val arrowIndex = (lastSnappedRouteIndex + 8).coerceAtMost(points.lastIndex - 1)
-        val start = points[arrowIndex]
-        val end = points[(arrowIndex + 1).coerceAtMost(points.lastIndex)]
-        val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
-        val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
-        val marker = activeRouteArrowMarkers.firstOrNull() ?: Marker(map).also {
-            it.title = "Güzergâh yön oku"
-            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-            activeRouteArrowMarkers.add(it)
-            map.overlays.add(it)
-        }
-        // Okun koordinatı GPS'ten değil, ana rotanın kendi noktasından alınır.
-        marker.position = GeoPoint(start.latitude, start.longitude)
-        marker.icon = android.graphics.drawable.BitmapDrawable(resources, createRouteArrowIcon(from.bearingTo(to)))
-        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        // Güzergâh üzerindeki yön işaretleri kaldırıldı; adım bilgisi navigasyon çubuğunda gösterilir.
+        clearRouteDirectionArrows(activeRouteArrowMarkers)
     }
 
     private fun createRouteArrowIcon(bearing: Float): Bitmap {
