@@ -391,11 +391,17 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
     private var arrow: Bitmap? = null
     private var lastLocation: Location? = null
     private var lastBearing = 0f
+    private var navigationMode = false
     private var listener: LocationListener? = null
     private val retryHandler = Handler(Looper.getMainLooper())
     private var retryRunnable: Runnable? = null
 
     fun setDirectionArrow(normal: Bitmap, bearing: Bitmap) { arrow = normal }
+    fun setNavigationMode(enabled: Boolean) {
+        if (navigationMode == enabled) return
+        navigationMode = enabled
+        lastLocation?.let { updateLocationMarker(it) }
+    }
     fun enableFollowLocation() { myLocation?.let { map.controller.animateTo(it) } }
 
     private fun updateLocationMarker(location: Location) {
@@ -409,8 +415,11 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
         lastLocation = Location(location)
         myLocation = GeoPoint(location.latitude, location.longitude)
         val source = arrow ?: return
-        val matrix = android.graphics.Matrix().apply { postRotate(lastBearing) }
-        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        // During navigation the vehicle marker stays upright on screen while the map rotates.
+        val rotated = if (navigationMode) source else {
+            val matrix = android.graphics.Matrix().apply { postRotate(lastBearing) }
+            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        }
         marker?.let { map.overlays.remove(it) }
         marker = Marker(map).apply {
             title = "Mevcut konum ve yön"
