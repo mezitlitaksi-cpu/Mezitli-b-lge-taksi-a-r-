@@ -2212,8 +2212,11 @@ class MainActivity : Activity() {
                         previousCameraFix == null ||
                         (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
                     )
+                    // Sürüş oku her geçerli GPS güncellemesinde tek konumda tutulur.
+                    if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
                         mapView?.controller?.animateTo(point)
+                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(17.5)
                         lastDriverCameraLocation = Location(location)
                         lastDriverCameraMoveAtMillis = nowForCamera
                     }
@@ -2723,26 +2726,42 @@ class MainActivity : Activity() {
         markers.clear()
     }
 
+    // Tek yön oku: sabit güzergâh boyunca çoğaltılmaz; GPS konumuyla birlikte ilerler.
     private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
         clearRouteDirectionArrows(markers)
-        if (points.size < 4 || mapView == null) return
-        val arrowCount = minOf(5, (points.size / 18).coerceAtLeast(1))
-        for (step in 1..arrowCount) {
-            val index = (step * (points.size - 1) / (arrowCount + 1)).coerceIn(0, points.size - 2)
-            val start = points[index]
-            val end = points[index + 1]
-            val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
-            val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
-            val icon = createRouteArrowIcon(from.bearingTo(to))
-            val marker = Marker(mapView!!).apply {
-                position = start
-                title = "Güzergâh yönü"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                this.icon = android.graphics.drawable.BitmapDrawable(resources, icon)
+        val location = lastDriverLocation ?: return
+        updateSingleRouteDirectionArrow(location)
+    }
+
+    private fun updateSingleRouteDirectionArrow(location: Location) {
+        val points = activeRoutePoints
+        val map = mapView ?: return
+        if (points.size < 2) return
+        var nearestIndex = 0
+        var nearestDistance = Float.MAX_VALUE
+        for (i in 0 until points.size - 1) {
+            val candidate = Location("route-segment").apply {
+                latitude = points[i].latitude
+                longitude = points[i].longitude
             }
-            markers.add(marker)
-            mapView?.overlays?.add(marker)
+            val distance = candidate.distanceTo(location)
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearestIndex = i
+            }
         }
+        val start = points[nearestIndex]
+        val end = points[(nearestIndex + 1).coerceAtMost(points.lastIndex)]
+        val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
+        val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
+        val marker = activeRouteArrowMarkers.firstOrNull() ?: Marker(map).also {
+            it.title = "Güzergâh yönü"
+            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            activeRouteArrowMarkers.add(it)
+            map.overlays.add(it)
+        }
+        marker.position = GeoPoint(location.latitude, location.longitude)
+        marker.icon = android.graphics.drawable.BitmapDrawable(resources, createRouteArrowIcon(from.bearingTo(to)))
     }
 
     private fun createRouteArrowIcon(bearing: Float): Bitmap {
@@ -2872,7 +2891,7 @@ class MainActivity : Activity() {
         val requestId = ++activeRouteRequestId
         Thread {
             try {
-                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true&alternatives=true"
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true&alternatives=false"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -2926,28 +2945,7 @@ class MainActivity : Activity() {
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.clear()
-                    // Alternative roads are shown in distinct, quieter colors beneath the main blue route.
-                    for (routeIndex in 1 until routes.length()) {
-                        val alternativeCoordinates = routes.getJSONObject(routeIndex)
-                            .getJSONObject("geometry").getJSONArray("coordinates")
-                        val alternativePoints = ArrayList<GeoPoint>(alternativeCoordinates.length())
-                        for (i in 0 until alternativeCoordinates.length()) {
-                            val pair = alternativeCoordinates.getJSONArray(i)
-                            alternativePoints.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
-                        }
-                        if (alternativePoints.size >= 2) {
-                            val alternative = Polyline().apply {
-                                setPoints(alternativePoints)
-                                outlinePaint.color = if (routeIndex % 2 == 1) Color.rgb(255, 170, 65) else Color.rgb(155, 115, 235)
-                                outlinePaint.strokeWidth = dp(3).toFloat()
-                                outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                                outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                                outlinePaint.isAntiAlias = true
-                            }
-                            activeAlternativeRouteLines.add(alternative)
-                            mapView?.overlays?.add(alternative)
-                        }
-                    }
+                    // Yalnızca ana mavi güzergâh çizilir; alternatif çizgiler/işaretler gösterilmez.
                     // Main route remains the prominent blue navigation line.
                     val halo = Polyline().apply {
                         setPoints(points)
