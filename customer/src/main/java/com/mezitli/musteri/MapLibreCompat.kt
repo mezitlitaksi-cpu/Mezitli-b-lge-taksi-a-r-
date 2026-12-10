@@ -214,12 +214,38 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
         private set
     private var marker: Marker? = null
     private var arrow: Bitmap? = null
+    private var lastLocation: Location? = null
+    private var lastBearing = 0f
     private var listener: LocationListener? = null
     private val retryHandler = Handler(Looper.getMainLooper())
     private var retryRunnable: Runnable? = null
 
     fun setDirectionArrow(normal: Bitmap, bearing: Bitmap) { arrow = normal }
     fun enableFollowLocation() { myLocation?.let { map.controller.animateTo(it) } }
+
+    private fun updateLocationMarker(location: Location) {
+        val previous = lastLocation
+        val moved = previous != null && previous.distanceTo(location) >= 2f
+        if (location.hasBearing() && location.speed >= 0.8f) {
+            lastBearing = location.bearing
+        } else if (moved && previous != null) {
+            lastBearing = previous.bearingTo(location)
+        }
+        lastLocation = Location(location)
+        myLocation = GeoPoint(location.latitude, location.longitude)
+        val source = arrow ?: return
+        val matrix = android.graphics.Matrix().apply { postRotate(lastBearing) }
+        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        marker?.let { map.overlays.remove(it) }
+        marker = Marker(map).apply {
+            title = "Mevcut konum ve yön"
+            position = myLocation!!
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = BitmapDrawable(map.resources, rotated)
+        }
+        map.overlays.add(marker!!)
+        map.invalidate()
+    }
 
     fun enableMyLocation(): Boolean {
         if (listener != null) return true
@@ -237,11 +263,7 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
                     if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
                     if (location.hasAccuracy() && location.accuracy > 100f) return
                     if (location.time > 0L && now - location.time > 30_000L) return
-                    myLocation = GeoPoint(location.latitude, location.longitude)
-                    val m = marker ?: Marker(map).also { marker = it; map.overlays.add(it) }
-                    m.position = myLocation!!
-                    arrow?.let { m.icon = BitmapDrawable(map.resources, it) }
-                    map.invalidate()
+                    updateLocationMarker(location)
                 }
             }
             listener = l

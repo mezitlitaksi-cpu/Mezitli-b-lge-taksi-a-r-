@@ -154,6 +154,10 @@ class MainActivity : Activity() {
     private var nightMapMode = false
     private var directionPulsePhase = 0f
     private var directionPulseAnimator: ValueAnimator? = null
+    private var passengerNavigationBanner: LinearLayout? = null
+    private var passengerNavigationArrow: TextView? = null
+    private var passengerNavigationTitle: TextView? = null
+    private var passengerNavigationSubtitle: TextView? = null
     private var gpsLocationManager: LocationManager? = null
     private var gpsUpdatesRegistered = false
     private var gpsTrackingRequested = false
@@ -310,6 +314,53 @@ class MainActivity : Activity() {
             setAlignRight(false)
         })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+
+        // Yolculuk durumunda haritanın üzerinde daima görünür kısa navigasyon çubuğu.
+        val passengerGuidance = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(238, 18, 38, 62))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(78, 132, 190))
+            }
+            elevation = dp(14).toFloat()
+            visibility = View.GONE
+        }
+        passengerNavigationArrow = TextView(this).apply {
+            text = "↑"
+            textSize = 31f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(70, 165, 255))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        passengerGuidance.addView(passengerNavigationArrow, LinearLayout.LayoutParams(dp(44), dp(48)))
+        val guidanceCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        passengerNavigationTitle = TextView(this).apply {
+            text = "YOLCULUK DEVAM EDİYOR"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+        }
+        passengerNavigationSubtitle = TextView(this).apply {
+            text = "Mavi yön oku konumunuzu gösterir."
+            textSize = 11f
+            setTextColor(Color.rgb(205, 220, 238))
+            maxLines = 1
+        }
+        guidanceCopy.addView(passengerNavigationTitle)
+        guidanceCopy.addView(passengerNavigationSubtitle)
+        passengerGuidance.addView(guidanceCopy, LinearLayout.LayoutParams(0, -2, 1f))
+        passengerNavigationBanner = passengerGuidance
+        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(66), Gravity.TOP).apply {
+            setMargins(dp(12), dp(78), dp(12), 0)
+        })
 
         // Sade harita ekranı: eski geniş marka kartı ve alan etiketi kaldırıldı.
         val locateButton = TextView(this).apply {
@@ -2194,6 +2245,7 @@ class MainActivity : Activity() {
                     val previousRideStatus = currentRideStatus
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
+                    updatePassengerNavigationBanner(rideStatus)
                     if (rideStatus in listOf("accepted", "arrived", "inProgress", "completed")) {
                         watchPassengerChatUnread(snapshot.id)
                     } else if (rideStatus in listOf("pending", "cancelled")) {
@@ -2588,104 +2640,39 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun updatePassengerNavigationBanner(status: String?) {
+        val banner = passengerNavigationBanner ?: return
+        when (status) {
+            "accepted" -> {
+                passengerNavigationTitle?.text = "SÜRÜCÜNÜZ YOLA ÇIKTI"
+                passengerNavigationSubtitle?.text = "Taksiniz size doğru geliyor."
+                passengerNavigationArrow?.text = "↗"
+                banner.visibility = View.VISIBLE
+            }
+            "arrived" -> {
+                passengerNavigationTitle?.text = "TAKSİNİZ ULAŞTI"
+                passengerNavigationSubtitle?.text = "Sürücünüz sizi bekliyor."
+                passengerNavigationArrow?.text = "●"
+                banner.visibility = View.VISIBLE
+            }
+            "inProgress" -> {
+                passengerNavigationTitle?.text = "YOLCULUK DEVAM EDİYOR"
+                passengerNavigationSubtitle?.text = "Mavi yön oku konumunuzu gösterir."
+                passengerNavigationArrow?.text = "↑"
+                banner.visibility = View.VISIBLE
+            }
+            else -> banner.visibility = View.GONE
+        }
+    }
+
     private fun clearRouteDirectionArrows(markers: MutableList<Marker>) {
         markers.forEach { mapView.overlays.remove(it) }
         markers.clear()
     }
 
+    // Tekrarlanan sabit rota okları kaldırıldı; canlı GPS oku yönü gösterecek.
     private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
         clearRouteDirectionArrows(markers)
-        if (points.size < 4) return
-        val arrowCount = minOf(5, (points.size / 18).coerceAtLeast(1))
-        for (step in 1..arrowCount) {
-            val index = (step * (points.size - 1) / (arrowCount + 1)).coerceIn(0, points.size - 2)
-            val start = points[index]
-            val end = points[index + 1]
-            val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
-            val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
-            val size = dp(26).coerceAtLeast(22)
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.save()
-            canvas.scale(size / 32f, size / 32f)
-            canvas.rotate(from.bearingTo(to), 16f, 16f)
-            val arrow = Path().apply {
-                moveTo(16f, 3f); lineTo(27f, 27f); lineTo(16f, 21f); lineTo(5f, 27f); close()
-            }
-            val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3.5f; strokeJoin = Paint.Join.ROUND
-            }
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(46, 139, 255); style = Paint.Style.FILL }
-            canvas.drawPath(arrow, outline)
-            canvas.drawPath(arrow, fill)
-            canvas.restore()
-            val marker = Marker(mapView).apply {
-                position = start
-                title = "Güzergâh yönü"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = BitmapDrawable(resources, bitmap)
-            }
-            markers.add(marker)
-            mapView.overlays.add(marker)
-        }
-    }
-
-    // Draw the OSRM road route with a rounded, high-contrast halo and teal center line.
-    private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, throughStops: Boolean = false) {
-        Thread {
-            try {
-                val routeCoordinates = mutableListOf("$startLon,$startLat")
-                if (throughStops) {
-                    stop1Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
-                    stop2Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
-                }
-                routeCoordinates.add("$endLon,$endLat")
-                val url = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=full&geometries=geojson"
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 12000
-                    readTimeout = 15000
-                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
-                }
-                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
-                val root = org.json.JSONObject(body)
-                val routes = root.optJSONArray("routes") ?: return@Thread
-                if (routes.length() == 0) return@Thread
-                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
-                val points = ArrayList<GeoPoint>(coordinates.length())
-                for (i in 0 until coordinates.length()) {
-                    val pair = coordinates.getJSONArray(i)
-                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
-                }
-                runOnUiThread {
-                    clearRouteDirectionArrows(routeArrowMarkers)
-                    routeLine?.let { mapView.overlays.remove(it) }
-                    routeLineHalo?.let { mapView.overlays.remove(it) }
-                    // Soft white casing keeps the route legible over every map tile.
-                    val halo = Polyline().apply {
-                        setPoints(points)
-                        outlinePaint.color = Color.argb(225, 255, 255, 255)
-                        outlinePaint.strokeWidth = dp(6).toFloat()
-                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                        outlinePaint.isAntiAlias = true
-                    }
-                    val line = Polyline().apply {
-                        setPoints(points)
-                        outlinePaint.color = Color.rgb(255, 190, 45)
-                        outlinePaint.strokeWidth = dp(3).toFloat()
-                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                        outlinePaint.isAntiAlias = true
-                    }
-                    routeLineHalo = halo
-                    routeLine = line
-                    mapView.overlays.add(halo)
-                    mapView.overlays.add(line)
-                    addRouteDirectionArrows(points, routeArrowMarkers)
-                    mapView.invalidate()
-                }
-            } catch (_: Exception) { }
-        }.start()
     }
 
     private fun updateDriverMarker(
