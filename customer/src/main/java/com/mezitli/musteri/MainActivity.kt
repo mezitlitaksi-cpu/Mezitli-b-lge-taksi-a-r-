@@ -36,6 +36,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -766,6 +767,34 @@ class MainActivity : Activity() {
         root.addView(menuButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.START).apply {
             setMargins(dp(12), dp(12), 0, 0)
         })
+
+        // Yolcu mesaj kısayolu: aktif yolculukta sürücüyle uygulama içi sohbeti açar.
+        val passengerMessageButton = ImageButton(this).apply {
+            setImageResource(android.R.drawable.sym_action_chat)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(25, 118, 255))
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Sürücüye mesaj gönder"
+            background = rounded(Color.WHITE, 16)
+            elevation = dp(9).toFloat()
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val activeId = currentRideId
+                if (activeId.isNullOrBlank() || currentRideStatus !in listOf("accepted", "arrived", "inProgress", "completed")) {
+                    Toast.makeText(this@MainActivity, "Mesajlaşma, sürücü yolculuğu kabul ettikten sonra açılır.", Toast.LENGTH_SHORT).show()
+                } else {
+                    startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
+                        putExtra(RideChatActivity.EXTRA_RIDE_ID, activeId)
+                        putExtra(RideChatActivity.EXTRA_ROLE, "passenger")
+                        putExtra(RideChatActivity.EXTRA_PEER_NAME, "MERSİGO Sürücü")
+                    })
+                }
+            }
+        }
+        root.addView(passengerMessageButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(12), dp(12), 0)
+        })
         setContentView(root)
         // Alış noktası kartı gizli olduğundan, başlangıç konumunu ekran açılırken GPS'ten al.
         getMyLocation()
@@ -865,8 +894,11 @@ class MainActivity : Activity() {
                 snapshot?.documents.orEmpty().forEach { doc ->
                     val lat = (doc.get("latitude") as? Number)?.toDouble() ?: return@forEach
                     val lon = (doc.get("longitude") as? Number)?.toDouble() ?: return@forEach
-                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: return@forEach
-                    if (now - updatedAt > 90000L || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
+                    // Bazı cihazlarda ilk sunucu zaman damgası ilk anlık görüntüde henüz gelmeyebilir.
+                    // Konumu geçerli ve çevrimiçi kaydı olan taksiyi bu nedenle haritadan düşürme.
+                    val updatedAt = (doc.getTimestamp("updatedAt") ?: doc.getTimestamp("locationUpdatedAt"))
+                        ?.toDate()?.time ?: now
+                    if (now - updatedAt > 180000L || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
                     visibleIds.add(doc.id)
                     val existingMarker = publicDriverMarkers[doc.id]
                     val marker = existingMarker ?: Marker(mapView).apply {
@@ -891,8 +923,8 @@ class MainActivity : Activity() {
                     )
                     if (existingMarker != null && distance[0] > 1.5f) {
                         val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                            duration = 850L
-                            interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                            duration = 600L
+                            interpolator = android.view.animation.LinearInterpolator()
                             addUpdateListener { value ->
                                 val fraction = value.animatedValue as Float
                                 marker.position = GeoPoint(
