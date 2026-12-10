@@ -182,6 +182,12 @@ class MapView(context: Context) : FrameLayout(context) {
             map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(36.745, 34.535)).zoom(16.5).build()
+                // Yolcu haritası: parmakla kaydırma ve iki parmakla yakınlaştırma açık;
+                // döndürme ve eğme hareketleri kapalı, kuzey-yukarı görünüm korunur.
+                map.uiSettings.isScrollGesturesEnabled = true
+                map.uiSettings.isZoomGesturesEnabled = true
+                map.uiSettings.isRotateGesturesEnabled = false
+                map.uiSettings.isTiltGesturesEnabled = false
                 overlays.forEach { syncOverlay(it) }
                 map.setOnMarkerClickListener { clicked ->
                     overlays.filterIsInstance<Marker>().firstOrNull { it.matches(clicked) }?.performClick() ?: false
