@@ -2298,12 +2298,12 @@ class MainActivity : Activity() {
                         navigating || !userRecentlyMovedMap
                     ) && (
                         previousCameraFix == null ||
-                        distanceFromCamera >= if (navigating) 3f else 12f ||
+                        distanceFromCamera >= (if (navigating) 3f else 12f) ||
                         nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
                     )
                     if (navigating) {
                         val heading = navigationBearing(location)
-                        if (heading != null) mapView?.setMapOrientation(-heading)
+                        if (heading != null) mapView?.setMapOrientation(heading)
                     } else {
                         mapView?.setMapOrientation(0f)
                     }
