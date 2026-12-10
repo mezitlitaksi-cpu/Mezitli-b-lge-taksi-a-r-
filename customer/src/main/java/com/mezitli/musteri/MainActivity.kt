@@ -285,20 +285,6 @@ class MainActivity : Activity() {
             }
             elevation = dp(18).toFloat()
         }
-        val bookingHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(1), dp(2), dp(7))
-        }
-        bookingHeader.addView(label("YOLCULUK BİLGİLERİ", 13f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        bookingHeader.addView(label("KAPAT  ✕", 11f, secondary, true).apply {
-            setPadding(dp(12), dp(8), dp(5), dp(8))
-            setOnClickListener {
-                dockScroll.visibility = View.GONE
-                bookingPrompt.visibility = View.VISIBLE
-            }
-        })
-        dock.addView(bookingHeader)
         dock.addView(label(textForLanguage("Nereye gideceksin?", "Where are you going?", "إلى أين تريد الذهاب؟", "Куда вы направляетесь؟", "Wohin geht die Fahrt?"), 14f, ink, true).apply {
             setPadding(dp(2), dp(2), 0, dp(9))
         })
@@ -709,6 +695,20 @@ class MainActivity : Activity() {
                 dockScroll.visibility = View.VISIBLE
             }
         }, LinearLayout.LayoutParams(dp(48), dp(44)))
+        val bookingHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(1), dp(2), dp(7))
+        }
+        bookingHeader.addView(label("YOLCULUK BİLGİLERİ", 13f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        bookingHeader.addView(label("KAPAT  ✕", 11f, secondary, true).apply {
+            setPadding(dp(12), dp(8), dp(5), dp(8))
+            setOnClickListener {
+                dockScroll.visibility = View.GONE
+                bookingPrompt.visibility = View.VISIBLE
+            }
+        })
+        dock.addView(bookingHeader, 0)
         root.addView(bookingPrompt, FrameLayout.LayoutParams(dp(190), dp(64), Gravity.BOTTOM or Gravity.START).apply {
             setMargins(dp(14), 0, 0, dp(18))
         })
