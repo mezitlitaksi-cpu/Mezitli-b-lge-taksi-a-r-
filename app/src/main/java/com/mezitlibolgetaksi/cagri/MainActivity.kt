@@ -3536,14 +3536,22 @@ class MainActivity : Activity() {
     }
 
     private fun startFloatingBubbleService() {
-        val service = Intent(this, DriverBubbleService::class.java)
+        val service = Intent(this, DriverBubbleService::class.java).apply {
+            putExtra(DriverBubbleService.EXTRA_DRIVER_UID, driverUid)
+        }
         if (!driverOnline) {
             stopService(service)
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+        if (!hasLocationPermission()) return
+        // Konum servisi baloncuk izninden bağımsızdır; ekran arka plana geçse de GPS yayını sürer.
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
             else startService(service)
+        } catch (error: Exception) {
+            if (::firebaseStatus.isInitialized) {
+                firebaseStatus.text = "Arka plan GPS servisi başlatılamadı: ${error.localizedMessage}"
+            }
         }
     }
 
