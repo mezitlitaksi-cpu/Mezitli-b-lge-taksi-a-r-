@@ -2747,6 +2747,137 @@ class MainActivity : Activity() {
         mapView.invalidate()
     }
 
+    // Draw the OSRM road route with a rounded, high-contrast halo and teal center line.
+    private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, throughStops: Boolean = false) {
+        Thread {
+            try {
+                val routeCoordinates = mutableListOf("$startLon,$startLat")
+                if (throughStops) {
+                    stop1Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
+                    stop2Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
+                }
+                routeCoordinates.add("$endLon,$endLat")
+                val url = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=full&geometries=geojson"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "MezitliTaksiAndroid/1.0")
+                }
+                val body = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+                val root = org.json.JSONObject(body)
+                val routes = root.optJSONArray("routes") ?: return@Thread
+                if (routes.length() == 0) return@Thread
+                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+                val points = ArrayList<GeoPoint>(coordinates.length())
+                for (i in 0 until coordinates.length()) {
+                    val pair = coordinates.getJSONArray(i)
+                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                }
+                runOnUiThread {
+                    clearRouteDirectionArrows(routeArrowMarkers)
+                    routeLine?.let { mapView.overlays.remove(it) }
+                    routeLineHalo?.let { mapView.overlays.remove(it) }
+                    // Soft white casing keeps the route legible over every map tile.
+                    val halo = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.argb(225, 255, 255, 255)
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
+                    val line = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.rgb(255, 190, 45)
+                        outlinePaint.strokeWidth = dp(3).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
+                    routeLineHalo = halo
+                    routeLine = line
+                    mapView.overlays.add(halo)
+                    mapView.overlays.add(line)
+                    addRouteDirectionArrows(points, routeArrowMarkers)
+                    mapView.invalidate()
+                }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
+    private fun updateDriverMarker(
+        location: Map<*, *>?,
+        pickup: Map<*, *>?,
+        isApproachingPickup: Boolean
+    ) {
+        val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
+        val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+
+        val point = GeoPoint(latitude, longitude)
+        val isFirstDriverPosition = driverMarker == null
+        val marker = driverMarker ?: Marker(mapView).also { newMarker ->
+            newMarker.title = "Sürücünüz"
+            newMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            // Aktif yolculukta sürücü, mavi ok yerine aynı sarı taksi simgesiyle görünür.
+            newMarker.icon = BitmapDrawable(resources, createYellowTaxiIcon())
+            mapView.overlays.add(newMarker)
+            driverMarker = newMarker
+        }
+        val previousPoint = marker.position
+        activeRideDriverMarkerAnimator?.cancel()
+        if (!isFirstDriverPosition && previousPoint != null) {
+            val distance = FloatArray(1)
+            android.location.Location.distanceBetween(
+                previousPoint.latitude, previousPoint.longitude,
+                point.latitude, point.longitude, distance
+            )
+            if (distance[0] in 2f..500f) {
+                val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 850L
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener { value ->
+                        val fraction = value.animatedValue as Float
+                        marker.position = GeoPoint(
+                            previousPoint.latitude + (point.latitude - previousPoint.latitude) * fraction,
+                            previousPoint.longitude + (point.longitude - previousPoint.longitude) * fraction
+                        )
+                        mapView.invalidate()
+                    }
+                }
+                activeRideDriverMarkerAnimator = animator
+                animator.start()
+            } else {
+                marker.position = point
+            }
+        } else {
+            marker.position = point
+        }
+
+        val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
+        val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
+        if (isApproachingPickup && pickupLat != null && pickupLon != null &&
+            pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
+            drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
+        } else {
+            clearRouteDirectionArrows(driverApproachArrowMarkers)
+            driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+            driverApproachRouteLine = null
+            approachRouteRequestId++
+            lastApproachRouteStartLat = null
+            lastApproachRouteStartLon = null
+            lastApproachRouteRequestAt = 0L
+        }
+
+        // Center the map on the driver's first received position so the marker is visible.
+        if (isFirstDriverPosition) {
+            mapView.controller.animateTo(point)
+            mapView.controller.setZoom(16.5)
+        }
+        mapView.invalidate()
+    }
+
+
     // Draw the driver's actual road route to the pickup point on the passenger's map.
     // Refresh only after meaningful movement or 25 seconds to avoid excessive routing calls.
     private fun drawDriverApproachRoute(
