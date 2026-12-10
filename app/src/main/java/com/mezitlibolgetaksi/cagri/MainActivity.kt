@@ -50,6 +50,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Point
 import android.graphics.Path
 import android.view.View
 import android.widget.FrameLayout
@@ -106,6 +107,7 @@ class MainActivity : Activity() {
         compassSensorManager.unregisterListener(compassSensorListener)
     }
     private var myLocationOverlay: MyLocationNewOverlay? = null
+    private var driverLocationArrowBitmap: Bitmap? = null
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
     private val driverGpsRecoveryHandler = Handler(Looper.getMainLooper())
@@ -333,9 +335,11 @@ class MainActivity : Activity() {
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
         applyMapTheme()
+        val driverLocationArrow = createBlueDirectionArrow()
+        driverLocationArrowBitmap = driverLocationArrow
+        // Keep the GPS provider for location updates, but do not render its changing
+        // built-in person/direction artwork on the map.
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView!!).apply {
-            val driverLocationArrow = createBlueDirectionArrow()
-            setPersonIcon(driverLocationArrow)
             setDirectionArrow(driverLocationArrow, driverLocationArrow)
         }
         mapView?.overlays?.add(0, object : Overlay() {
@@ -344,7 +348,26 @@ class MainActivity : Activity() {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
         })
-        myLocationOverlay?.let { overlay -> mapView?.overlays?.add(overlay) }
+        // Draw exactly one stable blue arrow for the driver's own GPS position.
+        mapView?.overlays?.add(object : Overlay() {
+            private val markerPoint = Point()
+            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+                if (shadow) return
+                val location = lastDriverLocation ?: return
+                val arrow = driverLocationArrowBitmap ?: return
+                map.projection.toPixels(GeoPoint(location.latitude, location.longitude), markerPoint)
+                canvas.save()
+                val heading = if (location.hasBearing()) location.bearing else 0f
+                canvas.rotate(heading, markerPoint.x.toFloat(), markerPoint.y.toFloat())
+                canvas.drawBitmap(
+                    arrow,
+                    markerPoint.x - arrow.width / 2f,
+                    markerPoint.y - arrow.height / 2f,
+                    null
+                )
+                canvas.restore()
+            }
+        })
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
             setCopyrightNotice("© OpenStreetMap contributors")
             setTextColor(Color.DKGRAY)
