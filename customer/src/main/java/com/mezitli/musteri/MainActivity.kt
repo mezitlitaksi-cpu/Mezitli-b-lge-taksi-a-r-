@@ -2671,9 +2671,87 @@ class MainActivity : Activity() {
         markers.clear()
     }
 
-    // Tekrarlanan sabit rota okları kaldırıldı; canlı GPS oku yönü gösterecek.
+    private var passengerRoutePoints: List<GeoPoint> = emptyList()
+    private var passengerRouteArrowMarker: Marker? = null
+    private var lastPassengerRouteIndex = 0
+
+    // Yolcu ekranındaki tek ok, GPS'e değil ana güzergâhın kendi geometrisine sabitlenir.
     private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
         clearRouteDirectionArrows(markers)
+        passengerRoutePoints = points
+        lastPassengerRouteIndex = 0
+        passengerRouteArrowMarker?.let { mapView.overlays.remove(it) }
+        passengerRouteArrowMarker = null
+    }
+
+    private fun updatePassengerRouteArrow(driverPoint: GeoPoint) {
+        val points = passengerRoutePoints
+        if (points.size < 2) return
+        val first = (lastPassengerRouteIndex - 2).coerceAtLeast(0)
+        val last = (lastPassengerRouteIndex + 80).coerceAtMost(points.lastIndex - 1)
+        var nearest = -1
+        var nearestDistance = Float.MAX_VALUE
+        val gps = android.location.Location("passenger-route-snap").apply {
+            latitude = driverPoint.latitude
+            longitude = driverPoint.longitude
+        }
+        val candidate = android.location.Location("passenger-route-point")
+        for (i in first..last) {
+            candidate.latitude = points[i].latitude
+            candidate.longitude = points[i].longitude
+            val distance = candidate.distanceTo(gps)
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearest = i
+            }
+        }
+        // GPS rotadan 65 m'den fazla saparsa oku oynatma.
+        if (nearest < 0 || nearestDistance > 65f) return
+        lastPassengerRouteIndex = maxOf(lastPassengerRouteIndex, nearest)
+        val index = (lastPassengerRouteIndex + 8).coerceAtMost(points.lastIndex - 1)
+        val start = points[index]
+        val end = points[index + 1]
+        val from = android.location.Location("passenger-route-arrow").apply {
+            latitude = start.latitude
+            longitude = start.longitude
+        }
+        val to = android.location.Location("passenger-route-arrow").apply {
+            latitude = end.latitude
+            longitude = end.longitude
+        }
+        val marker = passengerRouteArrowMarker ?: Marker(mapView).also {
+            it.title = "Güzergâh yön oku"
+            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            mapView.overlays.add(it)
+            passengerRouteArrowMarker = it
+        }
+        marker.position = GeoPoint(start.latitude, start.longitude)
+        marker.icon = BitmapDrawable(resources, createPassengerRouteArrowIcon(from.bearingTo(to)))
+        mapView.invalidate()
+    }
+
+    private fun createPassengerRouteArrowIcon(bearing: Float): Bitmap {
+        val size = dp(38)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = size / 32f
+        canvas.save()
+        canvas.scale(scale, scale)
+        canvas.rotate(bearing, 16f, 16f)
+        val path = Path().apply {
+            moveTo(16f, 3f)
+            lineTo(28f, 28f)
+            lineTo(16f, 22f)
+            lineTo(4f, 28f)
+            close()
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(46, 139, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(path, paint)
+        canvas.restore()
+        return bitmap
     }
 
     private fun updateDriverMarker(
@@ -2688,6 +2766,7 @@ class MainActivity : Activity() {
         if (driverLatitude !in -90.0..90.0 || driverLongitude !in -180.0..180.0) return
 
         val point = GeoPoint(driverLatitude, driverLongitude)
+        if (isInProgress) updatePassengerRouteArrow(point)
         val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
@@ -2796,6 +2875,10 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     clearRouteDirectionArrows(routeArrowMarkers)
+                    passengerRoutePoints = points
+                    lastPassengerRouteIndex = 0
+                    passengerRouteArrowMarker?.let { mapView.overlays.remove(it) }
+                    passengerRouteArrowMarker = null
                     routeLine?.let { mapView.overlays.remove(it) }
                     routeLineHalo?.let { mapView.overlays.remove(it) }
                     // Soft white casing keeps the route legible over every map tile.
