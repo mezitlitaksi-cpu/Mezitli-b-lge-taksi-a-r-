@@ -129,6 +129,7 @@ class MainActivity : Activity() {
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
     private var activeRoutePoints: List<GeoPoint> = emptyList()
+    private var activeRouteProgressIndex = 0
     private var lastOffRouteCheckMillis = 0L
     private var lastRouteRecalculationMillis = 0L
     private var activeNavigationTarget: GeoPoint? = null
@@ -1604,10 +1605,20 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
-                    // Aracın GPS hareket yönünü ekranın üstüne al: araç ilerledikçe harita döner.
-                    // Düşük hızda GPS bearing kararsız olabileceği için son geçerli yön korunur.
-                    if (location.hasBearing() && location.speed >= 1.5f) {
-                        mapView?.setMapOrientation(-location.bearing)
+                    if (activeRideCameraFocused) {
+                        // Navigasyonda okun ucu ekranın üstünde kalır; harita sürüş yönüne göre döner.
+                        val heading = navigationBearing(location)
+                        val displayLocation = Location(location)
+                        if (heading != null) {
+                            displayLocation.bearing = heading
+                            mapView?.setMapOrientation(-heading)
+                        }
+                        // Harita oku ve kamera aynı GPS örneğini kullansın.
+                        myLocationOverlay?.onLocationChanged(displayLocation, null)
+                        updateActiveRouteProgress(location)
+                    } else {
+                        // Yolculuk başlamadan harita kuzey-yukarı görünümünde kalır.
+                        mapView?.setMapOrientation(0f)
                     }
                     mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
@@ -1718,6 +1729,67 @@ class MainActivity : Activity() {
         val uid = driverUid ?: return
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid).delete()
     }
+    // GPS yönü düşük hızda kararsızsa, sıradaki güzergâh noktasının yönünü kullan.
+    private fun navigationBearing(location: Location): Float? {
+        if (location.hasBearing() && location.speed >= 1.2f) return location.bearing
+        if (activeRoutePoints.size < 2) return if (location.hasBearing()) location.bearing else null
+
+        val startIndex = activeRouteProgressIndex.coerceIn(0, activeRoutePoints.lastIndex)
+        var nearestIndex = startIndex
+        var nearestDistance = Float.MAX_VALUE
+        for (index in startIndex until activeRoutePoints.size) {
+            val point = activeRoutePoints[index]
+            val distance = FloatArray(1)
+            Location.distanceBetween(
+                location.latitude, location.longitude,
+                point.latitude, point.longitude, distance
+            )
+            if (distance[0] < nearestDistance) {
+                nearestDistance = distance[0]
+                nearestIndex = index
+            }
+        }
+        if (nearestDistance > 80f) return if (location.hasBearing()) location.bearing else null
+        val nextPoint = activeRoutePoints[(nearestIndex + 1).coerceAtMost(activeRoutePoints.lastIndex)]
+        val target = Location("route").apply {
+            latitude = nextPoint.latitude
+            longitude = nextPoint.longitude
+        }
+        return location.bearingTo(target)
+    }
+
+    // Yolculuk ilerledikçe çizginin geride kalan kısmını kaldır; asıl rota listesi korunur.
+    private fun updateActiveRouteProgress(location: Location) {
+        if (!activeRideCameraFocused || activeRoutePoints.size < 2) return
+
+        var nearestIndex = activeRouteProgressIndex.coerceIn(0, activeRoutePoints.lastIndex)
+        var nearestDistance = Float.MAX_VALUE
+        for (index in nearestIndex until activeRoutePoints.size) {
+            val point = activeRoutePoints[index]
+            val distance = FloatArray(1)
+            Location.distanceBetween(
+                location.latitude, location.longitude,
+                point.latitude, point.longitude, distance
+            )
+            if (distance[0] < nearestDistance) {
+                nearestDistance = distance[0]
+                nearestIndex = index
+            }
+        }
+        // Rota dışına çıkıldığında çizgiyi yanlışlıkla ileri atlama; yeniden rota hesabını bekle.
+        if (nearestDistance > 55f) return
+        if (nearestIndex > activeRouteProgressIndex) activeRouteProgressIndex = nearestIndex
+
+        val remainingPoints = ArrayList<GeoPoint>()
+        remainingPoints.add(GeoPoint(location.latitude, location.longitude))
+        remainingPoints.addAll(activeRoutePoints.drop((activeRouteProgressIndex + 1).coerceAtMost(activeRoutePoints.size)))
+        if (remainingPoints.size >= 2) {
+            activeRouteLine?.setPoints(remainingPoints)
+            activeRouteLineHalo?.setPoints(remainingPoints)
+            mapView?.invalidate()
+        }
+    }
+
     private fun stopDriverLocationUpdates() {
         val listener = locationListener ?: return
         try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
@@ -2076,6 +2148,7 @@ class MainActivity : Activity() {
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
                     activeRoutePoints = points
+                    activeRouteProgressIndex = 0
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     // Dark outer casing gives the teal navigation path clear contrast. (route overlay styling)
@@ -2426,6 +2499,8 @@ class MainActivity : Activity() {
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
+        activeRoutePoints = emptyList()
+        activeRouteProgressIndex = 0
         activeRouteLineHalo = null
         lastActiveRouteKey = null
         activeRouteRequestId++
@@ -2585,6 +2660,8 @@ class MainActivity : Activity() {
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
+        activeRoutePoints = emptyList()
+        activeRouteProgressIndex = 0
             activeRouteLineHalo = null
             lastActiveRouteKey = null
             activeRouteRequestId++
@@ -2660,6 +2737,10 @@ class MainActivity : Activity() {
                 activeRouteLine?.let { mapView?.overlays?.remove(it) }
                 activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                 activeRouteLine = null
+                activeRoutePoints = emptyList()
+                activeRouteProgressIndex = 0
+        activeRoutePoints = emptyList()
+        activeRouteProgressIndex = 0
                 activeRouteLineHalo = null
                 mapView?.invalidate()
                 when (status) {
