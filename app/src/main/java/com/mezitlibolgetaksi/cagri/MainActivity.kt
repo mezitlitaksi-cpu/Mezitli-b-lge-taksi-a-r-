@@ -3115,17 +3115,12 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(
-                    Color.rgb(18, 31, 49),
-                    Color.rgb(25, 43, 62)
-                )
-            ).apply {
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.argb(210, Color.red(color), Color.green(color), Color.blue(color)))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(22, 39, 58))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(54, 79, 103))
             }
-            elevation = dp(7).toFloat()
+            elevation = dp(3).toFloat()
         }
         panel.addView(TextView(this).apply {
             text = "$label   ·   SAĞA KAYDIR"
@@ -3139,12 +3134,12 @@ class MainActivity : Activity() {
         val slider = android.widget.SeekBar(this).apply {
             max = 100
             progress = 0
-            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb(color))
+            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb(Color.rgb(69, 160, 205)))
             thumbOffset = dp(28)
             minHeight = dp(58)
             splitTrack = false
             progressDrawable = GradientDrawable().apply {
-                setColor(Color.argb(65, Color.red(color), Color.green(color), Color.blue(color)))
+                setColor(Color.rgb(48, 91, 119))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(28), 0, dp(28), 0)
@@ -3188,14 +3183,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(0, 119, 82), Color.rgb(0, 165, 112))
-            ).apply {
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(89, 211, 165))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(29, 105, 145))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(67, 139, 174))
             }
-            elevation = dp(6).toFloat()
+            elevation = dp(3).toFloat()
             setOnClickListener { onComplete() }
         }, genislik(MATCH, dp(54), dp(0)))
     }
@@ -3626,7 +3619,12 @@ class MainActivity : Activity() {
                         isAllCaps = false
                         setTextColor(Color.WHITE)
                         textSize = 14f
-                        background = arkaPlan(Color.rgb(135, 95, 190), 13)
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(35, 57, 78))
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(1), Color.rgb(65, 91, 116))
+                        }
+                        elevation = dp(2).toFloat()
                         setOnClickListener {
                             val driverFix = lastDriverLocation
                             val stopLat = if (currentStopIndex == 0) stop1Lat else stop2Lat
@@ -3752,14 +3750,12 @@ class MainActivity : Activity() {
             letterSpacing = 0.045f
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(105, 27, 43), Color.rgb(157, 39, 58))
-            ).apply {
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(205, 87, 101))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(48, 39, 49))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(116, 77, 86))
             }
-            elevation = dp(5).toFloat()
+            elevation = dp(2).toFloat()
             setOnClickListener { confirmDriverCancellation(rideRef) }
         }, genislik(MATCH, dp(50), dp(0)))
         if (status == "accepted" || status == "arrived") {
