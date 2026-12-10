@@ -2892,7 +2892,7 @@ class MainActivity : Activity() {
                     }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(255, 190, 45)
+                        outlinePaint.color = Color.rgb(46, 139, 255)
                         outlinePaint.strokeWidth = dp(3).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
