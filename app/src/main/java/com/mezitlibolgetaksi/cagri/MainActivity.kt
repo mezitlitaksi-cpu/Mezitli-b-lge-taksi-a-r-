@@ -162,6 +162,9 @@ class MainActivity : Activity() {
     private lateinit var activeCallAction: ImageView
     private var activeChatRideId: String? = null
     private var activeChatPeerName: String = "Yolcu"
+    private var driverChatUnreadListener: ListenerRegistration? = null
+    private var driverChatUnreadRideId: String? = null
+    private var driverMessageBadge: TextView? = null
     private var rideFocusModeActive = false
     private var rideActionPanelExpanded = true
     private var lastRenderedRideStatus: String? = null
@@ -360,6 +363,83 @@ class MainActivity : Activity() {
             topMargin = dp(13)
         })
 
+        // Sağ üstte pusula ve yolcu mesaj kısayolu; mesaj rozeti okunmamış mesaj sayısını gösterir.
+        val driverCompassButton = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_menu_compass)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(25, 118, 255))
+            scaleType = ImageView.ScaleType.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(225, 231, 238))
+            }
+            elevation = dp(9).toFloat()
+            contentDescription = "Haritayı kuzeye hizala"
+            setOnClickListener {
+                mapView?.setMapOrientation(0f)
+                mapView?.invalidate()
+            }
+        }
+        root.addView(driverCompassButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(12), dp(12), 0)
+        })
+        val driverMessageFrame = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        val driverMessageButton = ImageView(this).apply {
+            setImageResource(android.R.drawable.sym_action_chat)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(25, 118, 255))
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Yolcuya mesaj gönder"
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(225, 231, 238))
+            }
+            elevation = dp(9).toFloat()
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val rideId = activeChatRideId
+                if (rideId.isNullOrBlank()) {
+                    Toast.makeText(this@MainActivity, "Mesajlaşma, yolcu çağrısı kabul edildikten sonra açılır.", Toast.LENGTH_SHORT).show()
+                } else {
+                    getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE).edit()
+                        .putLong("last_read_$rideId", System.currentTimeMillis()).apply()
+                    updateDriverMessageBadge(0)
+                    startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
+                        putExtra(RideChatActivity.EXTRA_RIDE_ID, rideId)
+                        putExtra(RideChatActivity.EXTRA_ROLE, "driver")
+                        putExtra(RideChatActivity.EXTRA_PEER_NAME, activeChatPeerName)
+                    })
+                }
+            }
+        }
+        driverMessageFrame.addView(driverMessageButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
+        driverMessageBadge = TextView(this).apply {
+            text = ""
+            textSize = 10f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(220, 38, 52))
+                setStroke(dp(1), Color.WHITE)
+            }
+            visibility = View.GONE
+            elevation = dp(12).toFloat()
+        }
+        driverMessageFrame.addView(driverMessageBadge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END).apply {
+            rightMargin = dp(-3)
+            topMargin = dp(-3)
+        })
+        root.addView(driverMessageFrame, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(76), dp(9), 0)
+        })
+
         // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
         val destinationPanel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -428,14 +508,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(9), dp(14), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.argb(246, 12, 23, 39))
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), Color.rgb(52, 126, 205))
+                setColor(Color.argb(218, 238, 245, 251))
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), Color.rgb(150, 177, 202))
             }
             elevation = dp(12).toFloat()
             visibility = View.GONE
         }
-        navigationGuidanceArrow = text("↑", 34f, Color.rgb(255, 202, 74), true).apply {
+        navigationGuidanceArrow = text("↑", 34f, Color.rgb(25, 65, 105), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, 0, dp(12), 0)
             minWidth = dp(44)
@@ -445,19 +525,19 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        navigationGuidanceInstruction = text("DÜZ DEVAM EDİN", 14f, Color.WHITE, true).apply {
+        navigationGuidanceInstruction = text("DÜZ DEVAM EDİN", 14f, Color.rgb(22, 42, 62), true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         guidanceTextColumn.addView(navigationGuidanceInstruction)
-        navigationGuidanceRoad = text("Yol bilgisi bekleniyor", 11f, Color.rgb(183, 202, 224)).apply {
+        navigationGuidanceRoad = text("Yol bilgisi bekleniyor", 11f, Color.rgb(65, 86, 108)).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(3), 0, 0)
         }
         guidanceTextColumn.addView(navigationGuidanceRoad)
         guidanceBanner.addView(guidanceTextColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        navigationGuidanceDistance = text("-- m", 16f, Color.rgb(255, 202, 74), true).apply {
+        navigationGuidanceDistance = text("-- m", 16f, Color.rgb(22, 91, 155), true).apply {
             gravity = Gravity.CENTER
             maxLines = 1
             setPadding(dp(8), 0, 0, 0)
@@ -534,7 +614,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        contactActions.addView(activeChatAction, LinearLayout.LayoutParams(dp(48), dp(48)))
+        // Mesajlaşma kısayolu haritanın sağ üstüne taşındı; burada yalnızca arama ve harita bağlantısı kalır.
         rideFocusContactActions = contactActions
         root.addView(contactActions, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(190), dp(14), 0)
@@ -2543,6 +2623,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun watchDriverChatUnread(rideId: String) {
+        if (driverChatUnreadRideId == rideId && driverChatUnreadListener != null) return
+        driverChatUnreadListener?.remove()
+        driverChatUnreadRideId = rideId
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        driverChatUnreadListener = FirebaseFirestore.getInstance()
+            .collection("rideRequests").document(rideId).collection("messages")
+            .orderBy("createdAt")
+            .limitToLast(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val lastReadAt = getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE)
+                    .getLong("last_read_$rideId", 0L)
+                val unread = snapshot.documents.count { message ->
+                    val senderId = message.getString("senderId").orEmpty()
+                    val createdAt = message.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                    senderId.isNotBlank() && senderId != uid && createdAt > lastReadAt
+                }
+                updateDriverMessageBadge(unread)
+            }
+    }
+
+    private fun updateDriverMessageBadge(count: Int) {
+        val badge = driverMessageBadge ?: return
+        if (count <= 0) {
+            badge.visibility = View.GONE
+            return
+        }
+        badge.text = if (count > 9) "9+" else count.toString()
+        badge.visibility = View.VISIBLE
+    }
+
     private fun updateNavigationBanner(location: Location) {
         if (!rideFocusModeActive || !navigationGuidanceActive) return
         val next = navigationInstructions.firstOrNull { !it.announcedTurn }
@@ -3274,6 +3386,10 @@ class MainActivity : Activity() {
             activeRideContainer.visibility = View.GONE
             activeCustomerPhone = ""
             activeChatRideId = null
+            driverChatUnreadListener?.remove()
+            driverChatUnreadListener = null
+            driverChatUnreadRideId = null
+            updateDriverMessageBadge(0)
             if (::activeCallAction.isInitialized) {
                 (activeCallAction.parent as? View)?.visibility = View.GONE
             }
@@ -3305,6 +3421,7 @@ class MainActivity : Activity() {
         activeRideContainer.visibility = View.VISIBLE
         activeChatRideId = rideRef.id
         activeChatPeerName = snapshot.getString("customerName").orEmpty().ifBlank { "Yolcu" }
+        watchDriverChatUnread(rideRef.id)
         rideFocusContactActions?.visibility = View.VISIBLE
         activeCallAction.visibility = View.GONE
         activeRideContainer.removeAllViews()
@@ -4510,6 +4627,8 @@ class MainActivity : Activity() {
         dailySummaryClockRunnable?.let { dailySummaryClockHandler.removeCallbacks(it) }
         pendingRidesListener?.remove()
         activeRideListener?.remove()
+        driverChatUnreadListener?.remove()
+        driverChatUnreadListener = null
         mapView?.onDetach()
         super.onDestroy()
     }
