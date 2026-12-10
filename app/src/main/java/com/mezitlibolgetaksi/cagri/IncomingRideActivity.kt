@@ -22,7 +22,7 @@ import java.util.Locale
 
 class IncomingRideActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private var remainingSeconds = 30
+    private var remainingSeconds = 45
     private lateinit var countdown: TextView
     private lateinit var acceptButton: TextView
     private var rideId: String = ""
@@ -31,6 +31,10 @@ class IncomingRideActivity : Activity() {
     private val countdownTask = object : Runnable {
         override fun run() {
             if (isFinishing) return
+            if (accepting) {
+                handler.postDelayed(this, 1000L)
+                return
+            }
             remainingSeconds--
             if (remainingSeconds <= 0) {
                 closeRideAlert()
@@ -230,43 +234,47 @@ class IncomingRideActivity : Activity() {
         accepting = true
         acceptButton.isEnabled = false
         acceptButton.alpha = .65f
-        acceptButton.text = "ÇAĞRI KONTROL EDİLİYOR…"
+        acceptButton.text = "YOLCULUK KABUL EDİLİYOR…"
         val db = FirebaseFirestore.getInstance()
-        db.collection("drivers").document(uid).get()
-            .addOnSuccessListener { driver ->
-                if (!driver.exists() || driver.getBoolean("isOnline") != true ||
-                    driver.getString("approvalStatus") != "approved") {
-                    showUnavailable()
-                    return@addOnSuccessListener
-                }
-                val rideRef = db.collection("rideRequests").document(rideId)
-                rideRef.get().addOnSuccessListener { ride ->
-                    val target = ride.getString("targetDriverId")
-                    if (!ride.exists() || ride.getString("status") != "pending" ||
-                        (!target.isNullOrBlank() && target != uid)) {
-                        showUnavailable()
-                        return@addOnSuccessListener
-                    }
-                    rideRef.update(
-                        mapOf(
-                            "driverId" to uid,
-                            "status" to "accepted",
-                            "acceptedAt" to FieldValue.serverTimestamp()
-                        )
-                    ).addOnSuccessListener {
-                        handler.removeCallbacks(countdownTask)
-                        getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
-                        startActivity(Intent(this, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            putExtra(EXTRA_ACCEPTED_RIDE_ID, rideId)
-                        })
-                        finish()
-                    }.addOnFailureListener { showUnavailable() }
-                }.addOnFailureListener { showUnavailable() }
+        val driverRef = db.collection("drivers").document(uid)
+        val rideRef = db.collection("rideRequests").document(rideId)
+
+        // Sürücü ve çağrı aynı işlem içinde okunur; yalnızca hâlâ uygun olan
+        // bekleyen çağrı tek bir sürücüye atanabilir.
+        db.runTransaction { transaction ->
+            val driver = transaction.get(driverRef)
+            val ride = transaction.get(rideRef)
+            val target = ride.getString("targetDriverId")
+            if (!driver.exists() ||
+                driver.getBoolean("isOnline") != true ||
+                driver.getString("approvalStatus") != "approved" ||
+                !ride.exists() ||
+                ride.getString("status") != "pending" ||
+                (!target.isNullOrBlank() && target != uid)) {
+                throw IllegalStateException("Bu çağrı artık uygun değil.")
             }
-            .addOnFailureListener { showUnavailable() }
+            transaction.update(
+                rideRef,
+                mapOf(
+                    "driverId" to uid,
+                    "status" to "accepted",
+                    "acceptedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            true
+        }.addOnSuccessListener {
+            handler.removeCallbacks(countdownTask)
+            getSystemService(NotificationManager::class.java).cancel(rideId.hashCode())
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_ACCEPTED_RIDE_ID, rideId)
+            })
+            finish()
+        }.addOnFailureListener {
+            showUnavailable()
+        }
     }
 
     private fun showUnavailable() {
