@@ -82,6 +82,8 @@ class MainActivity : Activity() {
     private var myLocationOverlay: MyLocationNewOverlay? = null
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
+    private val driverGpsRecoveryHandler = Handler(Looper.getMainLooper())
+    private var driverGpsRecoveryRunnable: Runnable? = null
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private var adminBadge: TextView? = null
@@ -2072,8 +2074,23 @@ class MainActivity : Activity() {
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         locationManager = manager
         val listener = object : LocationListener {
+            override fun onProviderDisabled(provider: String) {
+                runOnUiThread {
+                    if (driverOnline) {
+                        stopDriverLocationUpdates()
+                        scheduleDriverGpsRecovery(8_000L)
+                    }
+                }
+            }
+            override fun onProviderEnabled(provider: String) {
+                scheduleDriverGpsRecovery(1_500L)
+            }
             override fun onLocationChanged(location: Location) {
-                lastDriverLocation = location
+                val now = System.currentTimeMillis()
+                if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
+                if (location.hasAccuracy() && location.accuracy > 100f) return
+                if (location.time > 0L && now - location.time > 30_000L) return
+                lastDriverLocation = Location(location)
                 updateNavigationVoice(location)
                 runOnUiThread { updateNavigationBanner(location) }
                 val point = GeoPoint(location.latitude, location.longitude)
@@ -2141,37 +2158,42 @@ class MainActivity : Activity() {
         }
         locationListener = listener
         var gpsUpdatesStarted = false
+        var networkUpdatesStarted = false
         try {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                // GPS'i daha sık dinle: 100 m varış eşiği küçük konum adımlarında kaçırılmasın.
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, listener)
                 gpsUpdatesStarted = true
             }
         } catch (_: SecurityException) {
-            firebaseStatus.text = "GPS konum izni verilmedi."
+            // İzin sonradan kaldırılmış olabilir; ağ sağlayıcısı denenmeye devam edilir.
         } catch (_: Exception) {
-            // Bazı cihazlarda GPS sağlayıcısı geçici olarak kullanılamayabilir.
+            // GPS geçici olarak kullanılamıyorsa ağ sağlayıcısı devralır.
         }
         try {
-            // GPS yanında ağ konumunu da dinle; kapalı/kararsız GPS'te varış kontrolü devam etsin.
-            manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, listener)
+            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, listener)
+                networkUpdatesStarted = true
+            }
         } catch (_: SecurityException) {
-            if (!gpsUpdatesStarted) {
-                locationListener = null
-                firebaseStatus.text = "Konum izni verilmedi."
-                return
-            }
+            // Konum izni tekrar kontrol edilerek aşağıdaki kurtarma döngüsünde denenir.
         } catch (_: Exception) {
-            if (!gpsUpdatesStarted) {
-                locationListener = null
-                firebaseStatus.text = "Konum sağlayıcısı başlatılamadı."
-                return
-            }
+            // Ağ konum sağlayıcısı cihazda bulunmayabilir.
+        }
+        if (!gpsUpdatesStarted && !networkUpdatesStarted) {
+            locationListener = null
+            scheduleDriverGpsRecovery(10_000L)
+            return
         }
         try {
-            val lastGps = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            val lastNetwork = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            val last = listOfNotNull(lastGps, lastNetwork).maxByOrNull { it.time }
+            val lastGps = try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
+            val lastNetwork = try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
+            val last = listOfNotNull(lastGps, lastNetwork)
+                .filter {
+                    val age = (System.currentTimeMillis() - it.time).coerceAtLeast(0L)
+                    age <= 15_000L && (!it.hasAccuracy() || it.accuracy <= 75f)
+                }
+                .maxByOrNull { it.time }
             if (last != null) {
                 lastDriverLocation = last
                 publishPublicDriverLocation(last)
@@ -2230,9 +2252,26 @@ class MainActivity : Activity() {
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid).delete()
     }
     private fun stopDriverLocationUpdates() {
-        val listener = locationListener ?: return
-        try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
+        driverGpsRecoveryRunnable?.let { driverGpsRecoveryHandler.removeCallbacks(it) }
+        driverGpsRecoveryRunnable = null
+        val listener = locationListener
+        if (listener != null) {
+            try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
+        }
         locationListener = null
+    }
+
+    private fun scheduleDriverGpsRecovery(delayMillis: Long = 10_000L) {
+        if (!driverOnline || !hasLocationPermission()) return
+        driverGpsRecoveryRunnable?.let { driverGpsRecoveryHandler.removeCallbacks(it) }
+        val retry = Runnable {
+            driverGpsRecoveryRunnable = null
+            if (driverOnline && locationListener == null && hasLocationPermission()) {
+                startDriverLocationUpdates()
+            }
+        }
+        driverGpsRecoveryRunnable = retry
+        driverGpsRecoveryHandler.postDelayed(retry, delayMillis)
     }
 
     private fun ensureRideNotificationChannel() {
