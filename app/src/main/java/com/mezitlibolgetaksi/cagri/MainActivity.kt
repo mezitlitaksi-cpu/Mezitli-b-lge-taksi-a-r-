@@ -2114,12 +2114,12 @@ class MainActivity : Activity() {
                     mapView?.invalidate()
                 }
                 val uid = driverUid ?: return
-                val now = System.currentTimeMillis()
+                val syncNow = System.currentTimeMillis()
 
                 // Public map markers do not need a Firestore write for every 2-second GPS fix.
                 // A 10-second cadence cuts map-listener reads substantially while local GPS stays fast.
-                if (now - lastPublicLocationSyncAtMillis >= 10_000L) {
-                    lastPublicLocationSyncAtMillis = now
+                if (syncNow - lastPublicLocationSyncAtMillis >= 10_000L) {
+                    lastPublicLocationSyncAtMillis = syncNow
                     FirebaseFirestore.getInstance().collection("drivers").document(uid).update(
                         mapOf(
                             "location" to mapOf("latitude" to location.latitude, "longitude" to location.longitude),
@@ -2133,13 +2133,13 @@ class MainActivity : Activity() {
 
                 activeRideId?.let { rideId ->
                     // Keep the passenger's active-trip marker fresher than the public map.
-                    if (now - lastRideLocationSyncAtMillis >= 5_000L) {
-                        lastRideLocationSyncAtMillis = now
+                    if (syncNow - lastRideLocationSyncAtMillis >= 5_000L) {
+                        lastRideLocationSyncAtMillis = syncNow
                         sendDriverLocationToRide(rideId, location)
                     }
                     // During an active trip, add real GPS distance to the persistent trip odometer.
-                    if (rideDistanceTrackingActive && now - lastRideDistanceSyncAtMillis >= 5_000L) {
-                        lastRideDistanceSyncAtMillis = now
+                    if (rideDistanceTrackingActive && syncNow - lastRideDistanceSyncAtMillis >= 5_000L) {
+                        lastRideDistanceSyncAtMillis = syncNow
                         val previousFix = lastRideDistanceFix
                         if (previousFix != null) {
                             val meters = previousFix.distanceTo(location)
