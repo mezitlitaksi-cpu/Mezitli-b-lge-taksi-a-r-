@@ -387,6 +387,7 @@ class MainActivity : Activity() {
         mapZoomControls.addView(zoomDivider, LinearLayout.LayoutParams(dp(34), dp(1)))
         mapZoomControls.addView(createMapZoomButton("−", "Haritayı uzaklaştır", false),
             LinearLayout.LayoutParams(dp(48), dp(48)))
+        mapZoomControls.translationY = dp(36).toFloat()
         root.addView(mapZoomControls, FrameLayout.LayoutParams(dp(48), dp(98), Gravity.END or Gravity.CENTER_VERTICAL).apply {
             setMargins(0, 0, dp(12), dp(12))
         })
