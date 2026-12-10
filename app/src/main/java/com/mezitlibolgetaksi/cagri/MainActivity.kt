@@ -123,6 +123,8 @@ class MainActivity : Activity() {
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
+    private var pendingSeatbeltPromptRideId: String? = null
+    private val seatbeltPromptedRideIds = mutableSetOf<String>()
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
@@ -192,6 +194,19 @@ class MainActivity : Activity() {
             }
             navigationVoiceReady = status == TextToSpeech.SUCCESS &&
                 (navigationTts?.setLanguage(ttsLocale) ?: TextToSpeech.LANG_MISSING_DATA) >= TextToSpeech.LANG_AVAILABLE
+            if (navigationVoiceReady) {
+                // Prefer an installed Turkish voice whose name identifies it as male.
+                if (selectedLanguage == "tr") {
+                    val maleVoice = navigationTts?.voices
+                        ?.filter { it.locale.language == "tr" }
+                        ?.firstOrNull {
+                            val voiceName = it.name.lowercase(Locale.ROOT)
+                            voiceName.contains("male") || voiceName.contains("erkek")
+                        }
+                    if (maleVoice != null) navigationTts?.voice = maleVoice
+                }
+                playPendingSeatbeltPrompt()
+            }
         }
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
@@ -1975,6 +1990,30 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestSeatbeltPrompt(rideId: String) {
+        if (rideId.isBlank() || seatbeltPromptedRideIds.contains(rideId)) return
+        pendingSeatbeltPromptRideId = rideId
+        playPendingSeatbeltPrompt()
+    }
+
+    private fun playPendingSeatbeltPrompt() {
+        val rideId = pendingSeatbeltPromptRideId ?: return
+        if (!navigationVoiceReady || seatbeltPromptedRideIds.contains(rideId)) return
+        val tts = navigationTts ?: return
+        // This safety announcement is independent of the optional turn-by-turn voice setting.
+        tts.setPitch(0.92f)
+        val result = tts.speak(
+            "Can güvenliğiniz için lütfen emniyet kemerinizi takınız.",
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "seatbelt_" + rideId
+        )
+        if (result == TextToSpeech.SUCCESS) {
+            seatbeltPromptedRideIds.add(rideId)
+            pendingSeatbeltPromptRideId = null
+        }
+    }
+
     private fun speakNavigation(message: String) {
         if (!navigationVoiceEnabled || !navigationVoiceReady) return
         navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
@@ -2765,6 +2804,7 @@ class MainActivity : Activity() {
                 rideRef.update(
                     mapOf("status" to "inProgress", "startedAt" to FieldValue.serverTimestamp())
                 ).addOnSuccessListener {
+                    requestSeatbeltPrompt(rideRef.id)
                     firebaseStatus.text = if (hasTwoStops) {
                         "Yolculuk başladı. Önce 1. durağa yönlendiriliyorsun."
                     } else {
