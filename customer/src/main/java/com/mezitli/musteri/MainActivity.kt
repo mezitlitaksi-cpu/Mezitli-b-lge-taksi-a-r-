@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     private var lastRatingPromptRideId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
+    private var activeRideDriverMarkerAnimator: android.animation.ValueAnimator? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
@@ -2604,7 +2605,35 @@ class MainActivity : Activity() {
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
-        marker.position = point
+        val previousPoint = marker.position
+        activeRideDriverMarkerAnimator?.cancel()
+        if (!isFirstDriverPosition && previousPoint != null) {
+            val distance = FloatArray(1)
+            android.location.Location.distanceBetween(
+                previousPoint.latitude, previousPoint.longitude,
+                point.latitude, point.longitude, distance
+            )
+            if (distance[0] in 2f..500f) {
+                val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 850L
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener { value ->
+                        val fraction = value.animatedValue as Float
+                        marker.position = GeoPoint(
+                            previousPoint.latitude + (point.latitude - previousPoint.latitude) * fraction,
+                            previousPoint.longitude + (point.longitude - previousPoint.longitude) * fraction
+                        )
+                        mapView.invalidate()
+                    }
+                }
+                activeRideDriverMarkerAnimator = animator
+                animator.start()
+            } else {
+                marker.position = point
+            }
+        } else {
+            marker.position = point
+        }
 
         val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
         val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
