@@ -156,6 +156,7 @@ class MainActivity : Activity() {
     private var activeStop2Marker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private val activeRouteArrowMarkers = mutableListOf<Marker>()
     private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
     private var googleMapsButton: ImageView? = null
@@ -2717,6 +2718,64 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun clearRouteDirectionArrows(markers: MutableList<Marker>) {
+        markers.forEach { mapView?.overlays?.remove(it) }
+        markers.clear()
+    }
+
+    private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
+        clearRouteDirectionArrows(markers)
+        if (points.size < 4 || mapView == null) return
+        val arrowCount = minOf(5, (points.size / 18).coerceAtLeast(1))
+        for (step in 1..arrowCount) {
+            val index = (step * (points.size - 1) / (arrowCount + 1)).coerceIn(0, points.size - 2)
+            val start = points[index]
+            val end = points[index + 1]
+            val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
+            val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
+            val icon = createRouteArrowIcon(from.bearingTo(to))
+            val marker = Marker(mapView!!).apply {
+                position = start
+                title = "Güzergâh yönü"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                this.icon = android.graphics.drawable.BitmapDrawable(resources, icon)
+            }
+            markers.add(marker)
+            mapView?.overlays?.add(marker)
+        }
+    }
+
+    private fun createRouteArrowIcon(bearing: Float): Bitmap {
+        val size = dp(26).coerceAtLeast(22)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = size / 32f
+        canvas.save()
+        canvas.scale(scale, scale)
+        canvas.rotate(bearing, 16f, 16f)
+        val arrow = Path().apply {
+            moveTo(16f, 3f)
+            lineTo(27f, 27f)
+            lineTo(16f, 21f)
+            lineTo(5f, 27f)
+            close()
+        }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(46, 139, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(arrow, outline)
+        canvas.drawPath(arrow, fill)
+        canvas.restore()
+        return bitmap
+    }
+
     private fun speakNavigation(message: String) {
         if (externalNavigationActive || !navigationVoiceEnabled || !navigationVoiceReady) return
         navigationTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nav_" + System.currentTimeMillis())
@@ -2747,6 +2806,7 @@ class MainActivity : Activity() {
     }
 
     private fun clearNavigationVoice() {
+        clearRouteDirectionArrows(activeRouteArrowMarkers)
         navigationInstructions.clear()
         pendingSafetyAnnouncementRideId = null
         navigationGuidanceBanner?.visibility = View.GONE
@@ -2859,6 +2919,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
                     activeRoutePoints = points
+                    clearRouteDirectionArrows(activeRouteArrowMarkers)
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
@@ -2908,6 +2969,7 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
+                    addRouteDirectionArrows(points, activeRouteArrowMarkers)
                     if (points.size >= 2) {
                         if (fitEntireRoute) {
                             mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
