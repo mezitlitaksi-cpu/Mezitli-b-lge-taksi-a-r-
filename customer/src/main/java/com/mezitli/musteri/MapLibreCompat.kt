@@ -213,33 +213,83 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
     private var marker: Marker? = null
     private var arrow: Bitmap? = null
     private var listener: LocationListener? = null
+    private val retryHandler = Handler(Looper.getMainLooper())
+    private var retryRunnable: Runnable? = null
+
     fun setDirectionArrow(normal: Bitmap, bearing: Bitmap) { arrow = normal }
     fun enableFollowLocation() { myLocation?.let { map.controller.animateTo(it) } }
+
     fun enableMyLocation(): Boolean {
-        // Prevent duplicate LocationManager subscriptions when the screen refreshes or GPS updates.
         if (listener != null) return true
         val lm = providerContextLocationManager() ?: return false
         return try {
             val l = object : LocationListener {
+                override fun onProviderDisabled(provider: String) {
+                    scheduleLocationRetry(8_000L)
+                }
+                override fun onProviderEnabled(provider: String) {
+                    scheduleLocationRetry(1_500L)
+                }
                 override fun onLocationChanged(location: Location) {
                     val now = System.currentTimeMillis()
                     if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
                     if (location.hasAccuracy() && location.accuracy > 100f) return
-                    if (location.time > 0L && now - location.time > 30000L) return
+                    if (location.time > 0L && now - location.time > 30_000L) return
                     myLocation = GeoPoint(location.latitude, location.longitude)
                     val m = marker ?: Marker(map).also { marker = it; map.overlays.add(it) }
                     m.position = myLocation!!
                     arrow?.let { m.icon = BitmapDrawable(map.resources, it) }
-                    // Keep the map north-up; GPS bearing is unstable at low speed and on network fixes.
                     map.invalidate()
                 }
             }
             listener = l
-            try { if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, l) } catch (_: Exception) {}
-            try { if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 8f, l) } catch (_: Exception) {}
-            true
-        } catch (_: Exception) { listener = null; false }
+            var registered = false
+            try {
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 3f, l)
+                    registered = true
+                }
+            } catch (_: Exception) { }
+            try {
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4_000L, 8f, l)
+                    registered = true
+                }
+            } catch (_: Exception) { }
+            if (!registered) {
+                listener = null
+                scheduleLocationRetry(10_000L)
+                false
+            } else {
+                retryRunnable?.let { retryHandler.removeCallbacks(it) }
+                retryRunnable = null
+                true
+            }
+        } catch (_: Exception) {
+            listener = null
+            scheduleLocationRetry(10_000L)
+            false
+        }
     }
-    fun disableMyLocation() { try { listener?.let { providerContextLocationManager()?.removeUpdates(it) } } catch (_: Exception) {}; listener = null }
-    private fun providerContextLocationManager(): LocationManager? = try { map.appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager } catch (_: Exception) { null }
+
+    private fun scheduleLocationRetry(delayMillis: Long) {
+        retryRunnable?.let { retryHandler.removeCallbacks(it) }
+        val retry = Runnable {
+            retryRunnable = null
+            disableMyLocation()
+            enableMyLocation()
+        }
+        retryRunnable = retry
+        retryHandler.postDelayed(retry, delayMillis)
+    }
+
+    fun disableMyLocation() {
+        retryRunnable?.let { retryHandler.removeCallbacks(it) }
+        retryRunnable = null
+        try { listener?.let { providerContextLocationManager()?.removeUpdates(it) } } catch (_: Exception) { }
+        listener = null
+    }
+
+    private fun providerContextLocationManager(): LocationManager? =
+        try { map.appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager } catch (_: Exception) { null }
 }
