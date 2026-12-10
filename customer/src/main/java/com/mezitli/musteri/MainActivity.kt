@@ -2797,6 +2797,37 @@ class MainActivity : Activity() {
         return bitmap
     }
 
+    // Yolcu haritasında araç ilerledikçe güzergâhın geride kalan bölümünü kaldır.
+    private fun trimPassengerRouteBehind(driverPoint: GeoPoint) {
+        val points = passengerRoutePoints
+        if (points.size < 3) return
+        val first = (lastPassengerRouteIndex - 2).coerceAtLeast(0)
+        val last = (lastPassengerRouteIndex + 100).coerceAtMost(points.lastIndex)
+        var nearest = -1
+        var nearestDistance = Float.MAX_VALUE
+        val gps = android.location.Location("passenger-route-progress").apply {
+            latitude = driverPoint.latitude
+            longitude = driverPoint.longitude
+        }
+        val candidate = android.location.Location("passenger-route-progress-point")
+        for (i in first..last) {
+            candidate.latitude = points[i].latitude
+            candidate.longitude = points[i].longitude
+            val distance = candidate.distanceTo(gps)
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearest = i
+            }
+        }
+        if (nearest < 0 || nearestDistance > 65f) return
+        lastPassengerRouteIndex = maxOf(lastPassengerRouteIndex, nearest)
+        val remaining = points.drop(lastPassengerRouteIndex.coerceAtMost(points.lastIndex - 1))
+        if (remaining.size >= 2) {
+            routeLine?.setPoints(remaining)
+            routeLineHalo?.setPoints(remaining)
+        }
+    }
+
     private fun updateDriverMarker(
         location: Map<*, *>?,
         pickup: Map<*, *>?,
@@ -2809,6 +2840,7 @@ class MainActivity : Activity() {
         if (driverLatitude !in -90.0..90.0 || driverLongitude !in -180.0..180.0) return
 
         val point = GeoPoint(driverLatitude, driverLongitude)
+        if (isInProgress) trimPassengerRouteBehind(point)
         // Güzergâh üzerindeki yön işaretleri kaldırıldı; yön bilgisi üst navigasyon çubuğunda gösterilir.
         val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
