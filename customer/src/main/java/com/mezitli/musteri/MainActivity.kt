@@ -88,7 +88,6 @@ class MainActivity : Activity() {
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
-    private lateinit var chatWithDriverButton: Button
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
@@ -611,35 +610,6 @@ class MainActivity : Activity() {
         driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
         dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(9)
-        })
-        chatWithDriverButton = Button(this).apply {
-            text = "●   SÜRÜCÜYE MESAJ GÖNDER"
-            textSize = 12f
-            isAllCaps = false
-            setTextColor(Color.rgb(29, 43, 61))
-            typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-            letterSpacing = 0.035f
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(38, 145, 255), Color.rgb(18, 86, 190))
-            ).apply {
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(112, 184, 255))
-            }
-            elevation = dp(5).toFloat()
-            stateListAnimator = null
-            visibility = View.GONE
-            setOnClickListener {
-                val rideId = currentRideId ?: return@setOnClickListener
-                startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
-                    putExtra(RideChatActivity.EXTRA_RIDE_ID, rideId)
-                    putExtra(RideChatActivity.EXTRA_ROLE, "passenger")
-                    putExtra(RideChatActivity.EXTRA_PEER_NAME, "MERSİGO Sürücü")
-                })
-            }
-        }
-        dock.addView(chatWithDriverButton, LinearLayout.LayoutParams(-1, dp(44)).apply {
-            topMargin = dp(7)
         })
         cancelRideButton = Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
@@ -2085,19 +2055,16 @@ class MainActivity : Activity() {
                     currentRideStatus = rideStatus
                     when (rideStatus) {
                         "pending" -> {
-                            chatWithDriverButton.visibility = View.GONE
                             driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "accepted" -> {
-                            chatWithDriverButton.visibility = View.VISIBLE
                             driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "arrived" -> {
-                            chatWithDriverButton.visibility = View.VISIBLE
                             driverInfoCard.visibility = View.VISIBLE
                             if (lastDriverArrivalNotifiedId != snapshot.id) {
                                 lastDriverArrivalNotifiedId = snapshot.id
@@ -2107,7 +2074,6 @@ class MainActivity : Activity() {
                             cancelRideButton.visibility = View.VISIBLE
                         }
                         "inProgress" -> {
-                            chatWithDriverButton.visibility = View.VISIBLE
                             driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Yolculuğun başladı."
                             cancelRideButton.visibility = View.VISIBLE
@@ -2393,7 +2359,6 @@ class MainActivity : Activity() {
     }
 
     private fun clearCancelledRideUi(message: String) {
-        chatWithDriverButton.visibility = View.GONE
         driverInfoCard.visibility = View.GONE
         currentRideId = null
         currentRideStatus = null
