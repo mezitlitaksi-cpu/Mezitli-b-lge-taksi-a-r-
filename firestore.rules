@@ -55,7 +55,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (driverApproved(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["isOnline", "location", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
+            .hasOnly(["isOnline", "location", "latitude", "longitude", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
           && request.resource.data.isOnline is bool);
       allow delete: if isAdmin();
     }
@@ -148,6 +148,7 @@ service cloud.firestore {
           && resource.data.status == "pending"
           && resource.data.driverId == null
           && driverApproved(request.auth.uid)
+          && resource.data.targetDriverId == request.auth.uid
           && request.resource.data.driverId == request.auth.uid
           && request.resource.data.status == "accepted"
           && request.resource.data.diff(resource.data).affectedKeys()
