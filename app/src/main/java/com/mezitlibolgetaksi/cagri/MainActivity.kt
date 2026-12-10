@@ -158,6 +158,8 @@ class MainActivity : Activity() {
     private var activeChatRideId: String? = null
     private var activeChatPeerName: String = "Yolcu"
     private var rideFocusModeActive = false
+    private var rideActionPanelExpanded = true
+    private var lastRenderedRideStatus: String? = null
     private var rideFocusTopBar: View? = null
     private var rideFocusContactActions: View? = null
     private var rideFocusLocateButton: View? = null
@@ -757,23 +759,7 @@ class MainActivity : Activity() {
         root.addView(dockScroll, dockLayoutParams)
 
         // Paneli başlık tutamacından aşağı/yukarı kaydırarak gizle veya aç.
-        var dockExpanded = true
         var dockTouchStartY = 0f
-        fun setDockExpanded(expanded: Boolean) {
-            if (dockExpanded == expanded) return
-            dockExpanded = expanded
-            val startHeight = dockScroll.layoutParams.height
-            val targetHeight = dp(if (expanded) 270 else 68)
-            ValueAnimator.ofInt(startHeight, targetHeight).apply {
-                duration = 220L
-                addUpdateListener { animator ->
-                    dockScroll.layoutParams = dockScroll.layoutParams.apply {
-                        height = animator.animatedValue as Int
-                    }
-                }
-                start()
-            }
-        }
         dockHeader.contentDescription = "Paneli aşağı kaydırarak gizle, yukarı kaydırarak aç"
         dockHeader.setOnTouchListener { _, event ->
             when (event.action) {
@@ -783,9 +769,9 @@ class MainActivity : Activity() {
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     val deltaY = event.rawY - dockTouchStartY
-                    if (deltaY > dp(35)) setDockExpanded(false)
-                    else if (deltaY < -dp(35)) setDockExpanded(true)
-                    else if (kotlin.math.abs(deltaY) < dp(8)) setDockExpanded(!dockExpanded)
+                    if (deltaY > dp(35)) setRideActionPanelExpanded(false)
+                    else if (deltaY < -dp(35)) setRideActionPanelExpanded(true)
+                    else if (kotlin.math.abs(deltaY) < dp(8)) setRideActionPanelExpanded(!rideActionPanelExpanded)
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> true
@@ -3193,6 +3179,23 @@ class MainActivity : Activity() {
         }, genislik(MATCH, dp(54), dp(0)))
     }
 
+    private fun setRideActionPanelExpanded(expanded: Boolean) {
+        if (rideActionPanelExpanded == expanded) return
+        rideActionPanelExpanded = expanded
+        val scroll = rideFocusDockScroll ?: return
+        val startHeight = scroll.layoutParams.height
+        val targetHeight = dp(if (expanded) 270 else 68)
+        ValueAnimator.ofInt(startHeight, targetHeight).apply {
+            duration = 240L
+            addUpdateListener { animator ->
+                val params = scroll.layoutParams
+                params.height = animator.animatedValue as Int
+                scroll.layoutParams = params
+            }
+            start()
+        }
+    }
+
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
@@ -3229,7 +3232,12 @@ class MainActivity : Activity() {
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
         val status = snapshot.getString("status") ?: return
+        val enteredInProgress = status == "inProgress" && lastRenderedRideStatus != "inProgress"
+        lastRenderedRideStatus = status
         if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
+        if (enteredInProgress) setRideActionPanelExpanded(false)
+        if (status == "accepted" || status == "arrived") setRideActionPanelExpanded(true)
+        if (status == "completed" || status == "cancelled") lastRenderedRideStatus = null
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
         rideDistanceTrackingActive = status == "inProgress"
         if (!rideDistanceTrackingActive) lastRideDistanceFix = null
