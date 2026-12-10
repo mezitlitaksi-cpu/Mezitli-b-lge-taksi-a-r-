@@ -2588,7 +2588,7 @@ class MainActivity : Activity() {
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(255, 190, 45)
-                        outlinePaint.strokeWidth = dp(3.5f).toFloat()
+                        outlinePaint.strokeWidth = dp(4).toFloat()
                         outlinePaint.isAntiAlias = true
                     }
                     driverApproachRouteLine = line
