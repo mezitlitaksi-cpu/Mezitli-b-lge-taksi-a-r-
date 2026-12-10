@@ -3490,7 +3490,18 @@ class MainActivity : Activity() {
         val enteredInProgress = status == "inProgress" && lastRenderedRideStatus != "inProgress"
         lastRenderedRideStatus = status
         if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
-        if (enteredInProgress) setRideActionPanelExpanded(false)
+        if (enteredInProgress) {
+            setRideActionPanelExpanded(false)
+            // Yolculuk başladığında kamerayı rotanın ortasına değil sürücünün gerçek başlangıç konumuna al.
+            val startFix = lastDriverLocation ?: lastDriverCameraLocation
+            if (startFix != null && startFix.latitude in -90.0..90.0 && startFix.longitude in -180.0..180.0) {
+                val startPoint = GeoPoint(startFix.latitude, startFix.longitude)
+                mapView?.post {
+                    mapView?.controller?.animateTo(startPoint)
+                    mapView?.controller?.setZoom(18.5)
+                }
+            }
+        }
         if (status == "accepted" || status == "arrived") setRideActionPanelExpanded(true)
         if (status == "completed" || status == "cancelled") lastRenderedRideStatus = null
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
@@ -3641,7 +3652,11 @@ class MainActivity : Activity() {
                         drawActiveRoadRoute(lat, lon, destinationLat, destinationLon)
                     }
                     "inProgress" -> if (targetLat != null && targetLon != null) {
-                        drawActiveRoadRoute(driverLat ?: lat, driverLon ?: lon, targetLat, targetLon, fitEntireRoute = false)
+                        // Rota başlangıcında en güncel sürücü GPS noktasını kullan; alış pini/rota ortası kullanılmasın.
+                        val routeStart = lastDriverLocation ?: lastDriverCameraLocation
+                        val routeStartLat = routeStart?.latitude?.takeIf { it in -90.0..90.0 } ?: driverLat ?: lat
+                        val routeStartLon = routeStart?.longitude?.takeIf { it in -180.0..180.0 } ?: driverLon ?: lon
+                        drawActiveRoadRoute(routeStartLat, routeStartLon, targetLat, targetLon, fitEntireRoute = false)
                     }
                 }
             }
