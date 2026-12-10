@@ -2820,6 +2820,31 @@ class MainActivity : Activity() {
     private fun updateSingleRouteDirectionArrow(location: Location) {
         // Güzergâh üzerindeki yön işaretleri kaldırıldı; adım bilgisi navigasyon çubuğunda gösterilir.
         clearRouteDirectionArrows(activeRouteArrowMarkers)
+
+        // Araç ilerledikçe arkasında kalan mavi rota bölümünü hem sürücü haritasından kaldır.
+        val points = activeRoutePoints
+        if (points.size < 3) return
+        val first = (lastSnappedRouteIndex - 2).coerceAtLeast(0)
+        val last = (lastSnappedRouteIndex + 100).coerceAtMost(points.lastIndex)
+        var nearest = -1
+        var nearestDistance = Float.MAX_VALUE
+        val candidate = Location("driver-route-progress-point")
+        for (i in first..last) {
+            candidate.latitude = points[i].latitude
+            candidate.longitude = points[i].longitude
+            val distance = candidate.distanceTo(location)
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearest = i
+            }
+        }
+        if (nearest < 0 || nearestDistance > 65f) return
+        lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearest)
+        val remaining = points.drop(lastSnappedRouteIndex.coerceAtMost(points.lastIndex - 1))
+        if (remaining.size >= 2) {
+            activeRouteLine?.setPoints(remaining)
+            activeRouteLineHalo?.setPoints(remaining)
+        }
     }
 
     private fun createRouteArrowIcon(bearing: Float): Bitmap {
