@@ -510,20 +510,16 @@ class MainActivity : Activity() {
         contactActions.addView(activeCallAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             bottomMargin = dp(7)
         })
-        val activeChatAction = TextView(this).apply {
-            text = "•••"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(38, 145, 255), Color.rgb(18, 86, 190))
-            ).apply {
+        val activeChatAction = ImageView(this).apply {
+            setImageResource(R.drawable.ic_driver_message)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(1), Color.rgb(112, 184, 255))
+                setColor(Color.rgb(20, 39, 62))
+                setStroke(dp(1), Color.rgb(93, 126, 164))
             }
-            elevation = dp(4).toFloat()
+            elevation = dp(5).toFloat()
             contentDescription = "Yolcuya mesaj gönder"
             isClickable = true
             isFocusable = true
