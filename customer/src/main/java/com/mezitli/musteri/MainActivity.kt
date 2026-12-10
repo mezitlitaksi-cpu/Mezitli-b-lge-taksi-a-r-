@@ -2404,7 +2404,7 @@ class MainActivity : Activity() {
                     val halo = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.argb(225, 255, 255, 255)
-                        outlinePaint.strokeWidth = dp(12).toFloat()
+                        outlinePaint.strokeWidth = dp(6).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
@@ -2412,7 +2412,7 @@ class MainActivity : Activity() {
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(255, 190, 45)
-                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeWidth = dp(3).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
@@ -2522,7 +2522,7 @@ class MainActivity : Activity() {
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(255, 190, 45)
-                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeWidth = dp(3.5f).toFloat()
                         outlinePaint.isAntiAlias = true
                     }
                     driverApproachRouteLine = line
