@@ -315,6 +315,45 @@ class MainActivity : Activity() {
         })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
+        // Harita yakınlaştırma/uzaklaştırma tuşları: çoklu dokunma kapalıyken ayrı kontrol.
+        val mapZoomControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 27, 43))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(78, 105, 140))
+            }
+            elevation = dp(10).toFloat()
+            clipToOutline = true
+        }
+        fun createMapZoomButton(symbol: String, description: String, zoomIn: Boolean): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = 27f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setTextColor(Color.WHITE)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                contentDescription = description
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (zoomIn) mapView?.controller?.zoomIn()
+                    else mapView?.controller?.zoomOut()
+                    mapView?.invalidate()
+                }
+            }
+        mapZoomControls.addView(createMapZoomButton("+", "Haritayı yakınlaştır", true),
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        val zoomDivider = View(this).apply { setBackgroundColor(Color.rgb(78, 105, 140)) }
+        mapZoomControls.addView(zoomDivider, LinearLayout.LayoutParams(dp(34), dp(1)))
+        mapZoomControls.addView(createMapZoomButton("−", "Haritayı uzaklaştır", false),
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(mapZoomControls, FrameLayout.LayoutParams(dp(48), dp(98), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            setMargins(0, 0, dp(12), dp(12))
+        })
+
         // Yolculuk durumunda haritanın üzerinde daima görünür kısa navigasyon çubuğu.
         val passengerGuidance = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
