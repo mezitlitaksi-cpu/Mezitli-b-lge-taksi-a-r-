@@ -537,16 +537,44 @@ class MainActivity : Activity() {
             setTextColor(secondary)
             isChecked = false
         }
-        // Telefon paylaşımı ve ücret özeti ana ekranda gösterilmiyor.
-        fareLabel = label("", 12f, secondary, true)
+        // Ücret özeti ana rezervasyon panelinde daima görünür.
+        fareLabel = label("Tahmini ücret, rota seçildiğinde burada gösterilir", 11f, secondary, true).apply {
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        val fareSummary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(20, 37, 59))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(58, 83, 116))
+            }
+        }
+        fareSummary.addView(label("₺", 20f, accent, true))
+        fareSummary.addView(fareLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            leftMargin = dp(10)
+        })
+        dock.addView(fareSummary, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(7)
+            bottomMargin = dp(8)
+        })
 
         val call = Button(this).apply {
             text = textForLanguage("TAKSİ ÇAĞIR  →", "REQUEST TAXI  →", "اطلب سيارة أجرة  ←", "ВЫЗВАТЬ ТАКСИ  →", "TAXI RUFEN  →")
             textSize = 14f
             isAllCaps = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = rounded(accent, 15)
+            setTextColor(Color.rgb(18, 29, 45))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(255, 211, 86), Color.rgb(245, 174, 35))
+            ).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), Color.rgb(255, 226, 145))
+            }
+            elevation = dp(5).toFloat()
+            stateListAnimator = null
             visibility = View.GONE
             setOnClickListener { requestTaxi() }
         }
@@ -637,8 +665,8 @@ class MainActivity : Activity() {
         }
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(360), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, dp(12))
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(350), Gravity.BOTTOM).apply {
+            setMargins(0, 0, 0, dp(76))
         })
 
         fun openTab(index: Int) {
@@ -685,7 +713,58 @@ class MainActivity : Activity() {
             }
         }
 
-        // Beş sekme artık yalnızca sol üstteki menüden açılır.
+        // Yolcu uygulamasında beş ana bölüm sürekli görünür alt gezinme çubuğunda.
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(12, 24, 40))
+                cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(),
+                    dp(18).toFloat(), 0f, 0f, 0f, 0f)
+                setStroke(dp(1), Color.rgb(43, 65, 91))
+            }
+            elevation = dp(16).toFloat()
+        }
+        val navItems = listOf(
+            Triple("⌂", "Anasayfa", 0),
+            Triple("▣", "Yolculuk", 1),
+            Triple("♡", "Favoriler", 2),
+            Triple("₺", "Ödeme", 3),
+            Triple("●", "Hesabım", 4)
+        )
+        val navIcons = mutableListOf<TextView>()
+        val navLabels = mutableListOf<TextView>()
+        navItems.forEach { item ->
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+            }
+            val iconView = label(item.first, 19f, if (item.third == 0) accent else Color.rgb(151, 171, 195), true)
+            val titleView = label(item.second, 9f, if (item.third == 0) accent else Color.rgb(151, 171, 195), item.third == 0)
+            navIcons.add(iconView)
+            navLabels.add(titleView)
+            tab.addView(iconView)
+            tab.addView(titleView)
+            tab.setOnClickListener {
+                navIcons.forEachIndexed { index, view ->
+                    val selected = index == item.third
+                    view.setTextColor(if (selected) accent else Color.rgb(151, 171, 195))
+                    navLabels[index].setTextColor(if (selected) accent else Color.rgb(151, 171, 195))
+                    navLabels[index].typeface = Typeface.create(
+                        "sans-serif", if (selected) Typeface.BOLD else Typeface.NORMAL
+                    )
+                }
+                openTab(item.third)
+            }
+            bottomBar.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM))
+
+        // Ek seçenekler sol üst menüde kalır; ana bölümler alt çubuktadır.
         val menuButton = TextView(this).apply {
             text = "☰"
             textSize = 25f
