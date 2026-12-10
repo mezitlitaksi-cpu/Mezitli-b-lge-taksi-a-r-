@@ -189,10 +189,10 @@ class MapView(context: Context) : FrameLayout(context) {
         nativeView.onCreate(null)
         nativeView.getMapAsync { map ->
             nativeMap = map
-            // Sürücü haritası ana ekranda da yolculuk sırasında da elle kaydırılamaz/döndürülemez.
-            // Yakınlaştırma ve uzaklaştırma kamera kontrolleri programatik olarak çalışmaya devam eder.
-            map.uiSettings.setScrollGesturesEnabled(false)
+            // Sürücü haritası parmakla kaydırılabilir ve yakınlaştırılabilir; dönüş ve eğim kapalıdır.
+            map.uiSettings.setScrollGesturesEnabled(true)
             map.uiSettings.setRotateGesturesEnabled(false)
+            map.uiSettings.setTiltGesturesEnabled(false)
             map.uiSettings.setZoomGesturesEnabled(true)
             map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
