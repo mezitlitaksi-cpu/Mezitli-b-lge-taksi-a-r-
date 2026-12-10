@@ -3968,6 +3968,26 @@ class MainActivity : Activity() {
                             }
                         }
                     }
+                    // Otomatik 100 m algılaması çalışmazsa sürücü varışı elle de onaylayabilir.
+                    addSwipeAction(activeRideContainer, "ULAŞTIM · VARIŞI ONAYLA", Color.rgb(0, 150, 105)) {
+                        if (lat == null || lon == null) {
+                            firebaseStatus.text = "Müşterinin alış konumu bulunamadı."
+                            return@addSwipeAction
+                        }
+                        val driverFix = lastDriverLocation
+                        if (driverFix == null || System.currentTimeMillis() - driverFix.time > 15_000L) {
+                            firebaseStatus.text = "Güncel GPS konumu bekleniyor. Konum servislerini kontrol et."
+                            return@addSwipeAction
+                        }
+                        val distance = FloatArray(1)
+                        Location.distanceBetween(driverFix.latitude, driverFix.longitude, lat, lon, distance)
+                        if (distance[0] > 100f) {
+                            firebaseStatus.text = "Alış noktasına henüz 100 metre içinde değilsin. Kalan: ${distance[0].toInt()} m"
+                            return@addSwipeAction
+                        }
+                        locallyArrivalReadyRideId = rideRef.id
+                        markDriverArrived(rideRef, lat, lon, driverFix)
+                    }
                 }
             }
             "arrived" -> addSwipeAction(activeRideContainer, "YOLCULUĞU BAŞLAT", Color.rgb(232, 170, 45)) {
