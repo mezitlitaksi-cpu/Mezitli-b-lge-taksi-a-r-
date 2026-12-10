@@ -127,7 +127,7 @@ class MainActivity : Activity() {
     private var activeRouteLineHalo: Polyline? = null
     private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
-    private var googleMapsButton: Button? = null
+    private var googleMapsButton: ImageView? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
     private var pendingSafetyAnnouncementRideId: String? = null
@@ -613,21 +613,20 @@ class MainActivity : Activity() {
             setMargins(0, 0, dp(16), dp(390))
         })
 
-        // Google Haritalar yalnızca sürücünün açıkça dokunmasıyla açılır.
-        googleMapsButton = Button(this).apply {
-            text = "GOOGLE HARİTALAR'DA AÇ"
-            textSize = 11f
-            isAllCaps = false
-            minHeight = dp(44)
-            minWidth = 0
-            setPadding(dp(12), 0, dp(12), 0)
-            setTextColor(Color.rgb(12, 27, 43))
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        // Google Haritalar logosu, mesaj düğmesinin hemen altında gösterilir.
+        googleMapsButton = ImageView(this).apply {
+            setImageResource(R.drawable.ic_google_maps)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             background = GradientDrawable().apply {
-                setColor(accent)
-                cornerRadius = dp(14).toFloat()
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.rgb(218, 225, 234))
             }
-            elevation = dp(9).toFloat()
+            elevation = dp(5).toFloat()
+            contentDescription = "Google Haritalar'da aç"
+            isClickable = true
+            isFocusable = true
             visibility = View.GONE
             setOnClickListener {
                 val lat = activeNavigationTargetLat
@@ -639,8 +638,8 @@ class MainActivity : Activity() {
                 }
             }
         }
-        root.addView(googleMapsButton, FrameLayout.LayoutParams(-2, dp(46), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(16), dp(450))
+        contactActions.addView(googleMapsButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            topMargin = dp(7)
         })
 
         val dock = LinearLayout(this).apply {
