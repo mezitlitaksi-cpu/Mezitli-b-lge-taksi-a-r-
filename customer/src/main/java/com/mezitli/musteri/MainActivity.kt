@@ -14,6 +14,10 @@ import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -86,6 +90,28 @@ class MainActivity : Activity() {
     private lateinit var passengerCountSpinner: android.widget.Spinner
     private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
+    private var liveCompassView: LiveCompassView? = null
+    private val compassSensorManager by lazy { getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager }
+    private val compassSensorListener = object : SensorEventListener {
+        private val rotationMatrix = FloatArray(9)
+        private val orientation = FloatArray(3)
+        override fun onSensorChanged(event: SensorEvent) {
+            if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
+            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+            SensorManager.getOrientation(rotationMatrix, orientation)
+            val azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
+            liveCompassView?.setAzimuth(azimuth)
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+    private fun startCompassSensor() {
+        compassSensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let {
+            compassSensorManager.registerListener(compassSensorListener, it, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+    private fun stopCompassSensor() {
+        compassSensorManager.unregisterListener(compassSensorListener)
+    }
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
@@ -151,6 +177,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        startCompassSensor()
         if (::mapView.isInitialized) mapView.onResume()
         if (::locationOverlay.isInitialized && hasLocationPermission()) {
             locationOverlay.enableMyLocation()
@@ -161,6 +188,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        stopCompassSensor()
         stopPublicDriverMapListener()
         stopGpsLocationUpdates()
         directionPulseAnimator?.cancel()
@@ -784,6 +812,20 @@ class MainActivity : Activity() {
         }
         root.addView(menuButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.START).apply {
             setMargins(dp(12), dp(12), 0, 0)
+        })
+
+        // Gerçek sensörlü pusula: sağ üstte, mesaj kısayolunun üzerinde.
+        val passengerCompassButton = LiveCompassView(this).apply {
+            elevation = dp(9).toFloat()
+            contentDescription = "Gerçek pusula. Haritayı kuzeye hizalamak için dokun."
+            liveCompassView = this
+            setOnClickListener {
+                mapView.setMapOrientation(0f)
+                mapView.invalidate()
+            }
+        }
+        root.addView(passengerCompassButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(12), dp(12), 0)
         })
 
         // Yolcu mesaj kısayolu: aktif yolculukta sürücüyle uygulama içi sohbeti açar.
@@ -3001,4 +3043,59 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
+
+/** Telefonun gerçek manyetik yön sensörünü gösteren sade pusula. */
+private class LiveCompassView(context: android.content.Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(205, 216, 229); style = Paint.Style.STROKE; strokeWidth = 1.4f * density
+    }
+    private val northPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(220, 48, 55); style = Paint.Style.FILL
+    }
+    private val southPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(35, 104, 190); style = Paint.Style.FILL
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(30, 48, 70); textAlign = Paint.Align.CENTER
+        textSize = 9f * density; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+    }
+    private var azimuth = 0f
+
+    fun setAzimuth(degrees: Float) {
+        azimuth = degrees
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = minOf(cx, cy) - 1.5f * density
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+        canvas.drawCircle(cx, cy, radius, ringPaint)
+        canvas.save()
+        canvas.rotate(-azimuth, cx, cy)
+        canvas.drawText("N", cx, cy - radius * .60f, textPaint)
+        val needle = Path().apply {
+            moveTo(cx, cy - radius * .43f)
+            lineTo(cx - radius * .17f, cy + radius * .13f)
+            lineTo(cx, cy + radius * .04f)
+            lineTo(cx + radius * .17f, cy + radius * .13f)
+            close()
+        }
+        canvas.drawPath(needle, northPaint)
+        val tail = Path().apply {
+            moveTo(cx, cy + radius * .43f)
+            lineTo(cx - radius * .15f, cy - radius * .10f)
+            lineTo(cx, cy - radius * .02f)
+            lineTo(cx + radius * .15f, cy - radius * .10f)
+            close()
+        }
+        canvas.drawPath(tail, southPaint)
+        canvas.drawCircle(cx, cy, 2.2f * density, fillPaint)
+        canvas.restore()
+    }
 }
