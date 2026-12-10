@@ -2682,11 +2682,12 @@ class MainActivity : Activity() {
         isApproachingPickup: Boolean,
         isInProgress: Boolean
     ) {
-        val latitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
-        val longitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
-        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+        // Yerel koordinat değişkenleri Location.latitude/longitude özelliklerini gölgelememeli.
+        val driverLatitude = (location?.get("latitude") as? Number)?.toDouble() ?: return
+        val driverLongitude = (location?.get("longitude") as? Number)?.toDouble() ?: return
+        if (driverLatitude !in -90.0..90.0 || driverLongitude !in -180.0..180.0) return
 
-        val point = GeoPoint(latitude, longitude)
+        val point = GeoPoint(driverLatitude, driverLongitude)
         val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
