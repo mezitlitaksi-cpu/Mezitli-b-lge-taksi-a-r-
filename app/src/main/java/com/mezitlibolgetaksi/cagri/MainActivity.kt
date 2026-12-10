@@ -2252,21 +2252,11 @@ class MainActivity : Activity() {
                         previousCameraFix == null ||
                         (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
                     )
-                    val movementBearing = when {
-                        location.hasBearing() && location.speed >= 0.8f -> location.bearing
-                        previousCameraFix != null && previousCameraFix.distanceTo(location) >= 3f ->
-                            previousCameraFix.bearingTo(location)
-                        else -> null
-                    }
-                    // Aktif güzergâhta harita aracın hareket yönüne otomatik döner.
+                    // Harita kuzey-yukarı sabit kalır; GPS yönü haritayı döndürmez.
                     if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
-                        if (activeRoutePoints.size >= 2 && movementBearing != null) {
-                            mapView?.controller?.animateTo(point, movementBearing)
-                            mapView?.controller?.setZoom(17.5)
-                        } else {
-                            mapView?.controller?.animateTo(point)
-                        }
+                        mapView?.controller?.animateTo(point)
+                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(17.5)
                         lastDriverCameraLocation = Location(location)
                         lastDriverCameraMoveAtMillis = nowForCamera
                     }
@@ -3696,6 +3686,20 @@ class MainActivity : Activity() {
                         val routeStart = lastDriverLocation ?: lastDriverCameraLocation
                         val routeStartLat = routeStart?.latitude?.takeIf { it in -90.0..90.0 } ?: driverLat ?: lat
                         val routeStartLon = routeStart?.longitude?.takeIf { it in -180.0..180.0 } ?: driverLon ?: lon
+                        // Yolculuk başlarken kamerayı güzergâhın ortasına değil, başlangıç/alış
+                        // noktasındaki güncel sürücü konumuna kilitle; sonraki GPS noktaları takip eder.
+                        val rideStartPoint = GeoPoint(routeStartLat, routeStartLon)
+                        lastDriverCameraLocation = Location("ride-start").apply {
+                            latitude = routeStartLat
+                            longitude = routeStartLon
+                            time = System.currentTimeMillis()
+                        }
+                        lastDriverCameraMoveAtMillis = System.currentTimeMillis()
+                        mapView?.post {
+                            mapView?.controller?.animateTo(rideStartPoint)
+                            mapView?.controller?.setZoom(18.5)
+                            mapView?.invalidate()
+                        }
                         drawActiveRoadRoute(routeStartLat, routeStartLon, targetLat, targetLon, fitEntireRoute = false)
                     }
                 }
