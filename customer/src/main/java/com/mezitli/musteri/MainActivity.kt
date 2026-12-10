@@ -362,18 +362,18 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(238, 18, 38, 62))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(78, 132, 190))
+                setColor(Color.WHITE)
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), Color.rgb(218, 228, 239))
             }
             elevation = dp(14).toFloat()
             visibility = View.GONE
         }
         passengerNavigationArrow = TextView(this).apply {
             text = "↑"
-            textSize = 31f
+            textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(70, 165, 255))
+            setTextColor(Color.rgb(25, 118, 255))
             typeface = Typeface.DEFAULT_BOLD
         }
         val guidanceCopy = LinearLayout(this).apply {
@@ -383,23 +383,23 @@ class MainActivity : Activity() {
         }
         passengerNavigationTitle = TextView(this).apply {
             text = "YOLCULUK DEVAM EDİYOR"
-            textSize = 14f
-            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTextColor(Color.rgb(24, 42, 62))
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
         }
         passengerNavigationSubtitle = TextView(this).apply {
-            text = "Mavi yön oku konumunuzu gösterir."
+            text = "Sürücünüzün konumu ve güzergâh bilgisi"
             textSize = 11f
-            setTextColor(Color.rgb(205, 220, 238))
+            setTextColor(Color.rgb(91, 108, 128))
             maxLines = 1
         }
         guidanceCopy.addView(passengerNavigationTitle)
         guidanceCopy.addView(passengerNavigationSubtitle)
         passengerGuidance.addView(guidanceCopy, LinearLayout.LayoutParams(0, -2, 1f))
         passengerNavigationBanner = passengerGuidance
-        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(66), Gravity.TOP).apply {
-            setMargins(dp(12), dp(78), dp(12), 0)
+        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP).apply {
+            setMargins(dp(70), dp(12), dp(70), 0)
         })
 
         // Sade harita ekranı: eski geniş marka kartı ve alan etiketi kaldırıldı.
@@ -2722,6 +2722,10 @@ class MainActivity : Activity() {
     }
 
     private fun updatePassengerRouteArrow(driverPoint: GeoPoint) {
+        // Harita üzerindeki kırmızı/renkli rota işaretleri yerine üst navigasyon çubuğu kullanılır.
+        passengerRouteArrowMarker?.let { mapView.overlays.remove(it) }
+        passengerRouteArrowMarker = null
+        return
         val points = passengerRoutePoints
         if (points.size < 2) return
         val first = (lastPassengerRouteIndex - 2).coerceAtLeast(0)
@@ -2803,7 +2807,7 @@ class MainActivity : Activity() {
         if (driverLatitude !in -90.0..90.0 || driverLongitude !in -180.0..180.0) return
 
         val point = GeoPoint(driverLatitude, driverLongitude)
-        if (isInProgress) updatePassengerRouteArrow(point)
+        // Güzergâh üzerindeki yön işaretleri kaldırıldı; yön bilgisi üst navigasyon çubuğunda gösterilir.
         val isFirstDriverPosition = driverMarker == null
         val marker = driverMarker ?: Marker(mapView).also { newMarker ->
             newMarker.title = "Sürücünüz"
