@@ -299,7 +299,7 @@ class MainActivity : Activity() {
             setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
         }
         mapView?.overlays?.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(155, 5, 13, 27) }
+            private val shade = Paint().apply { color = Color.argb(92, 5, 13, 27) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
@@ -745,9 +745,13 @@ class MainActivity : Activity() {
         val driverBottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(5), dp(6), dp(5), dp(6))
-            setBackgroundColor(surface)
-            elevation = dp(22).toFloat()
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            background = GradientDrawable().apply {
+                setColor(surface)
+                cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
+                setStroke(dp(1), Color.rgb(38, 54, 74))
+            }
+            elevation = dp(18).toFloat()
         }
         val driverTabCells = ArrayList<LinearLayout>()
         val driverTabTitles = listOf("Ana Sayfa", "Kazanç", "Favoriler", "Hesap", "Yolculuk")
@@ -755,7 +759,7 @@ class MainActivity : Activity() {
         fun openDriverTab(index: Int) {
             driverTabCells.forEachIndexed { i, cell ->
                 val selected = i == index
-                cell.background = rounded(if (selected) Color.rgb(39, 55, 76) else Color.TRANSPARENT, 12)
+                cell.background = rounded(if (selected) Color.rgb(35, 55, 79) else Color.TRANSPARENT, 11)
                 (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
                 (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
             }
@@ -836,15 +840,15 @@ class MainActivity : Activity() {
             }
             cell.addView(TextView(this).apply {
                 text = driverTabSymbols[index]
-                textSize = 30f
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                textSize = 25f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) accent else secondary)
             }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
-                textSize = 13f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                textSize = 11f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 includeFontPadding = false
