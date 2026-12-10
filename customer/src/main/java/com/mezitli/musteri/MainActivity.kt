@@ -265,7 +265,7 @@ class MainActivity : Activity() {
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         mapView = MapView(this).apply {
-            setMultiTouchControls(true)
+            setMultiTouchControls(false)
             setBuiltInZoomControls(false)
             controller.setZoom(16.2)
             controller.setCenter(GeoPoint(36.745, 34.535))
