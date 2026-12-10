@@ -92,6 +92,9 @@ class MainActivity : Activity() {
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
+    private var chatUnreadListener: ListenerRegistration? = null
+    private var chatUnreadRideId: String? = null
+    private var passengerMessageBadge: TextView? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
     private val publicDriverAnimations = mutableMapOf<String, android.animation.ValueAnimator>()
@@ -162,6 +165,9 @@ class MainActivity : Activity() {
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
         if (::mapView.isInitialized) mapView.onDetach()
         rideListener?.remove()
+        chatUnreadListener?.remove()
+        chatUnreadListener = null
+        chatUnreadRideId = null
         stopPublicDriverMapListener()
         publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
         publicDriverAnimations.values.forEach { it.cancel() }
@@ -784,6 +790,9 @@ class MainActivity : Activity() {
                 if (activeId.isNullOrBlank() || currentRideStatus !in listOf("accepted", "arrived", "inProgress", "completed")) {
                     Toast.makeText(this@MainActivity, "Mesajlaşma, sürücü yolculuğu kabul ettikten sonra açılır.", Toast.LENGTH_SHORT).show()
                 } else {
+                    getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE).edit()
+                        .putLong("last_read_$activeId", System.currentTimeMillis()).apply()
+                    updatePassengerMessageBadge(0)
                     startActivity(Intent(this@MainActivity, RideChatActivity::class.java).apply {
                         putExtra(RideChatActivity.EXTRA_RIDE_ID, activeId)
                         putExtra(RideChatActivity.EXTRA_ROLE, "passenger")
@@ -792,8 +801,30 @@ class MainActivity : Activity() {
                 }
             }
         }
-        root.addView(passengerMessageButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(12), dp(12), 0)
+        val messageButtonFrame = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(passengerMessageButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
+        }
+        passengerMessageBadge = TextView(this).apply {
+            text = ""
+            textSize = 10f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(220, 38, 52))
+            }
+            visibility = View.GONE
+            elevation = dp(12).toFloat()
+        }
+        messageButtonFrame.addView(passengerMessageBadge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END).apply {
+            rightMargin = dp(-3)
+            topMargin = dp(-3)
+        })
+        root.addView(messageButtonFrame, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(94), dp(12), 0)
         })
         setContentView(root)
         // Alış noktası kartı gizli olduğundan, başlangıç konumunu ekran açılırken GPS'ten al.
@@ -863,6 +894,44 @@ class MainActivity : Activity() {
                     .setPositiveButton("Kapat", null)
                     .show().also { stylePremiumDialog(it) }
             }
+    }
+
+    private fun watchPassengerChatUnread(rideId: String) {
+        if (chatUnreadRideId == rideId && chatUnreadListener != null) return
+        chatUnreadListener?.remove()
+        chatUnreadRideId = rideId
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val reads = getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE)
+        val lastReadAt = reads.getLong("last_read_$rideId", 0L)
+        chatUnreadListener = FirebaseFirestore.getInstance()
+            .collection("rideRequests").document(rideId).collection("messages")
+            .orderBy("createdAt")
+            .limitToLast(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val unread = snapshot.documents.count { message ->
+                    val senderId = message.getString("senderId").orEmpty()
+                    val createdAt = message.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                    senderId.isNotBlank() && senderId != uid && createdAt > lastReadAt
+                }
+                updatePassengerMessageBadge(unread)
+            }
+    }
+
+    private fun updatePassengerMessageBadge(count: Int) {
+        val badge = passengerMessageBadge ?: return
+        if (count <= 0) {
+            badge.visibility = View.GONE
+            return
+        }
+        badge.text = if (count > 9) "9+" else count.toString()
+        badge.visibility = View.VISIBLE
+        badge.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(220, 38, 52))
+            setStroke(dp(1), Color.WHITE)
+        }
+        badge.contentDescription = "$count okunmamış mesaj"
     }
 
     private fun clearPublicDriverMapMarkers() {
@@ -988,80 +1057,63 @@ class MainActivity : Activity() {
         driverMarkerExpiryHandler.postDelayed(task, 15000L)
     }
 
-    // Detailed top-down yellow taxi marker, drawn locally so it stays crisp on every map zoom.
+    // Premium, instantly recognizable top-down MERSİGO taxi marker.
     private fun createYellowTaxiIcon(): Bitmap {
-        val bitmap = Bitmap.createBitmap(112, 88, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(150, 132, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.save()
+        canvas.scale(1.5f, 1.5f)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val body = Color.rgb(255, 190, 28)
-        val dark = Color.rgb(27, 38, 52)
-        val glass = Color.rgb(65, 91, 112)
-
-        // Soft shadow beneath the vehicle.
-        p.color = Color.argb(95, 0, 0, 0)
-        canvas.drawRoundRect(13f, 17f, 101f, 77f, 20f, 20f, p)
-
-        // Tires, visible along both sides.
-        p.color = Color.rgb(18, 22, 28)
-        canvas.drawRoundRect(17f, 24f, 29f, 43f, 4f, 4f, p)
-        canvas.drawRoundRect(17f, 54f, 29f, 73f, 4f, 4f, p)
-        canvas.drawRoundRect(83f, 24f, 95f, 43f, 4f, 4f, p)
-        canvas.drawRoundRect(83f, 54f, 95f, 73f, 4f, 4f, p)
-
-        // Main body with dark outline and rounded bumpers.
+        val dark = Color.rgb(24, 36, 51)
+        val yellow = Color.rgb(255, 190, 24)
+        val glass = Color.rgb(48, 75, 98)
+        p.color = Color.argb(75, 12, 23, 36)
+        canvas.drawRoundRect(13f, 12f, 87f, 75f, 22f, 22f, p)
         p.color = dark
-        canvas.drawRoundRect(19f, 8f, 93f, 80f, 19f, 19f, p)
-        p.color = body
-        canvas.drawRoundRect(22f, 10f, 90f, 78f, 17f, 17f, p)
-
-        // Hood and trunk panels.
-        p.color = Color.rgb(255, 211, 91)
-        canvas.drawRoundRect(29f, 13f, 83f, 29f, 7f, 7f, p)
-        p.color = Color.rgb(226, 151, 15)
-        p.strokeWidth = 1.4f
-        p.style = Paint.Style.STROKE
-        canvas.drawLine(29f, 30f, 83f, 30f, p)
-        canvas.drawLine(29f, 59f, 83f, 59f, p)
-        p.style = Paint.Style.FILL
-        p.color = Color.rgb(255, 224, 139)
-        canvas.drawRoundRect(29f, 62f, 83f, 74f, 5f, 5f, p)
-
-        // Front and rear windscreens, with subtle reflections.
+        canvas.drawRoundRect(12f, 20f, 25f, 39f, 5f, 5f, p)
+        canvas.drawRoundRect(12f, 51f, 25f, 70f, 5f, 5f, p)
+        canvas.drawRoundRect(75f, 20f, 88f, 39f, 5f, 5f, p)
+        canvas.drawRoundRect(75f, 51f, 88f, 70f, 5f, 5f, p)
+        canvas.drawRoundRect(18f, 4f, 82f, 82f, 19f, 19f, p)
+        p.color = yellow
+        canvas.drawRoundRect(21f, 7f, 79f, 79f, 16f, 16f, p)
+        p.color = Color.rgb(255, 216, 103)
+        canvas.drawRoundRect(27f, 10f, 73f, 26f, 7f, 7f, p)
+        p.color = Color.rgb(235, 159, 12)
+        canvas.drawRoundRect(27f, 63f, 73f, 75f, 5f, 5f, p)
         p.color = dark
-        canvas.drawRoundRect(28f, 28f, 84f, 43f, 6f, 6f, p)
-        canvas.drawRoundRect(28f, 46f, 84f, 61f, 6f, 6f, p)
+        canvas.drawRoundRect(26f, 27f, 74f, 43f, 7f, 7f, p)
+        canvas.drawRoundRect(26f, 47f, 74f, 62f, 6f, 6f, p)
         p.color = glass
-        canvas.drawRoundRect(31f, 30f, 81f, 41f, 4f, 4f, p)
-        canvas.drawRoundRect(31f, 48f, 81f, 59f, 4f, 4f, p)
-        p.color = Color.argb(100, 210, 238, 255)
-        p.strokeWidth = 2f
-        canvas.drawLine(35f, 32f, 48f, 32f, p)
-        canvas.drawLine(35f, 50f, 48f, 50f, p)
-
-        // Side mirrors and headlights.
+        canvas.drawRoundRect(29f, 29f, 71f, 41f, 5f, 5f, p)
+        canvas.drawRoundRect(29f, 49f, 71f, 60f, 5f, 5f, p)
+        p.color = Color.argb(125, 218, 240, 255)
+        p.strokeWidth = 1.6f
+        canvas.drawLine(33f, 31f, 44f, 31f, p)
+        canvas.drawLine(33f, 51f, 44f, 51f, p)
         p.color = dark
-        canvas.drawRoundRect(13f, 28f, 23f, 37f, 3f, 3f, p)
-        canvas.drawRoundRect(89f, 28f, 99f, 37f, 3f, 3f, p)
-        p.color = Color.rgb(255, 250, 208)
-        canvas.drawRoundRect(36f, 8f, 48f, 12f, 2f, 2f, p)
-        canvas.drawRoundRect(64f, 8f, 76f, 12f, 2f, 2f, p)
-        p.color = Color.rgb(220, 55, 48)
-        canvas.drawRoundRect(36f, 76f, 48f, 80f, 2f, 2f, p)
-        canvas.drawRoundRect(64f, 76f, 76f, 80f, 2f, 2f, p)
-
-        // Roof taxi sign.
-        p.color = Color.rgb(248, 248, 242)
-        canvas.drawRoundRect(43f, 42f, 69f, 48f, 2f, 2f, p)
-        p.color = Color.rgb(35, 43, 53)
-        p.textSize = 5.5f
+        canvas.drawRect(21f, 19f, 27f, 25f, p)
+        canvas.drawRect(73f, 19f, 79f, 25f, p)
+        canvas.drawRect(21f, 61f, 27f, 67f, p)
+        canvas.drawRect(73f, 61f, 79f, 67f, p)
+        p.color = Color.rgb(255, 250, 213)
+        canvas.drawRoundRect(31f, 5f, 44f, 9f, 2f, 2f, p)
+        canvas.drawRoundRect(56f, 5f, 69f, 9f, 2f, 2f, p)
+        p.color = Color.rgb(218, 55, 48)
+        canvas.drawRoundRect(31f, 78f, 44f, 82f, 2f, 2f, p)
+        canvas.drawRoundRect(56f, 78f, 69f, 82f, 2f, 2f, p)
+        p.color = Color.WHITE
+        canvas.drawRoundRect(39f, 42f, 61f, 49f, 2.5f, 2.5f, p)
+        p.color = dark
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = 5.2f
         p.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-        canvas.drawText("TAXI", 46f, 47f, p)
-
-        // Fine center details.
-        p.color = Color.argb(110, 115, 77, 14)
-        p.strokeWidth = 1f
-        canvas.drawLine(56f, 12f, 56f, 27f, p)
-        canvas.drawLine(56f, 62f, 56f, 75f, p)
+        canvas.drawText("TAKSİ", 50f, 47.4f, p)
+        p.color = Color.argb(105, 255, 255, 255)
+        p.strokeWidth = 1.1f
+        canvas.drawLine(23f, 15f, 23f, 65f, p)
+        canvas.drawLine(77f, 15f, 77f, 65f, p)
+        canvas.restore()
         return bitmap
     }
     private fun placeMapSelection(point: GeoPoint) {
@@ -2085,6 +2137,14 @@ class MainActivity : Activity() {
                     val previousRideStatus = currentRideStatus
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
+                    if (rideStatus in listOf("accepted", "arrived", "inProgress", "completed")) {
+                        watchPassengerChatUnread(snapshot.id)
+                    } else if (rideStatus in listOf("pending", "cancelled")) {
+                        chatUnreadListener?.remove()
+                        chatUnreadListener = null
+                        chatUnreadRideId = null
+                        updatePassengerMessageBadge(0)
+                    }
                     when (rideStatus) {
                         "pending" -> {
                             driverInfoCard.visibility = View.GONE
