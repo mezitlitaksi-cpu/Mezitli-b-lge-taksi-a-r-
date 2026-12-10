@@ -190,18 +190,15 @@ class MainActivity : Activity() {
     // Fresh map-first rider experience: bright, minimal and teal-accented.
     // New Yandex Go-inspired rider home: map-first, compact top controls and a focused booking dock.
     private fun buildScreen() {
-        val accent = Color.rgb(255, 196, 45)
-        val ink = Color.WHITE
-        val secondary = Color.rgb(220, 232, 247)
-        val surface = Color.rgb(16, 27, 43)
-        val mapBackdrop = Color.rgb(8, 15, 28)
+        val accent = Color.rgb(226, 166, 35)
+        val ink = Color.rgb(29, 43, 61)
+        val secondary = Color.rgb(91, 108, 128)
+        val surface = Color.rgb(250, 252, 255)
+        val mapBackdrop = Color.rgb(239, 244, 249)
         val mapThemePrefs = getSharedPreferences("map_theme", MODE_PRIVATE)
-        if (!mapThemePrefs.getBoolean("mersigo_dark_map_v1", false)) {
-            nightMapMode = true
-            mapThemePrefs.edit().putBoolean("night", true).putBoolean("mersigo_dark_map_v1", true).apply()
-        } else {
-            nightMapMode = mapThemePrefs.getBoolean("night", true)
-        }
+        // Yolcu ana ekranı açık harita ve açık panel ile başlar.
+        nightMapMode = false
+        mapThemePrefs.edit().putBoolean("night", false).putBoolean("mersigo_light_map_v1", true).apply()
 
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -239,7 +236,7 @@ class MainActivity : Activity() {
         })
         startDirectionPulse()
         mapView.overlays.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(155, 5, 13, 27) }
+            private val shade = Paint().apply { color = Color.argb(0, 255, 255, 255) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
@@ -257,7 +254,7 @@ class MainActivity : Activity() {
         }))
         mapView.overlays.add(CopyrightOverlay(this).apply {
             setCopyrightNotice("© OpenStreetMap contributors")
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(90, 105, 122))
             setAlignBottom(true)
             setAlignRight(false)
         })
@@ -268,7 +265,7 @@ class MainActivity : Activity() {
             text = "⌖"
             textSize = 27f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(29, 43, 61))
             background = rounded(surface, 18)
             elevation = dp(8).toFloat()
             setOnClickListener { getMyLocation() }
@@ -288,7 +285,7 @@ class MainActivity : Activity() {
             }
             elevation = dp(18).toFloat()
         }
-        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(220, 232, 247), false).apply {
+        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(77, 94, 115), false).apply {
             setPadding(0, dp(2), 0, dp(8))
         })
 
@@ -301,9 +298,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(19, 35, 57))
+                setColor(Color.rgb(255, 255, 255))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(64, 105, 137))
+                setStroke(dp(1), Color.rgb(218, 226, 235))
             }
             elevation = dp(3).toFloat()
         }
@@ -313,7 +310,7 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
         pickupHeader.addView(label("●", 16f, Color.rgb(65, 225, 169), true))
-        pickupHeader.addView(label("  ALIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
+        pickupHeader.addView(label("  ALIŞ NOKTASI", 13f, Color.rgb(35, 51, 70), true), LinearLayout.LayoutParams(0, -2, 1f))
         val pickupContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pickupCard.addView(pickupHeader)
         pickupCard.addView(pickupContent)
@@ -321,9 +318,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(24, 40, 65))
+                setColor(Color.rgb(246, 249, 252))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(83, 119, 163))
+                setStroke(dp(1), Color.rgb(222, 229, 237))
             }
             elevation = dp(3).toFloat()
         }
@@ -333,7 +330,7 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(2), dp(2), dp(7))
         }
         destinationHeader.addView(label("●", 16f, Color.rgb(255, 174, 92), true))
-        destinationHeader.addView(label("  VARIŞ NOKTASI", 13f, Color.rgb(245, 250, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
+        destinationHeader.addView(label("  VARIŞ NOKTASI", 13f, Color.rgb(35, 51, 70), true), LinearLayout.LayoutParams(0, -2, 1f))
         val destinationContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         destinationCard.addView(destinationHeader)
         destinationCard.addView(destinationContent)
@@ -343,7 +340,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(3))
         }
         pickupRow.background = GradientDrawable().apply {
-            setColor(Color.rgb(11, 25, 43))
+            setColor(Color.rgb(248, 250, 253))
             cornerRadius = dp(12).toFloat()
         }
         pickupRow.setPadding(dp(8), dp(3), dp(8), dp(3))
@@ -351,8 +348,8 @@ class MainActivity : Activity() {
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
             contentDescription = "Alış adresi yazma alanı"
-            setHintTextColor(Color.rgb(170, 190, 211))
-            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(139, 151, 166))
+            setTextColor(Color.rgb(29, 43, 61))
             textSize = 16f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             isSingleLine = true
@@ -366,9 +363,9 @@ class MainActivity : Activity() {
             setPadding(dp(7), dp(8), dp(7), dp(8))
             setOnClickListener { getMyLocation() }
         })
-        pickupRow.addView(label(textForLanguage("HARİTADAN SEÇ", "PICK ON MAP", "اختر من الخريطة", "ВЫБРАТЬ НА КАРТЕ", "AUF KARTE WÄHLEN"), 9f, Color.rgb(160, 207, 255), true).apply {
+        pickupRow.addView(label(textForLanguage("HARİTADAN SEÇ", "PICK ON MAP", "اختر من الخريطة", "ВЫБРАТЬ НА КАРТЕ", "AUF KARTE WÄHLEN"), 9f, Color.rgb(75, 98, 128), true).apply {
             setPadding(dp(9), dp(8), dp(9), dp(8))
-            background = rounded(Color.rgb(31, 63, 96), 9)
+            background = rounded(Color.rgb(232, 238, 245), 9)
             setOnClickListener {
                 mapSelectionMode = "pickup"
                 rideStatusLabel.text = "Alış noktası için haritaya dokun."
@@ -408,7 +405,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         destinationRow.background = GradientDrawable().apply {
-            setColor(Color.rgb(15, 29, 48))
+            setColor(Color.rgb(248, 250, 253))
             cornerRadius = dp(12).toFloat()
         }
         destinationRow.setPadding(dp(8), dp(3), dp(8), dp(3))
@@ -416,8 +413,8 @@ class MainActivity : Activity() {
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
             contentDescription = "Varış adresi yazma alanı"
-            setHintTextColor(Color.rgb(180, 194, 211))
-            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(139, 151, 166))
+            setTextColor(Color.rgb(29, 43, 61))
             textSize = 16f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             isSingleLine = true
@@ -546,9 +543,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(10), dp(13), dp(10))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(20, 37, 59))
+                setColor(Color.rgb(255, 255, 255))
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(58, 83, 116))
+                setStroke(dp(1), Color.rgb(225, 231, 238))
             }
         }
         fareSummary.addView(label("₺", 20f, accent, true))
@@ -590,7 +587,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.rgb(38, 45, 55), 16)
+            background = rounded(Color.rgb(244, 247, 250), 16)
             visibility = View.GONE
         }
         val driverPhoto = ImageView(this).apply {
@@ -598,7 +595,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
-            background = rounded(Color.WHITE, 12)
+            background = rounded(Color.rgb(255, 255, 255), 12)
             clipToOutline = true
             contentDescription = "Sürücü fotoğrafı"
         }
@@ -608,7 +605,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, 0, 0)
         }
         driverDetails.addView(label("SÜRÜCÜNÜZ", 9f, gold, true))
-        driverDetails.addView(label("ÜMİT ERBUĞA", 16f, Color.WHITE, true).apply {
+        driverDetails.addView(label("ÜMİT ERBUĞA", 16f, Color.rgb(29, 43, 61), true).apply {
             setPadding(0, dp(3), 0, dp(3))
         })
         driverDetails.addView(label("Plaka: 33 T 0592", 13f, muted, true))
@@ -620,7 +617,7 @@ class MainActivity : Activity() {
             text = "●   SÜRÜCÜYE MESAJ GÖNDER"
             textSize = 12f
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(29, 43, 61))
             typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
             letterSpacing = 0.035f
             background = GradientDrawable(
@@ -649,7 +646,7 @@ class MainActivity : Activity() {
             text = "YOLCULUĞU İPTAL ET"
             textSize = 11f
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(29, 43, 61))
             background = rounded(Color.rgb(195, 64, 68), 12)
             visibility = View.GONE
             setOnClickListener { confirmCustomerCancellation() }
@@ -719,10 +716,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(7), dp(7), dp(7))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(12, 24, 40))
+                setColor(Color.rgb(255, 255, 255))
                 cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(),
                     dp(18).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.rgb(43, 65, 91))
+                setStroke(dp(1), Color.rgb(222, 229, 237))
             }
             elevation = dp(16).toFloat()
         }
@@ -743,8 +740,8 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setPadding(dp(2), dp(2), dp(2), dp(2))
             }
-            val iconView = label(item.first, 19f, if (item.third == 0) accent else Color.rgb(151, 171, 195), true)
-            val titleView = label(item.second, 9f, if (item.third == 0) accent else Color.rgb(151, 171, 195), item.third == 0)
+            val iconView = label(item.first, 19f, if (item.third == 0) accent else Color.rgb(105, 120, 139), true)
+            val titleView = label(item.second, 9f, if (item.third == 0) accent else Color.rgb(105, 120, 139), item.third == 0)
             navIcons.add(iconView)
             navLabels.add(titleView)
             tab.addView(iconView)
@@ -752,8 +749,8 @@ class MainActivity : Activity() {
             tab.setOnClickListener {
                 navIcons.forEachIndexed { index, view ->
                     val selected = index == item.third
-                    view.setTextColor(if (selected) accent else Color.rgb(151, 171, 195))
-                    navLabels[index].setTextColor(if (selected) accent else Color.rgb(151, 171, 195))
+                    view.setTextColor(if (selected) accent else Color.rgb(105, 120, 139))
+                    navLabels[index].setTextColor(if (selected) accent else Color.rgb(105, 120, 139))
                     navLabels[index].typeface = Typeface.create(
                         "sans-serif", if (selected) Typeface.BOLD else Typeface.NORMAL
                     )
