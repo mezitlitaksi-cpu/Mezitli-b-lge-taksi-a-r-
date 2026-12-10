@@ -356,9 +356,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.rgb(16, 27, 43))
+                setColor(Color.argb(178, 255, 255, 255))
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(78, 105, 140))
+                setStroke(dp(1), Color.argb(150, 255, 255, 255))
             }
             elevation = dp(10).toFloat()
             clipToOutline = true
@@ -369,7 +369,7 @@ class MainActivity : Activity() {
                 textSize = 27f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                setTextColor(Color.WHITE)
+                setTextColor(Color.rgb(24, 42, 62))
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 contentDescription = description
                 isClickable = true
@@ -382,7 +382,7 @@ class MainActivity : Activity() {
             }
         mapZoomControls.addView(createMapZoomButton("+", "Haritayı yakınlaştır", true),
             LinearLayout.LayoutParams(dp(48), dp(48)))
-        val zoomDivider = View(this).apply { setBackgroundColor(Color.rgb(78, 105, 140)) }
+        val zoomDivider = View(this).apply { setBackgroundColor(Color.argb(110, 35, 55, 78)) }
         mapZoomControls.addView(zoomDivider, LinearLayout.LayoutParams(dp(34), dp(1)))
         mapZoomControls.addView(createMapZoomButton("−", "Haritayı uzaklaştır", false),
             LinearLayout.LayoutParams(dp(48), dp(48)))
