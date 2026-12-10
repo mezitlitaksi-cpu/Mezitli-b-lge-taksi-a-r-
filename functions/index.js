@@ -12,6 +12,9 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
     const ride = event.data?.data();
     if (!ride || ride.status !== "pending") return;
 
+    const targetDriverId = String(ride.targetDriverId || "");
+    if (!targetDriverId) return;
+
     const db = getFirestore();
     const driversSnapshot = await db.collection("drivers")
       .where("isOnline", "==", true)
@@ -24,6 +27,7 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
     const sends = [];
 
     for (const driverDoc of driversSnapshot.docs) {
+      if (driverDoc.id !== targetDriverId) continue;
       const driver = driverDoc.data();
       if (driver.approvalStatus !== "approved") continue;
       const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
@@ -33,6 +37,7 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
           tokens: batch,
           data: {
             rideId: String(rideId),
+            targetDriverId,
             destination,
             estimatedFare: String(fare),
             distanceKm: String(distanceKm),
