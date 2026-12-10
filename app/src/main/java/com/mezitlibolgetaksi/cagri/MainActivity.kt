@@ -2290,11 +2290,11 @@ class MainActivity : Activity() {
                         setOnClickListener {
                             isEnabled = false
                             alpha = 0.75f
-                            acceptRide(ride.reference)
-                            postDelayed({
+                            acceptRide(ride.reference) {
                                 isEnabled = true
                                 alpha = 1f
-                            }, 1800L)
+                                text = "✦  KABUL ET  ✦"
+                            }
                         }
                     }
                     ridesContainer.addView(acceptButton, genislik(MATCH, dp(58), dp(9)))
@@ -3085,8 +3085,11 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
-        val uid = driverUid ?: return
+    private fun acceptRide(
+        rideRef: com.google.firebase.firestore.DocumentReference,
+        onFailure: () -> Unit
+    ) {
+        val uid = driverUid ?: run { onFailure(); return }
         firebaseStatus.text = "Yolculuk kabul ediliyor..."
         // Firestore güvenlik kuralları kabul sırasında yalnızca driverId,
         // status ve acceptedAt alanlarının değişmesine izin verir.
@@ -3130,6 +3133,7 @@ class MainActivity : Activity() {
                 error.javaClass.simpleName
             }
             firebaseStatus.text = "Yolculuk kabul edilemedi ($detail): ${error.localizedMessage}"
+            onFailure()
         }
     }
 
