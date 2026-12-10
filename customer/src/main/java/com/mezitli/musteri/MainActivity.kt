@@ -127,14 +127,24 @@ class MainActivity : Activity() {
     private var directionPulsePhase = 0f
     private var directionPulseAnimator: ValueAnimator? = null
     private var gpsLocationManager: LocationManager? = null
+    private var gpsUpdatesRegistered = false
+    private var gpsTrackingRequested = false
+    private val gpsRecoveryHandler = Handler(Looper.getMainLooper())
+    private var gpsRecoveryRunnable: Runnable? = null
     private var waitingForGpsPickup = false
     private val gpsLocationListener = object : android.location.LocationListener {
+        override fun onProviderDisabled(provider: String) {
+            scheduleGpsRecovery(8_000L)
+        }
+        override fun onProviderEnabled(provider: String) {
+            scheduleGpsRecovery(1_500L)
+        }
         override fun onLocationChanged(location: Location) {
-            if (!location.hasAccuracy() || location.accuracy > 100f) return
+            if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
+            if (location.hasAccuracy() && location.accuracy > 100f) return
             val ageMs = (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
-            if (ageMs > 30000L) return
+            if (location.time > 0L && ageMs > 30_000L) return
             if (waitingForGpsPickup) acceptGpsPickupLocation(location)
-            // MyLocationNewOverlay uses the fresh GPS bearing/speed to rotate its blue arrow.
             if (::mapView.isInitialized) mapView.invalidate()
         }
     }
@@ -161,6 +171,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopGpsLocationUpdates()
         directionPulseAnimator?.cancel()
         directionPulseAnimator = null
         if (::locationOverlay.isInitialized) locationOverlay.disableMyLocation()
@@ -2800,6 +2811,8 @@ class MainActivity : Activity() {
 
     private fun startGpsLocationUpdates() {
         if (!hasLocationPermission()) return
+        gpsTrackingRequested = true
+        if (gpsUpdatesRegistered) return
         try {
             val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             gpsLocationManager = manager
@@ -2809,24 +2822,50 @@ class MainActivity : Activity() {
                     manager.requestLocationUpdates(provider, 1500L, 3f, gpsLocationListener, Looper.getMainLooper())
                     registered = true
                 } catch (_: IllegalArgumentException) {
-                    // A device may not provide every Android location provider.
+                    // Cihazın sunmadığı sağlayıcı atlanır; diğerleri denenmeye devam eder.
+                } catch (_: SecurityException) {
+                    // İzin durumu değişmiş olabilir; sonraki sağlayıcı ve yeniden deneme kontrol edilir.
+                } catch (_: Exception) {
+                    // Bir sağlayıcı geçici olarak kapalıysa diğer sağlayıcı kullanılabilir.
                 }
             }
-            if (!registered && waitingForGpsPickup) {
-                locationLabel.text = "GPS sağlayıcısı bulunamadı. Konum ayarlarını kontrol et."
+            gpsUpdatesRegistered = registered
+            if (registered) {
+                gpsRecoveryRunnable?.let { gpsRecoveryHandler.removeCallbacks(it) }
+                gpsRecoveryRunnable = null
+            } else {
+                if (waitingForGpsPickup) locationLabel.text = "Konum aranıyor. GPS ayarlarını kontrol et."
+                scheduleGpsRecovery(10_000L)
             }
         } catch (_: SecurityException) {
             if (waitingForGpsPickup) locationLabel.text = "Konum izni gerekli."
+            scheduleGpsRecovery(10_000L)
         } catch (_: Exception) {
-            if (waitingForGpsPickup) locationLabel.text = "GPS bağlantısı kurulamadı."
+            if (waitingForGpsPickup) locationLabel.text = "GPS bağlantısı yeniden deneniyor."
+            scheduleGpsRecovery(10_000L)
         }
     }
 
-    private fun stopGpsLocationUpdates() {
-        try {
-            gpsLocationManager?.removeUpdates(gpsLocationListener)
-        } catch (_: Exception) {
+    private fun scheduleGpsRecovery(delayMillis: Long = 10_000L) {
+        if (!gpsTrackingRequested || !hasLocationPermission()) return
+        gpsRecoveryRunnable?.let { gpsRecoveryHandler.removeCallbacks(it) }
+        val retry = Runnable {
+            gpsRecoveryRunnable = null
+            if (!gpsTrackingRequested || !hasLocationPermission()) return@Runnable
+            try { gpsLocationManager?.removeUpdates(gpsLocationListener) } catch (_: Exception) { }
+            gpsUpdatesRegistered = false
+            startGpsLocationUpdates()
         }
+        gpsRecoveryRunnable = retry
+        gpsRecoveryHandler.postDelayed(retry, delayMillis)
+    }
+
+    private fun stopGpsLocationUpdates() {
+        gpsTrackingRequested = false
+        gpsRecoveryRunnable?.let { gpsRecoveryHandler.removeCallbacks(it) }
+        gpsRecoveryRunnable = null
+        try { gpsLocationManager?.removeUpdates(gpsLocationListener) } catch (_: Exception) { }
+        gpsUpdatesRegistered = false
     }
 
     private fun acceptGpsPickupLocation(location: Location) {
