@@ -277,7 +277,7 @@ class MainActivity : Activity() {
 
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(13), dp(18), dp(15))
+            setPadding(dp(16), dp(10), dp(16), dp(12))
             background = GradientDrawable().apply {
                 setColor(surface)
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
@@ -285,24 +285,24 @@ class MainActivity : Activity() {
             }
             elevation = dp(18).toFloat()
         }
-        dock.addView(label(textForLanguage("Nereye gitmek istersin?", "Where would you like to go?", "إلى أين تريد الذهاب؟", "Куда вы хотите поехать?", "Wohin möchtest du fahren?"), 12f, Color.rgb(77, 94, 115), false).apply {
-            setPadding(0, dp(2), 0, dp(8))
+        dock.addView(label(textForLanguage("Nereye gideceksin?", "Where are you going?", "إلى أين تريد الذهاب؟", "Куда вы направляетесь؟", "Wohin geht die Fahrt?"), 14f, ink, true).apply {
+            setPadding(dp(2), dp(2), 0, dp(9))
         })
 
         val routeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(3), 0, dp(3))
-            background = null
+            setPadding(dp(11), dp(5), dp(11), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(225, 231, 238))
+            }
         }
         val pickupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(255, 255, 255))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(218, 226, 235))
-            }
-            elevation = dp(3).toFloat()
+            setPadding(dp(3), dp(6), dp(3), dp(5))
+            background = null
+            elevation = 0f
         }
         val pickupHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -316,13 +316,9 @@ class MainActivity : Activity() {
         pickupCard.addView(pickupContent)
         val destinationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(246, 249, 252))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(222, 229, 237))
-            }
-            elevation = dp(3).toFloat()
+            setPadding(dp(3), dp(6), dp(3), dp(5))
+            background = null
+            elevation = 0f
         }
         val destinationHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -339,11 +335,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(3), 0, dp(3))
         }
-        pickupRow.background = GradientDrawable().apply {
-            setColor(Color.rgb(248, 250, 253))
-            cornerRadius = dp(12).toFloat()
-        }
-        pickupRow.setPadding(dp(8), dp(3), dp(8), dp(3))
+        pickupRow.background = null
+        pickupRow.setPadding(dp(5), dp(1), dp(5), dp(1))
         pickupRow.addView(label("●", 15f, Color.rgb(65, 225, 169), true))
         pickupAddress = EditText(this).apply {
             hint = textForLanguage("Alış adresini yaz veya öneriden seç", "Enter pickup address", "أدخل عنوان الالتقاط", "Введите адрес подачи", "Abholadresse eingeben")
@@ -404,11 +397,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        destinationRow.background = GradientDrawable().apply {
-            setColor(Color.rgb(248, 250, 253))
-            cornerRadius = dp(12).toFloat()
-        }
-        destinationRow.setPadding(dp(8), dp(3), dp(8), dp(3))
+        destinationRow.background = null
+        destinationRow.setPadding(dp(5), dp(1), dp(5), dp(1))
         destinationRow.addView(label("●", 15f, Color.rgb(255, 174, 92), true))
         destination = EditText(this).apply {
             hint = textForLanguage("Gideceğin adresi yaz veya haritadan seç", "Enter destination address", "أدخل عنوان الوجهة", "Введите адрес назначения", "Zieladresse eingeben")
@@ -452,6 +442,12 @@ class MainActivity : Activity() {
         }
         destinationContent.addView(destinationRow)
         routeBox.addView(pickupCard, LinearLayout.LayoutParams(-1, -2))
+        routeBox.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(232, 237, 243))
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            leftMargin = dp(29)
+            rightMargin = dp(5)
+        })
         routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2))
 
         fun addStopRow(number: Int): EditText {
@@ -541,11 +537,11 @@ class MainActivity : Activity() {
         val fareSummary = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), dp(10), dp(13), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(255, 255, 255))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(225, 231, 238))
+                setColor(Color.rgb(247, 249, 252))
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), Color.rgb(235, 239, 244))
             }
         }
         fareSummary.addView(label("₺", 20f, accent, true))
@@ -565,7 +561,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(18, 29, 45))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(255, 211, 86), Color.rgb(245, 174, 35))
+                intArrayOf(Color.rgb(255, 207, 75), Color.rgb(246, 181, 42))
             ).apply {
                 cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), Color.rgb(255, 226, 145))
@@ -662,7 +658,7 @@ class MainActivity : Activity() {
         }
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(350), Gravity.BOTTOM).apply {
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(342), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(76))
         })
 
