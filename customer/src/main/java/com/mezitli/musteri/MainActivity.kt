@@ -901,14 +901,14 @@ class MainActivity : Activity() {
         chatUnreadListener?.remove()
         chatUnreadRideId = rideId
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val reads = getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE)
-        val lastReadAt = reads.getLong("last_read_$rideId", 0L)
         chatUnreadListener = FirebaseFirestore.getInstance()
             .collection("rideRequests").document(rideId).collection("messages")
             .orderBy("createdAt")
             .limitToLast(100)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
+                val lastReadAt = getSharedPreferences("mersigo_chat_reads", MODE_PRIVATE)
+                    .getLong("last_read_$rideId", 0L)
                 val unread = snapshot.documents.count { message ->
                     val senderId = message.getString("senderId").orEmpty()
                     val createdAt = message.getTimestamp("createdAt")?.toDate()?.time ?: 0L
