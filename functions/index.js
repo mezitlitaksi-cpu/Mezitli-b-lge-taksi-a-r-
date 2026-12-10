@@ -13,51 +13,60 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
     if (!ride || ride.status !== "pending") return;
 
     const db = getFirestore();
-    const driversSnapshot = await db.collection("drivers")
-      .where("isOnline", "==", true)
-      .get();
-
     const rideId = event.params.rideId;
+    const targetDriverId = String(ride.targetDriverId || "");
+    if (!targetDriverId) {
+      console.warn("Ride request has no targetDriverId; push was not sent.", rideId);
+      return;
+    }
+
+    // Yolcu çağrısı yalnızca kendisine atanmış çevrimiçi/onaylı sürücüye gider.
+    const driverDoc = await db.collection("drivers").doc(targetDriverId).get();
+    if (!driverDoc.exists) return;
+    const driver = driverDoc.data();
+    if (driver.isOnline !== true || driver.approvalStatus !== "approved") return;
+
+    const tokens = Array.isArray(driver.fcmTokens)
+      ? [...new Set(driver.fcmTokens.filter(Boolean))]
+      : [];
+    if (!tokens.length) {
+      console.warn("No registered FCM token for target driver.", targetDriverId);
+      return;
+    }
+
     const destination = String(ride.destination || "Belirtilmedi");
     const fare = Number(ride.estimatedFare || 0);
     const distanceKm = Number(ride.distanceKm || 0);
-    const sends = [];
-
-    for (const driverDoc of driversSnapshot.docs) {
-      const driver = driverDoc.data();
-      if (driver.approvalStatus !== "approved") continue;
-      const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
-      for (let i = 0; i < tokens.length; i += 500) {
-        const batch = tokens.slice(i, i + 500);
-        sends.push(getMessaging().sendEachForMulticast({
-          tokens: batch,
-          data: {
-            rideId: String(rideId),
-            destination,
-            estimatedFare: String(fare),
-            distanceKm: String(distanceKm),
-            title: "Yeni taksi çağrısı",
-            body: "Yeni müşteri çağrısı: " + destination
-          },
-          android: { priority: "high", ttl: 60 * 1000 }
-        }).then(async (response) => {
-          const invalid = [];
-          response.responses.forEach((result, index) => {
-            const code = result.error?.code || "";
-            if (!result.success && (
-              code === "messaging/registration-token-not-registered" ||
-              code === "messaging/invalid-registration-token"
-            )) invalid.push(batch[index]);
-          });
-          if (invalid.length) {
-            await driverDoc.ref.update({
-              fcmTokens: FieldValue.arrayRemove(...invalid)
-            });
-          }
-        }));
+    for (let i = 0; i < tokens.length; i += 500) {
+      const batch = tokens.slice(i, i + 500);
+      const response = await getMessaging().sendEachForMulticast({
+        tokens: batch,
+        data: {
+          rideId: String(rideId),
+          destination,
+          estimatedFare: String(fare),
+          distanceKm: String(distanceKm),
+          title: "Yeni taksi çağrısı",
+          body: "Yeni müşteri çağrısı: " + destination
+        },
+        // Kısa bağlantı kesintilerinde çağrı kaybolmasın; ekran açıldığında
+        // uygulama Firestore'dan status=pending durumunu yeniden doğrular.
+        android: { priority: "high", ttl: 5 * 60 * 1000 }
+      });
+      const invalid = [];
+      response.responses.forEach((result, index) => {
+        const code = result.error?.code || "";
+        if (!result.success && (
+          code === "messaging/registration-token-not-registered" ||
+          code === "messaging/invalid-registration-token"
+        )) invalid.push(batch[index]);
+      });
+      if (invalid.length) {
+        await driverDoc.ref.update({
+          fcmTokens: FieldValue.arrayRemove(...invalid)
+        });
       }
     }
-    await Promise.all(sends);
   }
 );
 

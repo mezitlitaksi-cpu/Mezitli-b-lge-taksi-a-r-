@@ -110,7 +110,7 @@ class DriverMessagingService : FirebaseMessagingService() {
             .setOngoing(isIncomingRide)
             .setAutoCancel(!isIncomingRide)
             .setFullScreenIntent(if (isIncomingRide) openApp else null, isIncomingRide)
-            .setTimeoutAfter(60_000L)
+            .setTimeoutAfter(120_000L)
             .build()
         manager.notify(rideId?.hashCode() ?: System.currentTimeMillis().toInt(), notification)
     }
