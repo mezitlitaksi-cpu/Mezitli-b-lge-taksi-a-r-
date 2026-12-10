@@ -806,7 +806,7 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(passengerMessageButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
         }
-        passengerMessageBadge = TextView(this).apply {
+        val messageBadge = TextView(this).apply {
             text = ""
             textSize = 10f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -819,7 +819,8 @@ class MainActivity : Activity() {
             visibility = View.GONE
             elevation = dp(12).toFloat()
         }
-        messageButtonFrame.addView(passengerMessageBadge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END).apply {
+        passengerMessageBadge = messageBadge
+        messageButtonFrame.addView(messageBadge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END).apply {
             rightMargin = dp(-3)
             topMargin = dp(-3)
         })
