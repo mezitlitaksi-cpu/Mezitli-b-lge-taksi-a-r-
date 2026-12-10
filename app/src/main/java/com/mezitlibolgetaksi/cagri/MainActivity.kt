@@ -3091,15 +3091,31 @@ class MainActivity : Activity() {
     ) {
         val uid = driverUid ?: run { onFailure(); return }
         firebaseStatus.text = "Yolculuk kabul ediliyor..."
-        // Firestore güvenlik kuralları kabul sırasında yalnızca driverId,
-        // status ve acceptedAt alanlarının değişmesine izin verir.
-        rideRef.update(
-            mapOf(
-                "driverId" to uid,
-                "status" to "accepted",
-                "acceptedAt" to FieldValue.serverTimestamp()
+        val db = FirebaseFirestore.getInstance()
+        val driverRef = db.collection("drivers").document(uid)
+        // Transaction çevrimdışıyken sıraya alınmaz; çağrı ve sürücü durumu
+        // sunucuda birlikte doğrulanır, aynı talebi yalnızca bir sürücü alabilir.
+        db.runTransaction { transaction ->
+            val driver = transaction.get(driverRef)
+            val ride = transaction.get(rideRef)
+            if (!driver.exists() ||
+                driver.getBoolean("isOnline") != true ||
+                driver.getString("approvalStatus") != "approved" ||
+                !ride.exists() ||
+                ride.getString("status") != "pending" ||
+                ride.getString("targetDriverId") != uid) {
+                throw IllegalStateException("Çağrı artık uygun değil veya bağlantı yok.")
+            }
+            transaction.update(
+                rideRef,
+                mapOf(
+                    "driverId" to uid,
+                    "status" to "accepted",
+                    "acceptedAt" to FieldValue.serverTimestamp()
+                )
             )
-        ).addOnSuccessListener {
+            true
+        }.addOnSuccessListener {
             stopIncomingRideRingtone()
             activeRideId = rideRef.id
             observeActiveRide(rideRef)
