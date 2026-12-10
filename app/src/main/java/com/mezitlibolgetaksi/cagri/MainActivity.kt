@@ -2660,8 +2660,8 @@ class MainActivity : Activity() {
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
-        activeRoutePoints = emptyList()
-        activeRouteProgressIndex = 0
+            activeRoutePoints = emptyList()
+            activeRouteProgressIndex = 0
             activeRouteLineHalo = null
             lastActiveRouteKey = null
             activeRouteRequestId++
@@ -2739,8 +2739,6 @@ class MainActivity : Activity() {
                 activeRouteLine = null
                 activeRoutePoints = emptyList()
                 activeRouteProgressIndex = 0
-        activeRoutePoints = emptyList()
-        activeRouteProgressIndex = 0
                 activeRouteLineHalo = null
                 mapView?.invalidate()
                 when (status) {
