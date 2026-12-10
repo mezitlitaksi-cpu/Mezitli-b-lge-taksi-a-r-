@@ -2248,7 +2248,8 @@ class MainActivity : Activity() {
                     val previousCameraFix = lastDriverCameraLocation
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
                     val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
-                    val shouldMoveCamera = cameraFixIsUsable && (
+                    val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
+                    val shouldMoveCamera = cameraFixIsUsable && !userRecentlyMovedMap && (
                         previousCameraFix == null ||
                         (distanceFromCamera >= 12f && nowForCamera - lastDriverCameraMoveAtMillis >= 3000L)
                     )
