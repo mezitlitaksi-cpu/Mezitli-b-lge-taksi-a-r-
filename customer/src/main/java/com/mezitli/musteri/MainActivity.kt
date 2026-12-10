@@ -1578,91 +1578,153 @@ class MainActivity : Activity() {
         previousPhone: String = "",
         profileExists: Boolean = false
     ) {
+        fun fieldBackground(): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(13).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.rgb(211, 222, 235))
+            }
+
+        fun fieldLabel(value: String) = TextView(this).apply {
+            text = value
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(42, 59, 82))
+            setPadding(dp(2), 0, 0, dp(6))
+        }
+
         val nameInput = EditText(this).apply {
             hint = "Adın ve soyadın"
             setText(previousName)
             textSize = 16f
+            setTextColor(Color.rgb(28, 43, 63))
+            setHintTextColor(Color.rgb(132, 147, 166))
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
         }
         val phoneInput = EditText(this).apply {
             hint = "05XXXXXXXXX"
             setText(previousPhone)
             textSize = 16f
+            setTextColor(Color.rgb(28, 43, 63))
+            setHintTextColor(Color.rgb(132, 147, 166))
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_PHONE
             filters = arrayOf(android.text.InputFilter.LengthFilter(11))
             setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
+            setPadding(dp(20), dp(18), dp(20), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.rgb(245, 248, 252))
+            }
             addView(TextView(this@MainActivity).apply {
-                text = "Adını ve telefon numaranı gir. Telefon numaran yolcu profilinde gizli tutulur."
-                textSize = 13f
-                setTextColor(Color.rgb(205, 220, 239))
-                setPadding(0, 0, 0, dp(10))
+                text = "Hesabını oluşturalım"
+                textSize = 19f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.rgb(25, 43, 67))
+                setPadding(0, 0, 0, dp(5))
             })
-            addView(nameInput, LinearLayout.LayoutParams(-1, dp(52)))
-            addView(phoneInput, LinearLayout.LayoutParams(-1, dp(52)).apply {
-                topMargin = dp(10)
+            addView(TextView(this@MainActivity).apply {
+                text = "Bilgilerini girerek Mersigo yolcu hesabını tamamla."
+                textSize = 13f
+                setTextColor(Color.rgb(83, 101, 124))
+                setPadding(0, 0, 0, dp(18))
+            })
+            addView(fieldLabel("AD SOYAD"))
+            addView(nameInput, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(fieldLabel("TELEFON NUMARASI"), LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(15)
+            })
+            addView(phoneInput, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(TextView(this@MainActivity).apply {
+                text = "Telefon numaran yolcu profilinde gizli tutulur."
+                textSize = 12f
+                setTextColor(Color.rgb(83, 101, 124))
+                setPadding(dp(2), dp(8), 0, dp(2))
             })
             addView(TextView(this@MainActivity).apply {
                 text = "KVKK Aydınlatma Metni"
                 textSize = 13f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(Color.rgb(246, 190, 79))
+                setTextColor(Color.rgb(31, 91, 153))
                 paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-                setPadding(0, dp(14), 0, dp(8))
+                setPadding(dp(2), dp(14), 0, dp(2))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { showKvkkInfo() }
             })
         }
         val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Yolcu kaydı")
             .setView(panel)
             .setCancelable(false)
             .setPositiveButton("Kaydı tamamla", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val enteredName = nameInput.text.toString().trim().replace(Regex("\\s+"), " ")
-                val enteredPhone = phoneInput.text.toString().filter { it.isDigit() }
-                if (enteredName.length !in 2..60 || enteredName.split(" ").size < 2) {
-                    nameInput.error = "Lütfen adını ve soyadını yaz"
-                    return@setOnClickListener
+            dialog.window?.setBackgroundDrawable(
+                android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Color.rgb(245, 248, 252))
                 }
-                if (!enteredPhone.matches(Regex("^05\\d{9}$"))) {
-                    phoneInput.error = "Telefon numarası 05XXXXXXXXX biçiminde olmalı"
-                    return@setOnClickListener
-                }
-                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
-                val profileData = mapOf(
-                    "displayName" to enteredName,
-                    "phoneNumber" to enteredPhone
+            )
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(Color.WHITE)
+                setBackground(
+                    android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = dp(11).toFloat()
+                        setColor(Color.rgb(27, 62, 101))
+                    }
                 )
-                // Profilin varlığı loadPassengerProfile aşamasında zaten biliniyor.
-                // Tekrar transaction.get() yapmadan yalnızca gerekli yazmayı gerçekleştir.
-                val saveTask = if (profileExists) {
-                    profileRef.update(profileData)
-                } else {
-                    profileRef.set(profileData + ("createdAt" to FieldValue.serverTimestamp()))
-                }
-                saveTask.addOnSuccessListener {
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                setOnClickListener {
+                    val enteredName = nameInput.text.toString().trim().replace(Regex("\\s+"), " ")
+                    val enteredPhone = phoneInput.text.toString().filter { it.isDigit() }
+                    if (enteredName.length !in 2..60 || enteredName.split(" ").size < 2) {
+                        nameInput.error = "Lütfen adını ve soyadını yaz"
+                        return@setOnClickListener
+                    }
+                    if (!enteredPhone.matches(Regex("^05\\d{9}$"))) {
+                        phoneInput.error = "Telefon numarası 05XXXXXXXXX biçiminde olmalı"
+                        return@setOnClickListener
+                    }
+                    isEnabled = false
+                    val profileRef = FirebaseFirestore.getInstance().collection("users").document(uid)
+                    val profileData = mapOf(
+                        "displayName" to enteredName,
+                        "phoneNumber" to enteredPhone
+                    )
+                    // Profilin varlığı loadPassengerProfile aşamasında zaten biliniyor.
+                    // Tekrar transaction.get() yapmadan yalnızca gerekli yazmayı gerçekleştir.
+                    val saveTask = if (profileExists) {
+                        profileRef.update(profileData)
+                    } else {
+                        profileRef.set(profileData + ("createdAt" to FieldValue.serverTimestamp()))
+                    }
+                    saveTask.addOnSuccessListener {
                         registerPassengerFcmToken(uid)
                         customerName = enteredName
                         customerPhone = enteredPhone
                         rideStatusLabel.text = "Merhaba $enteredName • Taksi çağırabilirsin"
                         dialog.dismiss()
-                    }
-                    .addOnFailureListener { error ->
+                    }.addOnFailureListener { error ->
                         android.util.Log.e("PassengerRegistration", "users/$uid transaction failed", error)
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
                         phoneInput.error = "Kayıt hatası: ${error.localizedMessage ?: "Tekrar deneyin"}"
                     }
+                }
             }
         }
         dialog.show()
