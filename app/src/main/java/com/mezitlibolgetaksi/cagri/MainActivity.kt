@@ -3189,6 +3189,11 @@ class MainActivity : Activity() {
         activeRouteRequestId++
         clearNavigationVoice()
         activeCustomerPhone = ""
+        activeChatRideId = null
+        driverChatUnreadListener?.remove()
+        driverChatUnreadListener = null
+        driverChatUnreadRideId = null
+        updateDriverMessageBadge(0)
         if (::activeCallAction.isInitialized) {
             (activeCallAction.parent as? View)?.visibility = View.GONE
         }
