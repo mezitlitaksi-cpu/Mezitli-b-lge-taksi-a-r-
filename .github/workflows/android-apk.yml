@@ -54,12 +54,19 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
           rm -f "$KEYSTORE"
 
+      - name: APK dosyalarını sürüm adıyla hazırla
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
+          mv customer/build/outputs/apk/debug/customer-debug.apk customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
+
       - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: mersin-taksi-kalici-imzali-apks
+          name: MERSIGO-Surucu-v13-Yolcu-v12
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            customer/build/outputs/apk/debug/customer-debug.apk
+            app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
+            customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
           if-no-files-found: error
           retention-days: 7
