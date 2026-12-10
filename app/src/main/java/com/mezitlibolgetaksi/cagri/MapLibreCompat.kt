@@ -369,21 +369,29 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
     fun setDirectionArrow(normal: Bitmap, bearing: Bitmap) { arrow = normal }
     fun enableFollowLocation() { myLocation?.let { map.controller.animateTo(it) } }
     fun enableMyLocation(): Boolean {
+        // Prevent duplicate LocationManager subscriptions when the screen refreshes or GPS updates.
+        if (listener != null) return true
         val lm = providerContextLocationManager() ?: return false
         return try {
             val l = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
+                    val now = System.currentTimeMillis()
+                    if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
+                    if (location.hasAccuracy() && location.accuracy > 100f) return
+                    if (location.time > 0L && now - location.time > 30000L) return
                     myLocation = GeoPoint(location.latitude, location.longitude)
                     val m = marker ?: Marker(map).also { marker = it; map.overlays.add(it) }
                     m.position = myLocation!!
                     arrow?.let { m.icon = BitmapDrawable(map.resources, it) }
-                    if (location.hasBearing()) map.setMapOrientation(location.bearing)
+                    // Keep the map north-up; GPS bearing is unstable at low speed and on network fixes.
+                    map.invalidate()
                 }
             }
             listener = l
-            for (p in lm.getProviders(true)) try { lm.requestLocationUpdates(p, 1500L, 3f, l) } catch (_: Exception) {}
+            try { if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, l) } catch (_: Exception) {}
+            try { if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 8f, l) } catch (_: Exception) {}
             true
-        } catch (_: Exception) { false }
+        } catch (_: Exception) { listener = null; false }
     }
     fun disableMyLocation() { try { listener?.let { providerContextLocationManager()?.removeUpdates(it) } } catch (_: Exception) {}; listener = null }
     private fun providerContextLocationManager(): LocationManager? = try { map.appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager } catch (_: Exception) { null }
