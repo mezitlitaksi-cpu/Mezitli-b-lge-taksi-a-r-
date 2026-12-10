@@ -868,7 +868,9 @@ class MainActivity : Activity() {
 
     private fun clearPublicDriverMapMarkers() {
         if (::mapView.isInitialized) {
-            publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
+            publicDriverAnimations.values.forEach { it.cancel() }
+        publicDriverAnimations.clear()
+        publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
             mapView.invalidate()
         }
         publicDriverMarkers.clear()
@@ -896,7 +898,8 @@ class MainActivity : Activity() {
                     val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: return@forEach
                     if (now - updatedAt > 90000L || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
                     visibleIds.add(doc.id)
-                    val marker = publicDriverMarkers[doc.id] ?: Marker(mapView).apply {
+                    val existingMarker = publicDriverMarkers[doc.id]
+                    val marker = existingMarker ?: Marker(mapView).apply {
                         title = "Mersigo Taksi"
                         snippet = "Çevrimiçi sürücü"
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -916,7 +919,7 @@ class MainActivity : Activity() {
                     android.location.Location.distanceBetween(
                         from.latitude, from.longitude, target.latitude, target.longitude, distance
                     )
-                    if (distance[0] > 1.5f) {
+                    if (existingMarker != null && distance[0] > 1.5f) {
                         val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                             duration = 850L
                             interpolator = android.view.animation.DecelerateInterpolator(1.4f)
@@ -949,7 +952,6 @@ class MainActivity : Activity() {
                         selectedDriverId = null
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
-                    publicDriverAnimations.remove(id)?.cancel()
                     publicDriverAnimations.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
