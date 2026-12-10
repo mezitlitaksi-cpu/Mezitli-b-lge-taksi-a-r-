@@ -513,7 +513,8 @@ class MainActivity : Activity() {
         guidanceBanner.addView(navigationGuidanceDistance)
         navigationGuidanceBanner = guidanceBanner
         root.addView(guidanceBanner, FrameLayout.LayoutParams(-1, dp(76), Gravity.TOP).apply {
-            setMargins(dp(12), dp(12), dp(12), 0)
+            // Üst yön kartını sağdan ve soldan biraz daralt.
+            setMargins(dp(22), dp(12), dp(22), 0)
         })
 
         incomingRideFlashView = TextView(this).apply {
