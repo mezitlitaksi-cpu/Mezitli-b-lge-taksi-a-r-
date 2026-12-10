@@ -284,7 +284,7 @@ class MainActivity : Activity() {
                 val screen = Point()
                 map.projection.toPixels(current, screen)
                 val phase = directionPulsePhase
-                pulsePaint.color = Color.argb(((1f - phase) * 155f).toInt(), 35, 145, 255)
+                pulsePaint.color = Color.argb(((1f - phase) * 155f).toInt(), 25, 125, 225)
                 val radius = dp(7) + phase * dp(9)
                 canvas.drawCircle(screen.x.toFloat(), screen.y.toFloat(), radius, pulsePaint)
             }
