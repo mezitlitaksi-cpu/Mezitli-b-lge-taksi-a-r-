@@ -94,6 +94,7 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private val publicDriverAnimations = mutableMapOf<String, android.animation.ValueAnimator>()
     private var selectedDriverId: String? = null
     private val publicDriverLocationTimes = mutableMapOf<String, Long>()
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
@@ -163,6 +164,8 @@ class MainActivity : Activity() {
         rideListener?.remove()
         stopPublicDriverMapListener()
         publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
+        publicDriverAnimations.values.forEach { it.cancel() }
+        publicDriverAnimations.clear()
         publicDriverMarkers.clear()
         publicDriverLocationTimes.clear()
         driverMarker?.let { mapView.overlays.remove(it) }
@@ -905,7 +908,39 @@ class MainActivity : Activity() {
                         publicDriverMarkers[doc.id] = this
                         mapView.overlays.add(this)
                     }
-                    marker.position = GeoPoint(lat, lon)
+                    val target = GeoPoint(lat, lon)
+                    val previousAnimation = publicDriverAnimations.remove(doc.id)
+                    previousAnimation?.cancel()
+                    val from = marker.position
+                    val distance = FloatArray(1)
+                    android.location.Location.distanceBetween(
+                        from.latitude, from.longitude, target.latitude, target.longitude, distance
+                    )
+                    if (distance[0] > 1.5f) {
+                        val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                            duration = 850L
+                            interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                            addUpdateListener { value ->
+                                val fraction = value.animatedValue as Float
+                                marker.position = GeoPoint(
+                                    from.latitude + (target.latitude - from.latitude) * fraction,
+                                    from.longitude + (target.longitude - from.longitude) * fraction
+                                )
+                                mapView.invalidate()
+                            }
+                            addListener(object : android.animation.AnimatorListenerAdapter() {
+                                override fun onAnimationEnd(animation: android.animation.Animator) {
+                                    if (publicDriverAnimations[doc.id] === animation) {
+                                        publicDriverAnimations.remove(doc.id)
+                                    }
+                                }
+                            })
+                        }
+                        publicDriverAnimations[doc.id] = animator
+                        animator.start()
+                    } else {
+                        marker.position = target
+                    }
                     publicDriverLocationTimes[doc.id] = updatedAt
                 }
                 val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
@@ -914,6 +949,8 @@ class MainActivity : Activity() {
                         selectedDriverId = null
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
+                    publicDriverAnimations.remove(id)?.cancel()
+                    publicDriverAnimations.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
