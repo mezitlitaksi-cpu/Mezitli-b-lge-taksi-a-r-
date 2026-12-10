@@ -2743,26 +2743,35 @@ class MainActivity : Activity() {
         updateSingleRouteDirectionArrow(location)
     }
 
+    private var lastSnappedRouteIndex = 0
+
+    // GPS noktasını tek ana güzergâha oturtur; rota dışındaki sıçramaları yok sayar.
     private fun updateSingleRouteDirectionArrow(location: Location) {
         val points = activeRoutePoints
         val map = mapView ?: return
         if (points.size < 2) return
-        var nearestIndex = 0
+        if (location.hasAccuracy() && location.accuracy > 45f) return
+        if (location.time > 0L && System.currentTimeMillis() - location.time > 15_000L) return
+
+        val firstIndex = (lastSnappedRouteIndex - 2).coerceAtLeast(0)
+        val lastIndex = (lastSnappedRouteIndex + 80).coerceAtMost(points.lastIndex - 1)
+        var nearestIndex = -1
         var nearestDistance = Float.MAX_VALUE
-        for (i in 0 until points.size - 1) {
-            val candidate = Location("route-segment").apply {
-                latitude = points[i].latitude
-                longitude = points[i].longitude
-            }
-            val distance = candidate.distanceTo(location)
+        val candidateLocation = Location("route-snap")
+        for (i in firstIndex..lastIndex) {
+            candidateLocation.latitude = points[i].latitude
+            candidateLocation.longitude = points[i].longitude
+            val distance = candidateLocation.distanceTo(location)
             if (distance < nearestDistance) {
                 nearestDistance = distance
                 nearestIndex = i
             }
         }
-        // Oku aracın konumunun tam üzerine koyma: taksi simgesiyle çakışmasın.
-        // Aracın ilerlediği yönde, güzergâhın ilerideki tek bir noktasında göster.
-        val arrowIndex = (nearestIndex + 10).coerceAtMost(points.lastIndex - 1)
+        // 65 m üzerindeki GPS sapması rotayı değiştiremez; ok son geçerli konumunda kalır.
+        if (nearestIndex < 0 || nearestDistance > 65f) return
+        // Tek yönlü ilerleme: GPS geriye sıçrasa da ok rotanın gerisine dönmez.
+        lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearestIndex)
+        val arrowIndex = (lastSnappedRouteIndex + 8).coerceAtMost(points.lastIndex - 1)
         val start = points[arrowIndex]
         val end = points[(arrowIndex + 1).coerceAtMost(points.lastIndex)]
         val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
@@ -2773,6 +2782,7 @@ class MainActivity : Activity() {
             activeRouteArrowMarkers.add(it)
             map.overlays.add(it)
         }
+        // Okun koordinatı GPS'ten değil, ana rotanın kendi noktasından alınır.
         marker.position = GeoPoint(start.latitude, start.longitude)
         marker.icon = android.graphics.drawable.BitmapDrawable(resources, createRouteArrowIcon(from.bearingTo(to)))
         marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -2952,6 +2962,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
                     activeRoutePoints = points
+                    lastSnappedRouteIndex = 0
                     clearRouteDirectionArrows(activeRouteArrowMarkers)
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
