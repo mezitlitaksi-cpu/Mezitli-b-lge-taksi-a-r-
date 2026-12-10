@@ -2704,11 +2704,11 @@ class MainActivity : Activity() {
                 point.latitude, point.longitude, distance
             )
             if (distance[0] >= 2f && distance[0] <= 500f) {
-                val previous = Location("ride-camera").apply {
+                val previous = android.location.Location("ride-camera").apply {
                     latitude = previousPoint.latitude
                     longitude = previousPoint.longitude
                 }
-                val current = Location("ride-camera").apply {
+                val current = android.location.Location("ride-camera").apply {
                     latitude = point.latitude
                     longitude = point.longitude
                 }
