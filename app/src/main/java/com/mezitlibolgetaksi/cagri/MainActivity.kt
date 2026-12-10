@@ -330,7 +330,7 @@ class MainActivity : Activity() {
             nightMapMode = mapThemePrefs.getBoolean("night", true)
         }
         mapView = MapView(this).apply {
-            setMultiTouchControls(false)
+            setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(17.5)
             controller.setCenter(GeoPoint(36.745, 34.535))
