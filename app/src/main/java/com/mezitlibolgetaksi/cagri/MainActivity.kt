@@ -118,6 +118,8 @@ class MainActivity : Activity() {
     private lateinit var ridesContainer: LinearLayout
     private lateinit var activeRideContainer: LinearLayout
     private var lastDriverLocation: Location? = null
+    private var smoothedDriverBearing: Float? = null
+    private var lastBearingFix: Location? = null
     // Camera follow is deliberately throttled to avoid restarting animations on every GPS fix.
     private var lastDriverCameraLocation: Location? = null
     private var lastDriverCameraMoveAtMillis = 0L
@@ -357,7 +359,7 @@ class MainActivity : Activity() {
                 val arrow = driverLocationArrowBitmap ?: return
                 map.projection.toPixels(GeoPoint(location.latitude, location.longitude), markerPoint)
                 canvas.save()
-                val heading = if (location.hasBearing()) location.bearing else 0f
+                val heading = smoothedDriverBearing ?: if (location.hasBearing()) location.bearing else 0f
                 canvas.rotate(heading, markerPoint.x.toFloat(), markerPoint.y.toFloat())
                 canvas.drawBitmap(
                     arrow,
@@ -2262,7 +2264,26 @@ class MainActivity : Activity() {
                 if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
                 if (location.hasAccuracy() && location.accuracy > 100f) return
                 if (location.time > 0L && now - location.time > 30_000L) return
+                // Reject network-provider fixes while GPS is available; mixed providers cause marker jitter.
+                if (location.provider == LocationManager.NETWORK_PROVIDER &&
+                    locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) return
+                val previousFix = lastDriverLocation
+                if (previousFix != null) {
+                    val elapsed = (location.time - previousFix.time).coerceAtLeast(1L)
+                    val distance = previousFix.distanceTo(location)
+                    // Ignore implausible position jumps that would swing the arrow and camera.
+                    if (elapsed <= 5000L && distance > 120f) return
+                }
+                if (location.hasBearing() && location.speed >= 1.5f) {
+                    val oldBearing = smoothedDriverBearing
+                    val targetBearing = location.bearing
+                    smoothedDriverBearing = if (oldBearing == null) targetBearing else {
+                        val delta = ((targetBearing - oldBearing + 540f) % 360f) - 180f
+                        (oldBearing + delta * 0.22f + 360f) % 360f
+                    }
+                }
                 lastDriverLocation = Location(location)
+                lastBearingFix = Location(location)
                 updateNavigationVoice(location)
                 runOnUiThread { updateNavigationBanner(location) }
                 val point = GeoPoint(location.latitude, location.longitude)
@@ -2335,26 +2356,20 @@ class MainActivity : Activity() {
         locationListener = listener
         var gpsUpdatesStarted = false
         var networkUpdatesStarted = false
+        // Use one provider at a time: GPS is primary, network is fallback only when GPS is disabled.
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
                 manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, listener)
+                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener)
                 gpsUpdatesStarted = true
-            }
-        } catch (_: SecurityException) {
-            // İzin sonradan kaldırılmış olabilir; ağ sağlayıcısı denenmeye devam edilir.
-        } catch (_: Exception) {
-            // GPS geçici olarak kullanılamıyorsa ağ sağlayıcısı devralır.
-        }
-        try {
-            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, listener)
+            } else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener)
                 networkUpdatesStarted = true
             }
         } catch (_: SecurityException) {
-            // Konum izni tekrar kontrol edilerek aşağıdaki kurtarma döngüsünde denenir.
+            // Konum izni sonradan kaldırılmış olabilir; kurtarma döngüsü yeniden dener.
         } catch (_: Exception) {
-            // Ağ konum sağlayıcısı cihazda bulunmayabilir.
+            // Sağlayıcı geçici olarak kullanılamıyorsa kurtarma döngüsü yeniden dener.
         }
         if (!gpsUpdatesStarted && !networkUpdatesStarted) {
             locationListener = null
