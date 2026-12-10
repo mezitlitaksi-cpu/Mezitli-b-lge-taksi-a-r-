@@ -59,8 +59,9 @@ class DriverMessagingService : FirebaseMessagingService() {
 
         // Yeni çağrı bildirimi yalnızca hedeflenen sürücüye gösterilir.
         // İptal bildirimi ise mevcut yolculuğun sürücüsüne yönelik ayrı akıştır.
+        val targetDriverId = message.data["targetDriverId"]
         if (message.data["action"] != "cancelRide" &&
-            message.data["targetDriverId"] != uid) {
+            !targetDriverId.isNullOrBlank() && targetDriverId != uid) {
             manager.cancel(rideId.hashCode())
             return
         }
