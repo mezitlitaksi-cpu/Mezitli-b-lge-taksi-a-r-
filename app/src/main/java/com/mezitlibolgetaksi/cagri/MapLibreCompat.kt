@@ -193,6 +193,7 @@ class MapView(context: Context) : FrameLayout(context) {
             // Yakınlaştırma ve uzaklaştırma kamera kontrolleri programatik olarak çalışmaya devam eder.
             map.uiSettings.setScrollGesturesEnabled(false)
             map.uiSettings.setRotateGesturesEnabled(false)
+            map.uiSettings.setZoomGesturesEnabled(true)
             map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(36.745, 34.535)).zoom(16.5).build()
