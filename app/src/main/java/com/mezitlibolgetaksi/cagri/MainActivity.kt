@@ -375,9 +375,9 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    val currentZoom = mapView?.zoomLevelDouble ?: 16.0
-                    val targetZoom = (currentZoom + if (zoomIn) 1.0 else -1.0).coerceIn(0.0, 19.0)
-                    mapView?.controller?.setZoom(targetZoom)
+                    val currentZoom = mapView?.zoomLevel ?: 16
+                    val targetZoom = (currentZoom + if (zoomIn) 1 else -1).coerceIn(0, 19)
+                    mapView?.controller?.setZoom(targetZoom.toDouble())
                     mapView?.invalidate()
                 }
             }
