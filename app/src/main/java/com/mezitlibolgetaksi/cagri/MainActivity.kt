@@ -334,7 +334,9 @@ class MainActivity : Activity() {
         }
         applyMapTheme()
         myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView!!).apply {
-            setDirectionArrow(createBlueDirectionArrow(), createBlueDirectionArrow())
+            val driverLocationArrow = createBlueDirectionArrow()
+            setPersonIcon(driverLocationArrow)
+            setDirectionArrow(driverLocationArrow, driverLocationArrow)
         }
         mapView?.overlays?.add(0, object : Overlay() {
             private val shade = Paint().apply { color = Color.argb(92, 5, 13, 27) }
