@@ -3206,7 +3206,8 @@ class MainActivity : Activity() {
         if (enabled) incomingRideFlashView?.visibility = View.GONE
         rideFocusLocateButton?.visibility = normalVisibility
         firebaseStatus.visibility = normalVisibility
-        rideFocusDockHeader?.visibility = normalVisibility
+        // Sürüş sırasında da açma tutamacı görünür kalmalı.
+        rideFocusDockHeader?.visibility = View.VISIBLE
         rideFocusDockSubtitle?.visibility = normalVisibility
         rideFocusSummaryCard?.visibility = normalVisibility
         rideFocusRequestsCard?.visibility = normalVisibility
