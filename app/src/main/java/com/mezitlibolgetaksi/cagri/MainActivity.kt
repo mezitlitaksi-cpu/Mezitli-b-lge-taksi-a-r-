@@ -2750,22 +2750,26 @@ class MainActivity : Activity() {
                 nearestIndex = i
             }
         }
-        val start = points[nearestIndex]
-        val end = points[(nearestIndex + 1).coerceAtMost(points.lastIndex)]
+        // Oku aracın konumunun tam üzerine koyma: taksi simgesiyle çakışmasın.
+        // Aracın ilerlediği yönde, güzergâhın ilerideki tek bir noktasında göster.
+        val arrowIndex = (nearestIndex + 10).coerceAtMost(points.lastIndex - 1)
+        val start = points[arrowIndex]
+        val end = points[(arrowIndex + 1).coerceAtMost(points.lastIndex)]
         val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
         val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
         val marker = activeRouteArrowMarkers.firstOrNull() ?: Marker(map).also {
-            it.title = "Güzergâh yönü"
+            it.title = "Güzergâh yön oku"
             it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             activeRouteArrowMarkers.add(it)
             map.overlays.add(it)
         }
-        marker.position = GeoPoint(location.latitude, location.longitude)
+        marker.position = GeoPoint(start.latitude, start.longitude)
         marker.icon = android.graphics.drawable.BitmapDrawable(resources, createRouteArrowIcon(from.bearingTo(to)))
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
     }
 
     private fun createRouteArrowIcon(bearing: Float): Bitmap {
-        val size = dp(26).coerceAtLeast(22)
+        val size = dp(42).coerceAtLeast(38)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = size / 32f
