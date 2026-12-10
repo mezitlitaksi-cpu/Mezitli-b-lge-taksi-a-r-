@@ -143,6 +143,8 @@ class MainActivity : Activity() {
     private var mapSelectionMode = "destination"
     private var routeLine: Polyline? = null
     private var routeLineHalo: Polyline? = null
+    private val routeArrowMarkers = mutableListOf<Marker>()
+    private val driverApproachArrowMarkers = mutableListOf<Marker>()
     // Separate live road path from the driver's current position to the passenger pickup.
     private var driverApproachRouteLine: Polyline? = null
     private var lastApproachRouteStartLat: Double? = null
@@ -2519,6 +2521,8 @@ class MainActivity : Activity() {
 
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
+        clearRouteDirectionArrows(routeArrowMarkers)
+        clearRouteDirectionArrows(driverApproachArrowMarkers)
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
         routeLineHalo?.let { mapView.overlays.remove(it) }
@@ -2584,6 +2588,48 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun clearRouteDirectionArrows(markers: MutableList<Marker>) {
+        markers.forEach { mapView.overlays.remove(it) }
+        markers.clear()
+    }
+
+    private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
+        clearRouteDirectionArrows(markers)
+        if (points.size < 4) return
+        val arrowCount = minOf(5, (points.size / 18).coerceAtLeast(1))
+        for (step in 1..arrowCount) {
+            val index = (step * (points.size - 1) / (arrowCount + 1)).coerceIn(0, points.size - 2)
+            val start = points[index]
+            val end = points[index + 1]
+            val from = Location("route-arrow").apply { latitude = start.latitude; longitude = start.longitude }
+            val to = Location("route-arrow").apply { latitude = end.latitude; longitude = end.longitude }
+            val size = dp(26).coerceAtLeast(22)
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.save()
+            canvas.scale(size / 32f, size / 32f)
+            canvas.rotate(from.bearingTo(to), 16f, 16f)
+            val arrow = Path().apply {
+                moveTo(16f, 3f); lineTo(27f, 27f); lineTo(16f, 21f); lineTo(5f, 27f); close()
+            }
+            val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3.5f; strokeJoin = Paint.Join.ROUND
+            }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(46, 139, 255); style = Paint.Style.FILL }
+            canvas.drawPath(arrow, outline)
+            canvas.drawPath(arrow, fill)
+            canvas.restore()
+            val marker = Marker(mapView).apply {
+                position = start
+                title = "Güzergâh yönü"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                icon = BitmapDrawable(resources, bitmap)
+            }
+            markers.add(marker)
+            mapView.overlays.add(marker)
+        }
+    }
+
     // Draw the OSRM road route with a rounded, high-contrast halo and teal center line.
     private fun drawRoadRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double, throughStops: Boolean = false) {
         Thread {
@@ -2611,6 +2657,7 @@ class MainActivity : Activity() {
                     points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
                 }
                 runOnUiThread {
+                    clearRouteDirectionArrows(routeArrowMarkers)
                     routeLine?.let { mapView.overlays.remove(it) }
                     routeLineHalo?.let { mapView.overlays.remove(it) }
                     // Soft white casing keeps the route legible over every map tile.
@@ -2634,6 +2681,7 @@ class MainActivity : Activity() {
                     routeLine = line
                     mapView.overlays.add(halo)
                     mapView.overlays.add(line)
+                    addRouteDirectionArrows(points, routeArrowMarkers)
                     mapView.invalidate()
                 }
             } catch (_: Exception) { }
@@ -2695,6 +2743,7 @@ class MainActivity : Activity() {
             pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
             drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
         } else {
+            clearRouteDirectionArrows(driverApproachArrowMarkers)
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
             driverApproachRouteLine = null
             approachRouteRequestId++
@@ -2760,6 +2809,7 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     if (requestId != approachRouteRequestId) return@runOnUiThread
+                    clearRouteDirectionArrows(driverApproachArrowMarkers)
                     driverApproachRouteLine?.let { mapView.overlays.remove(it) }
                     val line = Polyline().apply {
                         setPoints(points)
@@ -2769,6 +2819,7 @@ class MainActivity : Activity() {
                     }
                     driverApproachRouteLine = line
                     mapView.overlays.add(line)
+                    addRouteDirectionArrows(points, driverApproachArrowMarkers)
                     mapView.invalidate()
                 }
             } catch (_: Exception) { }
