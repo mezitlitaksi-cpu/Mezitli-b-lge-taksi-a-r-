@@ -57,6 +57,14 @@ class DriverMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // Yeni çağrı bildirimi yalnızca hedeflenen sürücüye gösterilir.
+        // İptal bildirimi ise mevcut yolculuğun sürücüsüne yönelik ayrı akıştır.
+        if (message.data["action"] != "cancelRide" &&
+            message.data["targetDriverId"] != uid) {
+            manager.cancel(rideId.hashCode())
+            return
+        }
+
         val driverRef = FirebaseFirestore.getInstance().collection("drivers").document(uid)
 
         // FCM, sürücü çevrimdışına geçtikten sonra ulaşmış olabilir.
