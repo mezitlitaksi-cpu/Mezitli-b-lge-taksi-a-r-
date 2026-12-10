@@ -2749,7 +2749,7 @@ class MainActivity : Activity() {
         val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
         if (isApproachingPickup && pickupLat != null && pickupLon != null &&
             pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
-            drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
+            drawDriverApproachRoute(driverLatitude, driverLongitude, pickupLat, pickupLon)
         } else {
             clearRouteDirectionArrows(driverApproachArrowMarkers)
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
