@@ -313,70 +313,34 @@ class MainActivity : Activity() {
         })
         root.addView(mapView!!, FrameLayout.LayoutParams(-1, -1))
 
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            clipChildren = true
-            clipToPadding = true
-            background = rounded(surface, 18)
-            elevation = dp(8).toFloat()
+        // Haritayı geniş bırak: sol üstte menü, üst orta noktada çevrimiçi durumu.
+        val topBar = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
         }
-        val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.driver_profile)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = false
-            setPadding(0, 0, 0, 0)
-            background = rounded(surface, 14)
-            clipToOutline = true
-            contentDescription = "Sürücü profil fotoğrafı"
-        }
-        topBar.addView(brandMark, LinearLayout.LayoutParams(dp(46), dp(46)))
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(5), 0)
-        }
-        brand.addView(text("MERSİGO", 20f, accent, true).apply {
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            letterSpacing = .08f
-            includeFontPadding = false
-        })
-        brand.addView(text("SÜRÜCÜ", 10f, white, true).apply {
-            letterSpacing = .18f
-            includeFontPadding = false
-        })
-        topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        adminBadge = TextView(this).apply {
-            text = "YÖNETİCİ"
-            textSize = 8f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setTextColor(Color.rgb(16, 27, 43))
-            gravity = Gravity.CENTER
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            background = rounded(accent, 9)
-            visibility = View.GONE
-            contentDescription = "Yönetici hesabı"
-        }
-        topBar.addView(adminBadge, LinearLayout.LayoutParams(-2, dp(28)).apply {
-            rightMargin = dp(6)
-        })
-        topBar.addView(Button(this).apply {
-            text = "🔔"
-            textSize = 18f
+        val driverMenuButton = Button(this).apply {
+            text = "☰"
+            textSize = 23f
             minHeight = 0
             minWidth = 0
+            setPadding(0, 0, 0, 0)
             isAllCaps = false
-            setTextColor(white)
-            background = rounded(field, 13)
-            contentDescription = "Bildirimler"
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Bildirimler")
-                    .setMessage("Yeni çağrı ve yolculuk uyarıları telefonunun bildirimlerinde gösterilir.")
-                    .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(accent)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 27, 43))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(78, 105, 140))
             }
-        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) })
+            elevation = dp(9).toFloat()
+            contentDescription = "Sürücü menüsü"
+            setOnClickListener { showDriverMenu() }
+        }
+        topBar.addView(driverMenuButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.LEFT))
+        rideFocusTopBar = topBar
+        root.addView(topBar, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.TOP or Gravity.LEFT).apply {
+            setMargins(dp(10), dp(10), 0, 0)
+        })
         onlineButton = Button(this).apply {
             text = ""
             textSize = 1f
@@ -386,29 +350,12 @@ class MainActivity : Activity() {
             isAllCaps = false
             isEnabled = false
             background = onlineStatusBackground(kirmizi)
+            elevation = dp(9).toFloat()
             contentDescription = "Çevrimdışı. Durumu değiştirmek için dokun."
             setOnClickListener { toggleDriverOnline() }
         }
-        topBar.addView(onlineButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-            rightMargin = dp(6)
-        })
-        val driverMenuButton = Button(this).apply {
-            text = "☰"
-            textSize = 21f
-            minHeight = 0
-            minWidth = 0
-            setPadding(0, 0, 0, 0)
-            isAllCaps = false
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(accent)
-            background = rounded(field, 13)
-            contentDescription = "Sürücü menüsü"
-            setOnClickListener { showDriverMenu() }
-        }
-        topBar.addView(driverMenuButton, LinearLayout.LayoutParams(dp(40), dp(44)))
-        rideFocusTopBar = topBar
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP).apply {
-            setMargins(dp(6), dp(9), dp(6), 0)
+        root.addView(onlineButton, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(13)
         })
 
         // Yolculuk sırasında haritayı kapatmayan, dokununca aşağı doğru genişleyen varış kartı.
@@ -1087,21 +1034,50 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(78, 105, 140))
             }
         }
-        content.addView(TextView(this).apply {
-            text = "MERSİGO  •  SÜRÜCÜ PANELİ"
-            textSize = 17f
+        val profileHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(12))
+        }
+        profileHeader.addView(ImageView(this).apply {
+            setImageResource(R.drawable.driver_profile)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                setColor(field)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(92, 121, 158))
+            }
+            clipToOutline = true
+            contentDescription = "Sürücü profil fotoğrafı"
+        }, LinearLayout.LayoutParams(dp(62), dp(62)).apply { rightMargin = dp(13) })
+        val profileLabels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        profileLabels.addView(TextView(this).apply {
+            text = "MERSİGO"
+            textSize = 18f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(accent)
             letterSpacing = .04f
-            setPadding(dp(2), dp(3), dp(2), dp(4))
         })
-        content.addView(TextView(this).apply {
-            text = "İşlemlerini buradan kolayca yönet."
-            textSize = 12f
+        profileLabels.addView(TextView(this).apply {
+            text = "SÜRÜCÜ PANELİ"
+            textSize = 11f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(muted)
-            setPadding(dp(2), 0, dp(2), dp(13))
+            letterSpacing = .08f
+            setPadding(0, dp(3), 0, 0)
         })
+        profileLabels.addView(TextView(this).apply {
+            text = if (driverOnline) "Çevrimiçi" else "Çevrimdışı"
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+            setTextColor(if (driverOnline) yesil else Color.rgb(245, 91, 91))
+            setPadding(0, dp(4), 0, 0)
+        })
+        profileHeader.addView(profileLabels, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(profileHeader)
         var menuDialog: AlertDialog? = null
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2730,16 +2706,16 @@ class MainActivity : Activity() {
                     // Main route remains the prominent blue navigation line.
                     val halo = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.argb(235, 7, 12, 20)
-                        outlinePaint.strokeWidth = dp(8).toFloat()
+                        outlinePaint.color = Color.argb(185, 7, 12, 20)
+                        outlinePaint.strokeWidth = dp(6).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
                     val line = Polyline().apply {
                         setPoints(points)
-                        outlinePaint.color = Color.rgb(25, 118, 255)
-                        outlinePaint.strokeWidth = dp(4).toFloat()
+                        outlinePaint.color = Color.rgb(46, 139, 255)
+                        outlinePaint.strokeWidth = dp(3).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
