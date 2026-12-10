@@ -272,7 +272,7 @@ class MainActivity : Activity() {
             contentDescription = "Konumuma git"
         }
         root.addView(locateButton, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(16), dp(444))
+            setMargins(0, 0, dp(16), dp(98))
         })
 
         val dock = LinearLayout(this).apply {
@@ -285,6 +285,20 @@ class MainActivity : Activity() {
             }
             elevation = dp(18).toFloat()
         }
+        val bookingHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(1), dp(2), dp(7))
+        }
+        bookingHeader.addView(label("YOLCULUK BİLGİLERİ", 13f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        bookingHeader.addView(label("KAPAT  ✕", 11f, secondary, true).apply {
+            setPadding(dp(12), dp(8), dp(5), dp(8))
+            setOnClickListener {
+                dockScroll.visibility = View.GONE
+                bookingPrompt.visibility = View.VISIBLE
+            }
+        })
+        dock.addView(bookingHeader)
         dock.addView(label(textForLanguage("Nereye gideceksin?", "Where are you going?", "إلى أين تريد الذهاب؟", "Куда вы направляетесь؟", "Wohin geht die Fahrt?"), 14f, ink, true).apply {
             setPadding(dp(2), dp(2), 0, dp(9))
         })
@@ -658,8 +672,45 @@ class MainActivity : Activity() {
         }
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(342), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, dp(76))
+        dockScroll.visibility = View.GONE
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(390), Gravity.BOTTOM).apply {
+            setMargins(0, 0, 0, dp(12))
+        })
+
+        val bookingPrompt = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(9), dp(9), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), Color.rgb(225, 231, 238))
+            }
+            elevation = dp(14).toFloat()
+            isClickable = true
+            setOnClickListener {
+                visibility = View.GONE
+                dockScroll.visibility = View.VISIBLE
+            }
+        }
+        bookingPrompt.addView(label("Nereye?", 15f, ink, true), LinearLayout.LayoutParams(0, dp(44), 1f))
+        bookingPrompt.addView(TextView(this).apply {
+            text = "⌕"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(29, 65, 103))
+                cornerRadius = dp(14).toFloat()
+            }
+            contentDescription = "Alış ve varış adreslerini ara"
+            setOnClickListener {
+                bookingPrompt.visibility = View.GONE
+                dockScroll.visibility = View.VISIBLE
+            }
+        }, LinearLayout.LayoutParams(dp(48), dp(44)))
+        root.addView(bookingPrompt, FrameLayout.LayoutParams(dp(190), dp(64), Gravity.BOTTOM or Gravity.START).apply {
+            setMargins(dp(14), 0, 0, dp(18))
         })
 
         fun openTab(index: Int) {
@@ -706,58 +757,9 @@ class MainActivity : Activity() {
             }
         }
 
-        // Yolcu uygulamasında beş ana bölüm sürekli görünür alt gezinme çubuğunda.
-        val bottomBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(255, 255, 255))
-                cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(),
-                    dp(18).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.rgb(222, 229, 237))
-            }
-            elevation = dp(16).toFloat()
-        }
-        val navItems = listOf(
-            Triple("⌂", "Anasayfa", 0),
-            Triple("▣", "Yolculuk", 1),
-            Triple("♡", "Favoriler", 2),
-            Triple("₺", "Ödeme", 3),
-            Triple("●", "Hesabım", 4)
-        )
-        val navIcons = mutableListOf<TextView>()
-        val navLabels = mutableListOf<TextView>()
-        navItems.forEach { item ->
-            val tab = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(2), dp(2), dp(2), dp(2))
-            }
-            val iconView = label(item.first, 19f, if (item.third == 0) accent else Color.rgb(105, 120, 139), true)
-            val titleView = label(item.second, 9f, if (item.third == 0) accent else Color.rgb(105, 120, 139), item.third == 0)
-            navIcons.add(iconView)
-            navLabels.add(titleView)
-            tab.addView(iconView)
-            tab.addView(titleView)
-            tab.setOnClickListener {
-                navIcons.forEachIndexed { index, view ->
-                    val selected = index == item.third
-                    view.setTextColor(if (selected) accent else Color.rgb(105, 120, 139))
-                    navLabels[index].setTextColor(if (selected) accent else Color.rgb(105, 120, 139))
-                    navLabels[index].typeface = Typeface.create(
-                        "sans-serif", if (selected) Typeface.BOLD else Typeface.NORMAL
-                    )
-                }
-                openTab(item.third)
-            }
-            bottomBar.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
-        }
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM))
 
-        // Ek seçenekler sol üst menüde kalır; ana bölümler alt çubuktadır.
+
+        // Beş ana bölüm ve ek ayarlar sol üst menüde toplanır; alt gezinme çubuğu kaldırıldı.
         val menuButton = TextView(this).apply {
             text = "☰"
             textSize = 25f
