@@ -265,7 +265,7 @@ class MainActivity : Activity() {
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         mapView = MapView(this).apply {
-            setMultiTouchControls(false)
+            setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(16.2)
             controller.setCenter(GeoPoint(36.745, 34.535))
@@ -375,7 +375,6 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(70, 165, 255))
             typeface = Typeface.DEFAULT_BOLD
         }
-        passengerGuidance.addView(passengerNavigationArrow, LinearLayout.LayoutParams(dp(44), dp(48)))
         val guidanceCopy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2687,20 +2686,17 @@ class MainActivity : Activity() {
             "accepted" -> {
                 passengerNavigationTitle?.text = "SÜRÜCÜNÜZ YOLA ÇIKTI"
                 passengerNavigationSubtitle?.text = "Taksiniz size doğru geliyor."
-                passengerNavigationArrow?.text = "↗"
-                banner.visibility = View.VISIBLE
+                    banner.visibility = View.VISIBLE
             }
             "arrived" -> {
                 passengerNavigationTitle?.text = "TAKSİNİZ ULAŞTI"
                 passengerNavigationSubtitle?.text = "Sürücünüz sizi bekliyor."
-                passengerNavigationArrow?.text = "●"
-                banner.visibility = View.VISIBLE
+                    banner.visibility = View.VISIBLE
             }
             "inProgress" -> {
                 passengerNavigationTitle?.text = "YOLCULUK DEVAM EDİYOR"
-                passengerNavigationSubtitle?.text = "Mavi yön oku konumunuzu gösterir."
-                passengerNavigationArrow?.text = "↑"
-                banner.visibility = View.VISIBLE
+                passengerNavigationSubtitle?.text = "Sürücünüzün konumu haritada gösteriliyor."
+                    banner.visibility = View.VISIBLE
             }
             else -> banner.visibility = View.GONE
         }
@@ -2832,7 +2828,8 @@ class MainActivity : Activity() {
                     latitude = point.latitude
                     longitude = point.longitude
                 }
-                mapView.controller.animateTo(point, previous.bearingTo(current))
+                // Yolcu haritası otomatik dönmez veya GPS ile yeniden merkeze alınmaz.
+                // Kullanıcı haritayı parmağıyla kaydırıp iki parmağıyla yakınlaştırabilir.
             }
         }
         activeRideDriverMarkerAnimator?.cancel()
