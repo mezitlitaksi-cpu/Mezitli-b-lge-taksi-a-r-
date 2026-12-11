@@ -2301,17 +2301,12 @@ class MainActivity : Activity() {
                         distanceFromCamera >= (if (navigating) 3f else 12f) ||
                         nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
                     )
-                    if (navigating) {
-                        val heading = navigationBearing(location)
-                        if (heading != null) mapView?.setMapOrientation(heading)
-                    } else {
-                        mapView?.setMapOrientation(0f)
-                    }
+                    // Kuzey-yukarı navigasyon: kamera hiçbir zaman araç yönüne döndürülmez.
+                    // Araç oku ise GPS bearing değerini kullanarak kendi ekseninde döner.
+                    mapView?.setMapOrientation(0f)
                     if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
-                        val heading = if (navigating) navigationBearing(location) else null
-                        if (heading != null) mapView?.controller?.animateTo(point, heading)
-                        else mapView?.controller?.animateTo(point)
+                        mapView?.controller?.animateTo(point)
                         if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(if (navigating) 18.0 else 17.5)
                         lastDriverCameraLocation = Location(location)
                         lastDriverCameraMoveAtMillis = nowForCamera
