@@ -354,21 +354,22 @@ class MainActivity : Activity() {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
         })
-        // Sabit navigasyon oku: harita GPS konumunu takip eder, ok ekranın merkezinde kalır.
-        // Harita kuzey-yukarıdır; okun ucu daima telefonun üstünü (kuzeyi) gösterir.
+        // Sürücü oku gerçek GPS koordinatına çizilir; harita elle kaydırılsa da
+        // ok haritanın ortasında yapay biçimde kalmaz. Harita kuzey-yukarıdır,
+        // bu nedenle okun ucu daima ekranın üstünü (kuzeyi) gösterir.
         mapView?.overlays?.add(object : Overlay() {
+            private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            private val screenPoint = Point()
+
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (shadow) return
                 val arrow = driverLocationArrowBitmap ?: return
-                if (lastDriverLocation == null) return
-                val centerX = map.width / 2f
-                val centerY = map.height / 2f
-                canvas.drawBitmap(
-                    arrow,
-                    centerX - arrow.width / 2f,
-                    centerY - arrow.height / 2f,
-                    null
-                )
+                val location = lastDriverLocation ?: return
+                val geoPoint = GeoPoint(location.latitude, location.longitude)
+                map.projection.toPixels(geoPoint, screenPoint)
+                val left = screenPoint.x - arrow.width / 2f
+                val top = screenPoint.y - arrow.height / 2f
+                canvas.drawBitmap(arrow, left, top, arrowPaint)
             }
         })
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
