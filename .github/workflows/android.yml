@@ -56,8 +56,34 @@ jobs:
           test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
-          # Android/telefon panolarından gelen boşluk ve satır sonlarını temizleyip Base64'ü çöz.
-          printf '%s' "$SURUCU_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"
+          # Secret metnini yazdırmadan Base64 biçimini ve beklenen dosyayla eşleşmesini doğrula.
+          python3 - <<'PY'
+          import os, re, base64, hashlib, sys
+          raw = os.environ['SURUCU_KEYSTORE_BASE64']
+          compact = re.sub(r'\\s+', '', raw)
+          print('Sürücü Base64 karakter sayısı:', len(compact))
+          try:
+              decoded = base64.b64decode(compact, validate=True)
+          except Exception as exc:
+              allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
+              invalid = sorted(set(c for c in compact if c not in allowed))
+              count = sum(c not in allowed for c in compact)
+              print('Sürücü Base64 biçimi geçersiz:', type(exc).__name__)
+              print('Geçersiz karakter sayısı:', count)
+              print('Geçersiz karakter kodları:', ','.join(str(ord(c)) for c in invalid) or 'yok')
+              sys.exit(1)
+          digest = hashlib.sha256(decoded).hexdigest()
+          print('Çözülen keystore boyutu:', len(decoded), 'bayt')
+          print('Çözülen keystore SHA-256:', digest)
+          expected = 'e589f7dfce27d7b788fa74e2fe645ecc2f5b71c0b1e23d98de5159410680ac20'
+          if digest != expected:
+              print('HATA: GitHub Secret telefondaki doğrulanmış keystore ile aynı değil.')
+              sys.exit(1)
+          with open(os.environ['RUNNER_TEMP'] + '/mersin-taksi-surucu.jks', 'wb') as f:
+              f.write(decoded)
+          print('Sürücü keystore Base64 ve SHA-256 doğrulandı.')
+          PY
+          KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
           test -s "$KEYSTORE" || { echo "Sürücü keystore dosyası boş"; exit 1; }
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
