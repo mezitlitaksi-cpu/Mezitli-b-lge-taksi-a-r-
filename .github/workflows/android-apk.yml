@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/soft-ride-alert-background
+      - fix/mersigo-v14-map-marker-dec12
     paths:
       - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
       - app/src/main/java/com/mezitlibolgetaksi/cagri/DriverMessagingService.kt
@@ -58,13 +59,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MERSIGO-Surucu-v14.apk
           mv customer/build/outputs/apk/debug/customer-debug.apk customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
 
       - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: MERSIGO-Surucu-v13-Yolcu-v12
+          name: MERSIGO-Surucu-v14-Yolcu-v12
           path: |
             app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
             customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
