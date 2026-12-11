@@ -48,7 +48,7 @@ jobs:
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
         env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64_YENI }}
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
           SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
@@ -83,7 +83,7 @@ jobs:
           digest = hashlib.sha256(decoded).hexdigest()
           print('Çözülen keystore boyutu:', len(decoded), 'bayt')
           print('Çözülen keystore SHA-256:', digest)
-          expected = 'e589f7dfce27d7b788fa74e2fe645ecc2f5b71c0b1e23d98de5159410680ac20'
+          expected = '1b4eea8e360e18846eae8737877fb0a30b168db2bb60aa82ddc31da09ed983ee'
           if digest != expected:
               print('HATA: GitHub Secret telefondaki doğrulanmış keystore ile aynı değil.')
               sys.exit(1)
@@ -95,7 +95,7 @@ jobs:
           test -s "$KEYSTORE" || { echo "Sürücü keystore dosyası boş"; exit 1; }
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersigo-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
           "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
           rm -f "$KEYSTORE"
