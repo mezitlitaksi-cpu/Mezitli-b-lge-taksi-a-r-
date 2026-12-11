@@ -25,119 +25,105 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Sürücü sürümünü derleme öncesi doğrula
+      - name: Sürücü sürümünü doğrula
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'versionCode = 13' app/build.gradle.kts
           grep -q 'versionName = "2.9"' app/build.gradle.kts
-          echo "Sürücü sürümü: V13 / 2.9"
 
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
-      - name: Yolcu APK'sını kalıcı Mersigo anahtarıyla imzala
+      - name: Yolcu anahtarını kontrol et ve imzala
         shell: bash
         env:
-          YOLCU_KEYSTORE_BASE64: ${{ secrets.YOLCU_KEYSTORE_BASE64 }}
-          YOLCU_KEYSTORE_PASSWORD: ${{ secrets.YOLCU_KEYSTORE_PASSWORD }}
+          KS_B64: ${{ secrets.YOLCU_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.YOLCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          test -n "$KS_B64" || { echo "YOLCU: Base64 secret eksik"; exit 1; }
+          test -n "$KS_PASS" || { echo "YOLCU: Şifre eksik"; exit 1; }
 
-          test -n "$YOLCU_KEYSTORE_BASE64" || { echo "YOLCU_KEYSTORE_BASE64 GitHub secret eksik"; exit 1; }
-          test -n "$YOLCU_KEYSTORE_PASSWORD" || { echo "YOLCU_KEYSTORE_PASSWORD GitHub secret eksik"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/yolcu.jks"
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE" || {
+            echo "YOLCU: Base64 çözme başarısız"; exit 1;
+          }
+          test -s "$KEYSTORE" || { echo "YOLCU: Keystore boş"; exit 1; }
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          KEYSTORE="$RUNNER_TEMP/mersigo-yolcu.jks"
-
-          printf '%s' "$YOLCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
-
-          INPUT_APK="customer/build/outputs/apk/debug/customer-debug.apk"
-          SIGNED_APK="customer/build/outputs/apk/debug/customer-debug-signed.apk"
+          INPUT="customer/build/outputs/apk/debug/customer-debug.apk"
+          OUTPUT="customer/build/outputs/apk/debug/customer-signed.apk"
 
           "$APKSIGNER" sign \
             --ks "$KEYSTORE" \
-            --ks-pass env:YOLCU_KEYSTORE_PASSWORD \
-            --key-pass env:YOLCU_KEYSTORE_PASSWORD \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KS_PASS \
             --ks-key-alias mersigo-yolcu \
             --min-sdk-version 23 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
-            --v3-signing-enabled false \
-            --out "$SIGNED_APK" "$INPUT_APK"
+            --out "$OUTPUT" "$INPUT"
 
-          mv "$SIGNED_APK" "$INPUT_APK"
-
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
-
+          mv "$OUTPUT" "$INPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT"
           rm -f "$KEYSTORE"
 
-      - name: Sürücü APK'sını kalıcı anahtarla imzala
+      - name: Sürücü anahtarını kontrol et ve imzala
         shell: bash
         env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
-          SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
+          KS_B64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          test -n "$KS_B64" || { echo "SURUCU: Base64 secret eksik"; exit 1; }
+          test -n "$KS_PASS" || { echo "SURUCU: Şifre eksik"; exit 1; }
 
-          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 GitHub Actions secret eksik"; exit 1; }
-          test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/surucu.jks"
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE" || {
+            echo "SURUCU: Base64 çözme başarısız"; exit 1;
+          }
+          test -s "$KEYSTORE" || { echo "SURUCU: Keystore boş"; exit 1; }
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
-
-          printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
-
-          INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
-          SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
+          INPUT="app/build/outputs/apk/debug/app-debug.apk"
+          OUTPUT="app/build/outputs/apk/debug/app-signed.apk"
 
           "$APKSIGNER" sign \
             --ks "$KEYSTORE" \
-            --ks-pass env:SURUCU_KEYSTORE_PASSWORD \
-            --key-pass env:SURUCU_KEYSTORE_PASSWORD \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KS_PASS \
             --ks-key-alias mersintaksi-surucu \
-            --out "$SIGNED_APK" "$INPUT_APK"
+            --out "$OUTPUT" "$INPUT"
 
-          mv "$SIGNED_APK" "$INPUT_APK"
-
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
-
+          mv "$OUTPUT" "$INPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT"
           rm -f "$KEYSTORE"
 
-      - name: APK kurulum öncesi imza ve paket kontrolleri
+      - name: APK kontrolleri
         shell: bash
         run: |
           set -euo pipefail
-
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
 
           mkdir -p dist
-
           cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v13.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
 
           for APK in dist/*.apk; do
-            echo "===== $APK ====="
             test -s "$APK"
-            ls -lh "$APK"
             sha256sum "$APK"
-            file "$APK"
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
 
           "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
-
           "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "versionCode='13'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='12'"
 
-          echo "İki APK'nın paket ve sürüm kontrolleri başarılı."
-
-      - name: Güncel MERSİGO APK dosyalarını yükle
+      - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
         with:
           name: MERSIGO-APK-${{ github.run_number }}
