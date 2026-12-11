@@ -63,6 +63,13 @@ jobs:
           allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
           compact = ''.join(c for c in raw if c in allowed)
           print('Sürücü Base64 karakter sayısı:', len(compact))
+          remainder = len(compact) % 4
+          if remainder == 1:
+              print('HATA: Base64 karakter sayısı düzeltilebilir bir uzunlukta değil.')
+              sys.exit(1)
+          if remainder:
+              compact += '=' * (4 - remainder)
+              print('Eksik Base64 dolgusu tamamlandı.')
           try:
               decoded = base64.b64decode(compact, validate=True)
           except Exception as exc:
