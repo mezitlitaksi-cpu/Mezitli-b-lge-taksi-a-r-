@@ -3536,8 +3536,13 @@ class MainActivity : Activity() {
         navigationGuidanceBanner?.visibility = if (enabled) View.VISIBLE else View.GONE
         onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
-        // Harita elle taşındığında sürüş sırasında da yeniden konumlanma düğmesi erişilebilir kalsın.
-        rideFocusLocateButton?.visibility = View.VISIBLE
+        // Yolculuk modunda konum düğmesini görünür ve diğer harita katmanlarının üstünde tut.
+        rideFocusLocateButton?.apply {
+            visibility = View.VISIBLE
+            elevation = dp(20).toFloat()
+            bringToFront()
+            invalidate()
+        }
         firebaseStatus.visibility = normalVisibility
         // Sürüş sırasında da açma tutamacı görünür kalmalı.
         rideFocusDockHeader?.visibility = View.VISIBLE
