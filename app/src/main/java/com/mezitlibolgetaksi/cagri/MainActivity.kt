@@ -106,7 +106,6 @@ class MainActivity : Activity() {
     private fun stopCompassSensor() {
         compassSensorManager.unregisterListener(compassSensorListener)
     }
-    private var myLocationOverlay: MyLocationNewOverlay? = null
     private var driverLocationArrowBitmap: Bitmap? = null
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
@@ -343,11 +342,8 @@ class MainActivity : Activity() {
         applyMapTheme()
         val driverLocationArrow = createBlueDirectionArrow()
         driverLocationArrowBitmap = driverLocationArrow
-        // Keep the GPS provider for location updates, but do not render its changing
-        // built-in person/direction artwork on the map.
-        myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView!!).apply {
-            setDirectionArrow(driverLocationArrow, driverLocationArrow)
-        }
+        // GPS konumu LocationManager ile izlenir. Haritanin yerlesik konum katmani
+        // kapali tutulur; boylece ikinci/kirmizi konum simgesi cizilmez.
         mapView?.overlays?.add(0, object : Overlay() {
             private val shade = Paint().apply { color = Color.argb(92, 5, 13, 27) }
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
@@ -2140,8 +2136,6 @@ class MainActivity : Activity() {
             return
         }
         try {
-            myLocationOverlay?.enableMyLocation()
-            myLocationOverlay?.enableFollowLocation()
             val manager = getSystemService(LOCATION_SERVICE) as LocationManager
             val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
@@ -2219,8 +2213,6 @@ class MainActivity : Activity() {
         }
         if (requestCode == 404) {
             if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
-                myLocationOverlay?.enableMyLocation()
-                myLocationOverlay?.enableFollowLocation()
                 centerOnDriverLocation()
                 if (driverOnline) startDriverLocationUpdates()
                 firebaseStatus.text = "Konum izni verildi. Harita konumunuzu gösteriyor."
@@ -2238,7 +2230,6 @@ class MainActivity : Activity() {
                 404
             )
         } else {
-            myLocationOverlay?.enableMyLocation()
             if (driverOnline) startDriverLocationUpdates()
         }
     }
@@ -2289,9 +2280,7 @@ class MainActivity : Activity() {
                 runOnUiThread { updateNavigationBanner(location) }
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
-                    myLocationOverlay?.enableMyLocation()
                     val navigating = rideFocusModeActive
-                    myLocationOverlay?.setNavigationMode(navigating)
                     val nowForCamera = System.currentTimeMillis()
                     val previousCameraFix = lastDriverCameraLocation
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
@@ -3532,7 +3521,6 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
-        myLocationOverlay?.setNavigationMode(enabled)
         if (!enabled) mapView?.setMapOrientation(0f)
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
@@ -4851,7 +4839,6 @@ class MainActivity : Activity() {
         startCompassSensor()
         mapView?.onResume()
         if (hasLocationPermission()) {
-            myLocationOverlay?.enableMyLocation()
             if (driverOnline) startDriverLocationUpdates()
         }
     }
