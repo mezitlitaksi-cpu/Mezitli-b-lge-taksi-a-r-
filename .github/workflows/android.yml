@@ -48,7 +48,7 @@ jobs:
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
         env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64_YENI }}
           SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
