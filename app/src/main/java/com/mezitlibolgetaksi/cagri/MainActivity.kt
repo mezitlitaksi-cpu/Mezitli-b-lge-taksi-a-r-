@@ -354,24 +354,21 @@ class MainActivity : Activity() {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
         })
-        // Draw exactly one stable blue arrow for the driver's own GPS position.
+        // Sabit navigasyon oku: harita GPS konumunu takip eder, ok ekranın merkezinde kalır.
+        // Harita kuzey-yukarıdır; okun ucu daima telefonun üstünü (kuzeyi) gösterir.
         mapView?.overlays?.add(object : Overlay() {
-            private val markerPoint = Point()
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
                 if (shadow) return
-                val location = lastDriverLocation ?: return
                 val arrow = driverLocationArrowBitmap ?: return
-                map.projection.toPixels(GeoPoint(location.latitude, location.longitude), markerPoint)
-                canvas.save()
-                val heading = smoothedDriverBearing ?: if (location.hasBearing()) location.bearing else 0f
-                canvas.rotate(heading, markerPoint.x.toFloat(), markerPoint.y.toFloat())
+                if (lastDriverLocation == null) return
+                val centerX = map.width / 2f
+                val centerY = map.height / 2f
                 canvas.drawBitmap(
                     arrow,
-                    markerPoint.x - arrow.width / 2f,
-                    markerPoint.y - arrow.height / 2f,
+                    centerX - arrow.width / 2f,
+                    centerY - arrow.height / 2f,
                     null
                 )
-                canvas.restore()
             }
         })
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
