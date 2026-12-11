@@ -161,8 +161,9 @@ class MapView(context: Context) : FrameLayout(context) {
         return GeoPoint(p.latitude, p.longitude)
     }
     private val nativeView: NativeMapView
-    @Volatile private var lastUserGestureAtMillis = 0L
-    fun wasRecentlyTouched(): Boolean = System.currentTimeMillis() - lastUserGestureAtMillis < 20_000L
+    @Volatile private var userHasDraggedMap = false
+    fun wasRecentlyTouched(): Boolean = userHasDraggedMap
+    fun clearUserGesture() { userHasDraggedMap = false }
     private val drawLayer = ImageView(context)
     // Traffic-signal locations are loaded from OpenStreetMap after the map stops moving.
     private val trafficSignalHandler = Handler(Looper.getMainLooper())
@@ -185,10 +186,8 @@ class MapView(context: Context) : FrameLayout(context) {
         MapLibre.getInstance(context.applicationContext)
         nativeView = NativeMapView(context)
         nativeView.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN,
-                android.view.MotionEvent.ACTION_MOVE,
-                android.view.MotionEvent.ACTION_UP -> lastUserGestureAtMillis = System.currentTimeMillis()
+            if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+                userHasDraggedMap = true
             }
             false
         }

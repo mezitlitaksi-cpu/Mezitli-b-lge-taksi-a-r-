@@ -24,6 +24,14 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Sürücü sürümünü derleme öncesi doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'versionCode = 14' app/build.gradle.kts
+          grep -q 'versionName = "2.9.0"' app/build.gradle.kts
+          echo "Sürücü sürümü: V14 / 2.9.0"
+
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
@@ -48,7 +56,7 @@ jobs:
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
         env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64_YENI }}
           SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
@@ -83,7 +91,7 @@ jobs:
           digest = hashlib.sha256(decoded).hexdigest()
           print('Çözülen keystore boyutu:', len(decoded), 'bayt')
           print('Çözülen keystore SHA-256:', digest)
-          expected = '1b4eea8e360e18846eae8737877fb0a30b168db2bb60aa82ddc31da09ed983ee'
+          expected = 'e589f7dfce27d7b788fa74e2fe645ecc2f5b71c0b1e23d98de5159410680ac20'
           if digest != expected:
               print('HATA: GitHub Secret telefondaki doğrulanmış keystore ile aynı değil.')
               sys.exit(1)
@@ -95,9 +103,11 @@ jobs:
           test -s "$KEYSTORE" || { echo "Sürücü keystore dosyası boş"; exit 1; }
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersigo-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$INPUT_APK" 2>&1)"
+          echo "$VERIFY_OUTPUT"
+          grep -qi "d199e7664e23df8d0453bce799efa3ea6e6782e85d9aebba160509e28def714a" <<< "$VERIFY_OUTPUT"
           rm -f "$KEYSTORE"
 
       - name: APK kurulum öncesi imza ve paket kontrolleri
@@ -107,7 +117,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v11.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v14.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
@@ -120,7 +130,7 @@ jobs:
           done
           "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "versionCode='11'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "versionCode='14'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='13'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
@@ -130,4 +140,4 @@ jobs:
           path: dist/*.apk
           retention-days: 30
           if-no-files-found: error
-# Daily earnings archive driver v11 build validation
+# MERSIGO V14 map-drag anchoring build validation

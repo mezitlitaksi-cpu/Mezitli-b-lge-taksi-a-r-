@@ -2147,6 +2147,7 @@ class MainActivity : Activity() {
             val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             if (last != null) {
+                mapView?.clearUserGesture()
                 mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
                 mapView?.controller?.setZoom(17.5)
             } else {
@@ -2293,9 +2294,9 @@ class MainActivity : Activity() {
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
                     val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
                     val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
-                    val shouldMoveCamera = cameraFixIsUsable && (
-                        navigating || !userRecentlyMovedMap
-                    ) && (
+                    // Kullanıcı haritayı sürüklediyse GPS kamerası haritayı tekrar merkeze çekmez.
+                    // Takip, yalnızca "Konumuma git" düğmesine basıldığında yeniden açılır.
+                    val shouldMoveCamera = cameraFixIsUsable && !userRecentlyMovedMap && (
                         previousCameraFix == null ||
                         distanceFromCamera >= (if (navigating) 3f else 12f) ||
                         nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
@@ -3535,7 +3536,8 @@ class MainActivity : Activity() {
         navigationGuidanceBanner?.visibility = if (enabled) View.VISIBLE else View.GONE
         onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
-        rideFocusLocateButton?.visibility = normalVisibility
+        // Harita elle taşındığında sürüş sırasında da yeniden konumlanma düğmesi erişilebilir kalsın.
+        rideFocusLocateButton?.visibility = View.VISIBLE
         firebaseStatus.visibility = normalVisibility
         // Sürüş sırasında da açma tutamacı görünür kalmalı.
         rideFocusDockHeader?.visibility = View.VISIBLE
