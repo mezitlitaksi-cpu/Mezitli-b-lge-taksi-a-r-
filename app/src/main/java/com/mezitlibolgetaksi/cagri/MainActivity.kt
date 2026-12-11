@@ -1491,7 +1491,6 @@ class MainActivity : Activity() {
         }
         try {
             myLocationOverlay?.enableMyLocation()
-            myLocationOverlay?.enableFollowLocation()
             val manager = getSystemService(LOCATION_SERVICE) as LocationManager
             val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
@@ -1570,7 +1569,6 @@ class MainActivity : Activity() {
         if (requestCode == 404) {
             if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
                 myLocationOverlay?.enableMyLocation()
-                myLocationOverlay?.enableFollowLocation()
                 centerOnDriverLocation()
                 if (driverOnline) startDriverLocationUpdates()
                 firebaseStatus.text = "Konum izni verildi. Harita konumunuzu gösteriyor."
@@ -1605,7 +1603,6 @@ class MainActivity : Activity() {
                 if (navigationGuidanceActive) runOnUiThread { checkAndRecalculateOffRoute(location) }
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
-                    myLocationOverlay?.enableFollowLocation()
                     if (activeRideCameraFocused) {
                         // Navigasyonda okun ucu ekranın üstünde kalır; harita sürüş yönüne göre döner.
                         val heading = navigationBearing(location)
@@ -1618,10 +1615,9 @@ class MainActivity : Activity() {
                         myLocationOverlay?.onLocationChanged(displayLocation, null)
                         updateActiveRouteProgress(location)
                     } else {
-                        // Yolculuk başlamadan harita kuzey-yukarı görünümünde kalır.
+                        // Yolculuk başlamadan harita kuzey-yukarı görünümünde kalır; GPS oku koordinatına bağlıdır.
                         mapView?.setMapOrientation(0f)
                     }
-                    mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
                 val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
@@ -2711,7 +2707,6 @@ class MainActivity : Activity() {
         if (status == "accepted" && !activePickupCameraFocused) {
             activePickupCameraFocused = true
             mapView?.controller?.setZoom(18.5)
-            myLocationOverlay?.enableFollowLocation()
             lastDriverLocation?.let { current ->
                 mapView?.controller?.animateTo(GeoPoint(current.latitude, current.longitude))
             }
@@ -2721,7 +2716,6 @@ class MainActivity : Activity() {
             mapView?.controller?.setZoom(18.5)
             lastDriverLocation?.let { current ->
                 mapView?.controller?.animateTo(GeoPoint(current.latitude, current.longitude))
-                myLocationOverlay?.enableFollowLocation()
             }
         }
         if (lat != null && lon != null) {
