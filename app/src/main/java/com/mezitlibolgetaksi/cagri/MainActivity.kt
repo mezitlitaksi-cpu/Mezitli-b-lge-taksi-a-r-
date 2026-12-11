@@ -21,6 +21,10 @@ import android.os.Bundle
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.Manifest
 import android.content.Intent
@@ -89,6 +93,20 @@ class MainActivity : Activity() {
     private var myLocationOverlay: MyLocationNewOverlay? = null
     private var locationManager: LocationManager? = null
     private var locationListener: LocationListener? = null
+    private var compassSensorManager: SensorManager? = null
+    private var compassHeading: Float? = null
+    private val compassListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
+            val rotation = FloatArray(9)
+            val orientation = FloatArray(3)
+            SensorManager.getRotationMatrixFromVector(rotation, event.values)
+            SensorManager.getOrientation(rotation, orientation)
+            compassHeading = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+            runOnUiThread { refreshCompassArrow() }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private lateinit var ridesContainer: LinearLayout
@@ -1592,6 +1610,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshCompassArrow() {
+        val current = lastDriverLocation ?: return
+        val heading = compassHeading ?: return
+        myLocationOverlay?.onLocationChanged(Location(current).apply { bearing = heading }, null)
+        mapView?.setMapOrientation(0f)
+        mapView?.invalidate()
+    }
+
+    private fun startCompassUpdates() {
+        val manager = getSystemService(SENSOR_SERVICE) as? SensorManager ?: return
+        compassSensorManager = manager
+        manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let {
+            manager.registerListener(compassListener, it, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+
+    private fun stopCompassUpdates() {
+        compassSensorManager?.unregisterListener(compassListener)
+        compassSensorManager = null
+    }
+
     private fun startDriverLocationUpdates() {
         if (!hasLocationPermission() || locationListener != null) return
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -1605,21 +1644,12 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
-                    if (activeRideCameraFocused) {
-                        // Navigasyonda okun ucu ekranın üstünde kalır; harita sürüş yönüne göre döner.
-                        val heading = navigationBearing(location)
-                        val displayLocation = Location(location)
-                        if (heading != null) {
-                            displayLocation.bearing = heading
-                            mapView?.setMapOrientation(-heading)
-                        }
-                        // Harita oku ve kamera aynı GPS örneğini kullansın.
-                        myLocationOverlay?.onLocationChanged(displayLocation, null)
-                        updateActiveRouteProgress(location)
-                    } else {
-                        // Yolculuk başlamadan harita kuzey-yukarı görünümünde kalır.
-                        mapView?.setMapOrientation(0f)
-                    }
+                    // Harita kuzey-yukarı sabit kalır; mavi ok pusulaya göre döner.
+                    val displayLocation = Location(location)
+                    displayLocation.bearing = compassHeading ?: navigationBearing(location) ?: location.bearing
+                    myLocationOverlay?.onLocationChanged(displayLocation, null)
+                    mapView?.setMapOrientation(0f)
+                    if (activeRideCameraFocused) updateActiveRouteProgress(location)
                     mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
@@ -3658,6 +3688,7 @@ class MainActivity : Activity() {
         super.onResume()
         startFloatingBubbleService()
         mapView?.onResume()
+        startCompassUpdates()
         if (hasLocationPermission()) {
             myLocationOverlay?.enableMyLocation()
             if (driverOnline) startDriverLocationUpdates()
@@ -3666,6 +3697,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         // Çevrimiçi sürücü arka plana geçtiğinde canlı konum ve çağrı dinleyicisi çalışmaya devam etsin.
+        stopCompassUpdates()
         mapView?.onPause()
         super.onPause()
     }
