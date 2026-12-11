@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main, mersigo-location-cost-phase1, fix/mersigo-driver-v11-panel-dec11 ]
+    branches: [ main, mersigo-location-cost-phase1, fix/mersigo-driver-v11-panel-dec11, fix/mersigo-driver-v11-real-logo-dec11 ]
   workflow_dispatch:
 
 jobs:
@@ -59,7 +59,7 @@ jobs:
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
           "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
           rm -f "$KEYSTORE"
@@ -84,7 +84,7 @@ jobs:
           done
           "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "versionCode='13'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v11.apk | grep -q "versionCode='14'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='13'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
