@@ -61,7 +61,10 @@ jobs:
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
           "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$INPUT_APK" 2>&1)"
+          echo "$VERIFY_OUTPUT"
+          EXPECTED_CERT_SHA256="d199e7664e23df8d0453bce799efa3ea6e6782e85d9aebba160509e28def714a"
+          grep -qi "$EXPECTED_CERT_SHA256" <<< "$VERIFY_OUTPUT" || { echo "HATA: APK imzası gönderdiğin V11 sertifikasıyla eşleşmiyor; APK yayımlanmayacak."; exit 1; }
           rm -f "$KEYSTORE"
 
       - name: APK kurulum öncesi imza ve paket kontrolleri
