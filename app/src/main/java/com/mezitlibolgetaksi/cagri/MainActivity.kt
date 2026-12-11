@@ -152,6 +152,7 @@ class MainActivity : Activity() {
     private var lastRouteRecalculationMillis = 0L
     private var activeNavigationTarget: GeoPoint? = null
     private var activeRideCameraFocused = false
+    private var activePickupCameraFocused = false
     // Avoid starting a new OSRM request for every GPS snapshot.
     // During an active trip, redraw when the destination or ride phase changes.
     private var lastActiveRouteKey: String? = null
@@ -2667,6 +2668,7 @@ class MainActivity : Activity() {
         val status = snapshot.getString("status") ?: return
         navigationGuidanceActive = status == "accepted" || status == "inProgress"
         if (status != "inProgress") activeRideCameraFocused = false
+        if (status != "accepted") activePickupCameraFocused = false
         setRideFocusMode(status == "inProgress")
         rideDestinationPanel?.visibility = if (status == "inProgress") View.VISIBLE else View.GONE
         if (status == "completed" || status == "cancelled") {
@@ -2735,12 +2737,22 @@ class MainActivity : Activity() {
         } else {
             "Son varış adresi"
         }
+        // Çağrı kabul edilince alış noktası görünür kalacak yakın ölçeğe geç;
+        // GPS güncellemeleri mavi oku ekran merkezinde tutmaya devam eder.
+        if (status == "accepted" && !activePickupCameraFocused) {
+            activePickupCameraFocused = true
+            mapView?.controller?.setZoom(18.5)
+            myLocationOverlay?.enableFollowLocation()
+            lastDriverLocation?.let { current ->
+                mapView?.controller?.animateTo(GeoPoint(current.latitude, current.longitude))
+            }
+        }
         if (status == "inProgress" && !activeRideCameraFocused) {
             activeRideCameraFocused = true
             mapView?.controller?.setZoom(18.5)
+            myLocationOverlay?.enableFollowLocation()
             lastDriverLocation?.let { current ->
                 mapView?.controller?.animateTo(GeoPoint(current.latitude, current.longitude))
-                myLocationOverlay?.enableFollowLocation()
             }
         }
         if (lat != null && lon != null) {
