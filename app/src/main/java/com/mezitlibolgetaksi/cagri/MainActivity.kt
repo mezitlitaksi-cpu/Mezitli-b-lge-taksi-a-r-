@@ -145,6 +145,11 @@ class MainActivity : Activity() {
     private var lastRatingPromptRideId: String? = null
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
     private var locallyArrivalReadyRideId: String? = null
+    // Alış koordinatları aktif yolculuk anlık görüntüsünden bellekte tutulur;
+    // her GPS örneğinde Firestore'dan tekrar okunmaz.
+    private var cachedPickupRideId: String? = null
+    private var cachedPickupLatitude: Double? = null
+    private var cachedPickupLongitude: Double? = null
     private var lastCustomerCancellationNotifiedId: String? = null
     private var incomingRideRingtone: Ringtone? = null
     private var incomingRideAudioTrack: AudioTrack? = null
@@ -3408,20 +3413,16 @@ class MainActivity : Activity() {
     // Sürücü alış noktasına 100 metre yaklaştığında "ULAŞTI" aşamasını görünür yap.
     // Bu işaret yerel tutulur; Firestore kuralları sürücünün bu ek alanı yazmasına izin vermez.
     private fun checkPickupArrivalProximity(rideId: String, location: Location) {
-        if (locallyArrivalReadyRideId == rideId) return
-        val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
-        rideRef.get().addOnSuccessListener { snapshot ->
-            if (!snapshot.exists() || snapshot.getString("status") != "accepted") return@addOnSuccessListener
-            val pickup = snapshot.get("pickup") as? Map<*, *> ?: return@addOnSuccessListener
-            val pickupLat = (pickup["latitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
-            val pickupLon = (pickup["longitude"] as? Number)?.toDouble() ?: return@addOnSuccessListener
-            val distance = FloatArray(1)
-            Location.distanceBetween(location.latitude, location.longitude, pickupLat, pickupLon, distance)
-            if (distance[0] <= 100f && locallyArrivalReadyRideId != rideId) {
-                // 100 metre esigine girince ULAŞTI adimini kullanici kaydirmadan otomatik tamamla.
-                locallyArrivalReadyRideId = rideId
-                markDriverArrived(rideRef, pickupLat, pickupLon, location)
-            }
+        if (locallyArrivalReadyRideId == rideId || cachedPickupRideId != rideId) return
+        val pickupLat = cachedPickupLatitude ?: return
+        val pickupLon = cachedPickupLongitude ?: return
+        val distance = FloatArray(1)
+        Location.distanceBetween(location.latitude, location.longitude, pickupLat, pickupLon, distance)
+        if (distance[0] <= 100f && locallyArrivalReadyRideId != rideId) {
+            // GPS konumu 100 metreye girer girmez gecikmesiz varış bildirimi yap.
+            locallyArrivalReadyRideId = rideId
+            val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+            markDriverArrived(rideRef, pickupLat, pickupLon, location)
         }
     }
 
@@ -3570,6 +3571,17 @@ class MainActivity : Activity() {
         rideRef: com.google.firebase.firestore.DocumentReference
     ) {
         val status = snapshot.getString("status") ?: return
+        if (status == "accepted") {
+            val pickup = snapshot.get("pickup") as? Map<*, *>
+            cachedPickupRideId = rideRef.id
+            cachedPickupLatitude = (pickup?.get("latitude") as? Number)?.toDouble()
+            cachedPickupLongitude = (pickup?.get("longitude") as? Number)?.toDouble()
+            lastDriverLocation?.let { checkPickupArrivalProximity(rideRef.id, it) }
+        } else if (cachedPickupRideId == rideRef.id) {
+            cachedPickupRideId = null
+            cachedPickupLatitude = null
+            cachedPickupLongitude = null
+        }
         val enteredInProgress = status == "inProgress" && lastRenderedRideStatus != "inProgress"
         lastRenderedRideStatus = status
         if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
