@@ -3046,9 +3046,17 @@ class MainActivity : Activity() {
         rideFocusDockScroll?.let { scroll ->
             val params = scroll.layoutParams as? FrameLayout.LayoutParams
             if (params != null) {
-                params.height = dp(if (enabled) 210 else 270)
+                params.height = dp(if (enabled) 300 else 270)
                 params.bottomMargin = if (enabled) 0 else dp(84)
                 scroll.layoutParams = params
+                if (enabled) {
+                    // Aktif yolculukta işlem düğmeleri panelin alt kısmında kalmasın.
+                    // Panel kaydırılabilir; açıldığında sonlandırma/iptal alanına odaklanır.
+                    scroll.post {
+                        val content = scroll.getChildAt(0)
+                        if (content != null) scroll.smoothScrollTo(0, content.height)
+                    }
+                }
             }
         }
     }
