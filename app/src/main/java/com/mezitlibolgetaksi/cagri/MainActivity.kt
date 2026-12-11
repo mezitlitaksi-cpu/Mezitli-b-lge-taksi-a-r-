@@ -739,9 +739,8 @@ class MainActivity : Activity() {
             contentDescription = "Konumuma git"
         }
         rideFocusLocateButton = locate
-        root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
-            setMargins(0, 0, dp(16), dp(390))
-        })
+        // Konum düğmesi aşağıdaki panel/harita katmanlarından etkilenmemesi için
+        // ekranın en üst katmanına, tüm diğer görünümler eklendikten sonra taşınır.
 
         // Google Haritalar logosu, mesaj düğmesinin hemen altında gösterilir.
         googleMapsButton = ImageView(this).apply {
@@ -1041,6 +1040,20 @@ class MainActivity : Activity() {
         }
         rideFocusBottomBar = driverBottomBar
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
+        // Konum düğmesini bağımsız, şeffaf ve en üst katmana al.
+        // Böylece yolculuk kartı/panel yeniden çizilse bile harita konum düğmesini örtemez.
+        root.removeView(locate)
+        val locateOverlay = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            isClickable = false
+            isFocusable = false
+            elevation = dp(50).toFloat()
+        }
+        locateOverlay.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.BOTTOM).apply {
+            setMargins(0, 0, dp(16), dp(390))
+        })
+        root.addView(locateOverlay, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
