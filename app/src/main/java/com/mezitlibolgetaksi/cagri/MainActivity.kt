@@ -86,6 +86,7 @@ class MainActivity : Activity() {
     private var mapView: MapView? = null
     private var liveCompassView: LiveCompassView? = null
     private val compassSensorManager by lazy { getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager }
+    private var driverCompassAzimuth = 0f
     private val compassSensorListener = object : SensorEventListener {
         private val rotationMatrix = FloatArray(9)
         private val orientation = FloatArray(3)
@@ -93,8 +94,10 @@ class MainActivity : Activity() {
             if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
             SensorManager.getOrientation(rotationMatrix, orientation)
-            val azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
+            val azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() % 360f) + 360f) % 360f
+            driverCompassAzimuth = azimuth
             liveCompassView?.setAzimuth(azimuth)
+            mapView?.postInvalidate()
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
@@ -365,7 +368,11 @@ class MainActivity : Activity() {
                 map.projection.toPixels(geoPoint, screenPoint)
                 val left = screenPoint.x - arrow.width / 2f
                 val top = screenPoint.y - arrow.height / 2f
+                // Harita kuzey-yukarı kalır; yalnızca mavi sürücü oku telefonun pusula yönüne döner.
+                canvas.save()
+                canvas.rotate(driverCompassAzimuth, screenPoint.x.toFloat(), screenPoint.y.toFloat())
                 canvas.drawBitmap(arrow, left, top, arrowPaint)
+                canvas.restore()
             }
         })
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
@@ -3568,8 +3575,42 @@ class MainActivity : Activity() {
             cachedPickupLatitude = null
             cachedPickupLongitude = null
         }
+        val enteredAccepted = status == "accepted" && lastRenderedRideStatus != "accepted"
         val enteredInProgress = status == "inProgress" && lastRenderedRideStatus != "inProgress"
         lastRenderedRideStatus = status
+        if (enteredAccepted) {
+            val driverFix = lastDriverLocation ?: lastDriverCameraLocation
+            val pickupLat = cachedPickupLatitude
+            val pickupLon = cachedPickupLongitude
+            if (driverFix != null && pickupLat != null && pickupLon != null &&
+                driverFix.latitude in -90.0..90.0 && driverFix.longitude in -180.0..180.0 &&
+                pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0
+            ) {
+                val distanceResults = FloatArray(2)
+                Location.distanceBetween(
+                    driverFix.latitude, driverFix.longitude, pickupLat, pickupLon, distanceResults
+                )
+                val cameraZoom = when {
+                    distanceResults[0] <= 150f -> 17.5
+                    distanceResults[0] <= 350f -> 16.5
+                    distanceResults[0] <= 800f -> 15.5
+                    distanceResults[0] <= 1800f -> 14.5
+                    else -> 13.5
+                }
+                val center = GeoPoint(
+                    (driverFix.latitude + pickupLat) / 2.0,
+                    (driverFix.longitude + pickupLon) / 2.0
+                )
+                lastDriverCameraLocation = Location(driverFix)
+                lastDriverCameraMoveAtMillis = System.currentTimeMillis()
+                mapView?.post {
+                    mapView?.setMapOrientation(0f)
+                    mapView?.controller?.animateTo(center)
+                    mapView?.controller?.setZoom(cameraZoom)
+                    mapView?.invalidate()
+                }
+            }
+        }
         if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
         if (enteredInProgress) {
             setRideActionPanelExpanded(false)
@@ -3577,9 +3618,13 @@ class MainActivity : Activity() {
             val startFix = lastDriverLocation ?: lastDriverCameraLocation
             if (startFix != null && startFix.latitude in -90.0..90.0 && startFix.longitude in -180.0..180.0) {
                 val startPoint = GeoPoint(startFix.latitude, startFix.longitude)
+                lastDriverCameraLocation = Location(startFix)
+                lastDriverCameraMoveAtMillis = System.currentTimeMillis()
                 mapView?.post {
+                    mapView?.setMapOrientation(0f)
                     mapView?.controller?.animateTo(startPoint)
                     mapView?.controller?.setZoom(18.5)
+                    mapView?.invalidate()
                 }
             }
         }
