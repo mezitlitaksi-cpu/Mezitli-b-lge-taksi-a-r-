@@ -59,7 +59,7 @@ jobs:
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersigo-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
           VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$INPUT_APK" 2>&1)"
           echo "$VERIFY_OUTPUT"
