@@ -3536,12 +3536,25 @@ class MainActivity : Activity() {
         navigationGuidanceBanner?.visibility = if (enabled) View.VISIBLE else View.GONE
         onlineButton.visibility = if (enabled) View.GONE else View.VISIBLE
         if (enabled) incomingRideFlashView?.visibility = View.GONE
-        // Yolculuk modunda konum düğmesini görünür ve diğer harita katmanlarının üstünde tut.
-        rideFocusLocateButton?.apply {
-            visibility = View.VISIBLE
-            elevation = dp(20).toFloat()
-            bringToFront()
-            invalidate()
+        // Yolculuk modunda konum düğmesini her zaman harita ve panel katmanlarının üstünde tut.
+        rideFocusLocateButton?.let { locate ->
+            locate.visibility = View.VISIBLE
+            locate.isEnabled = true
+            locate.elevation = dp(50).toFloat()
+            locate.bringToFront()
+            // Panel/harita yeniden çizildiğinde çocuk sırası tekrar değişebildiğinden
+            // konum düğmesini ana kapsayıcıya karşı da öne al.
+            locate.post {
+                locate.visibility = View.VISIBLE
+                locate.elevation = dp(50).toFloat()
+                locate.bringToFront()
+                (locate.parent as? android.view.ViewGroup)?.apply {
+                    bringChildToFront(locate)
+                    requestLayout()
+                    invalidate()
+                }
+            }
+            locate.invalidate()
         }
         firebaseStatus.visibility = normalVisibility
         // Sürüş sırasında da açma tutamacı görünür kalmalı.
