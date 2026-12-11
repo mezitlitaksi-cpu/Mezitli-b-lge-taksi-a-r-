@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main, fix/mersigo-v13-pickup-camera-dec11 ]
+    branches: [ main, fix/mersigo-v13-pickup-camera-dec11, fix/mersigo-v14-map-arrow ]
   workflow_dispatch:
 
 jobs:
@@ -28,9 +28,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 13' app/build.gradle.kts
-          grep -q 'versionName = "2.9"' app/build.gradle.kts
-          echo "Sürücü sürümü: V13 / 2.9"
+          grep -q 'versionCode = 14' app/build.gradle.kts
+          grep -q 'versionName = "3.0"' app/build.gradle.kts
+          echo "Sürücü sürümü: V14 / 3.0"
 
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
@@ -79,7 +79,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v13.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v14.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
