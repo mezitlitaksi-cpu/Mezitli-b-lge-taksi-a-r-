@@ -46,10 +46,8 @@ jobs:
           test -n "$KS_PASS" || { echo "YOLCU: Şifre eksik"; exit 1; }
 
           KEYSTORE="$RUNNER_TEMP/yolcu.jks"
-          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE" || {
-            echo "YOLCU: Base64 çözme başarısız"; exit 1;
-          }
-          test -s "$KEYSTORE" || { echo "YOLCU: Keystore boş"; exit 1; }
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           INPUT="customer/build/outputs/apk/debug/customer-debug.apk"
@@ -69,21 +67,31 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$INPUT"
           rm -f "$KEYSTORE"
 
-      - name: Sürücü anahtarını kontrol et ve imzala
+      - name: Sürücü anahtarını doğrula ve imzala
         shell: bash
         env:
           KS_B64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+
           test -n "$KS_B64" || { echo "SURUCU: Base64 secret eksik"; exit 1; }
           test -n "$KS_PASS" || { echo "SURUCU: Şifre eksik"; exit 1; }
 
           KEYSTORE="$RUNNER_TEMP/surucu.jks"
-          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE" || {
-            echo "SURUCU: Base64 çözme başarısız"; exit 1;
-          }
-          test -s "$KEYSTORE" || { echo "SURUCU: Keystore boş"; exit 1; }
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+
+          EXPECTED_SHA256="c01587398fb900fc612171dc98316a317ed8631ee122ce5be23216d15699d992"
+          ACTUAL_SHA256="$(sha256sum "$KEYSTORE" | awk '{print $1}')"
+
+          echo "Sürücü Base64 karakter sayısı: ${#KS_B64}"
+          echo "Çözülen keystore boyutu: $(wc -c < "$KEYSTORE") bayt"
+          echo "Çözülen keystore SHA-256: $ACTUAL_SHA256"
+
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "HATA: Sürücü keystore SHA-256 eşleşmiyor."
+            exit 1
+          fi
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           INPUT="app/build/outputs/apk/debug/app-debug.apk"
@@ -93,7 +101,7 @@ jobs:
             --ks "$KEYSTORE" \
             --ks-pass env:KS_PASS \
             --key-pass env:KS_PASS \
-            --ks-key-alias mersintaksi-surucu \
+            --ks-key-alias mersigo-surucu \
             --out "$OUTPUT" "$INPUT"
 
           mv "$OUTPUT" "$INPUT"
