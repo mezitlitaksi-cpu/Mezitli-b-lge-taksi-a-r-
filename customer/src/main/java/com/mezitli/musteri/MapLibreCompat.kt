@@ -182,8 +182,8 @@ class MapView(context: Context) : FrameLayout(context) {
             map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(36.745, 34.535)).zoom(16.5).build()
-                // Yolcu haritası: parmakla kaydırma ve iki parmakla yakınlaştırma açık;
-                // döndürme ve eğme hareketleri kapalı, kuzey-yukarı görünüm korunur.
+                // Yolculuk dışında harita kuzey-yukarı sabit kalır; aktif yolculukta
+                // MainActivity döndürme hareketini açar.
                 map.uiSettings.isScrollGesturesEnabled = true
                 map.uiSettings.isZoomGesturesEnabled = true
                 map.uiSettings.isRotateGesturesEnabled = false
@@ -195,6 +195,9 @@ class MapView(context: Context) : FrameLayout(context) {
                 invalidate()
             }
         }
+    }
+    fun setRotateGesturesEnabled(enabled: Boolean) {
+        nativeMap?.uiSettings?.isRotateGesturesEnabled = enabled
     }
     fun setMultiTouchControls(enabled: Boolean) {}
     fun setBuiltInZoomControls(enabled: Boolean) {}
@@ -229,6 +232,7 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
         private set
     private var marker: Marker? = null
     private var arrow: Bitmap? = null
+    private var personIcon: Bitmap? = null
     private var lastLocation: Location? = null
     private var lastBearing = 0f
     private var listener: LocationListener? = null
@@ -236,6 +240,10 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
     private var retryRunnable: Runnable? = null
 
     fun setDirectionArrow(normal: Bitmap, bearing: Bitmap) { arrow = normal }
+    fun setPersonIcon(bitmap: Bitmap) {
+        personIcon = bitmap
+        lastLocation?.let { updateLocationMarker(it) }
+    }
     fun enableFollowLocation() { myLocation?.let { map.controller.animateTo(it) } }
 
     private fun updateLocationMarker(location: Location) {
@@ -248,9 +256,12 @@ class MyLocationNewOverlay(provider: GpsMyLocationProvider, private val map: Map
         }
         lastLocation = Location(location)
         myLocation = GeoPoint(location.latitude, location.longitude)
-        val source = arrow ?: return
-        val matrix = android.graphics.Matrix().apply { postRotate(lastBearing) }
-        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        val person = personIcon
+        val source = person ?: arrow ?: return
+        val rotated = if (person != null) source else {
+            val matrix = android.graphics.Matrix().apply { postRotate(lastBearing) }
+            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        }
         marker?.let { map.overlays.remove(it) }
         marker = Marker(map).apply {
             title = "Mevcut konum ve yön"
