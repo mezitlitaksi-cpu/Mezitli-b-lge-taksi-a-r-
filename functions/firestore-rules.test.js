@@ -25,6 +25,10 @@ test.before(async () => {
   });
 });
 
+test.beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
 test.after(async () => {
   await testEnv.cleanup();
 });
