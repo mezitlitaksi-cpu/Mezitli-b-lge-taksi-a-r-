@@ -3839,6 +3839,8 @@ class MainActivity : Activity() {
         completedRidesSummaryListener?.remove()
         pendingRidesListener?.remove()
         activeRideListener?.remove()
+        paymentMethodChangeListener?.remove()
+        finalFareProposalListener?.remove()
         mapView?.onDetach()
         super.onDestroy()
     }
