@@ -1,0 +1,57 @@
+name: V11 Ok Düzeltmesi - Derleme Kontrolü
+
+on:
+  push:
+    branches:
+      - fix/mersigo-v11-route-locked-arrow-dec12
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/v11-arrow-compile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-driver:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Kaynak kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Yalnızca sürücü uygulamasını derle
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Paket ve sürüm kontrolü
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$AAPT" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'" /tmp/apk-badging.txt
+          grep -q "versionCode='13'" /tmp/apk-badging.txt
+          sha256sum "$APK"
+
+      - name: Derleme APK'sını yükle (kurulum için değil)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MERSIGO-V11-OK-DUZELTMESI-UNSIGNED-DEBUG
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
