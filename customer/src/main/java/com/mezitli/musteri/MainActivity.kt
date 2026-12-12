@@ -101,6 +101,8 @@ class MainActivity : Activity() {
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var finalFareProposalListener: ListenerRegistration? = null
+    private var paymentMethodChangeListener: ListenerRegistration? = null
+    private var lastShownPaymentMethodChangeId: String? = null
     private var lastShownFinalFareProposalId: String? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
@@ -1835,6 +1837,7 @@ class MainActivity : Activity() {
             .addOnSuccessListener {
                 currentRideId = rideRef.id
                 listenForFinalFareProposal(rideRef.id)
+                listenForPassengerPaymentMethodChange(rideRef.id)
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 rideListener?.remove()
                 rideListener = rideRef.addSnapshotListener { snapshot, error ->
@@ -1947,6 +1950,44 @@ class MainActivity : Activity() {
                             .addOnFailureListener { e ->
                                 Toast.makeText(this, "Onay gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                                 lastShownFinalFareProposalId = null
+                            }
+                    }
+                    .show()
+            }
+    }
+
+    private fun listenForPassengerPaymentMethodChange(rideId: String) {
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = FirebaseFirestore.getInstance()
+            .collection("ridePaymentMethodChanges").document(rideId)
+            .addSnapshotListener { change, error ->
+                if (error != null || change == null || !change.exists()) return@addSnapshotListener
+                if (change.getString("status") != "pending" ||
+                    lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
+                lastShownPaymentMethodChangeId = change.id
+                val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
+                val to = if (change.getString("toMethod") == "card") "Kart" else "Nakit"
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Ödeme yöntemi değişikliği")
+                    .setMessage("Sürücü ödeme yöntemini $from yerine $to yapmak istiyor. Onaylıyor musun?")
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Yanıt gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .setPositiveButton("ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                Toast.makeText(this, "Ödeme yöntemi değişikliği onaylandı.", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Onay gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownPaymentMethodChangeId = null
                             }
                     }
                     .show()
