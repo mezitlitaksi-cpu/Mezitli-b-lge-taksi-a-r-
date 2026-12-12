@@ -141,11 +141,18 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
             || (
-              request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt"])
-              && request.resource.data.status in [
-                "accepted", "arrived", "inProgress"
-              ]
+              resource.data.status == "accepted"
+              && request.resource.data.status == "arrived"
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["status", "driverArrivedAt"])
+              && request.resource.data.driverArrivedAt is timestamp
+            )
+            || (
+              resource.data.status == "arrived"
+              && request.resource.data.status == "inProgress"
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["status", "startedAt"])
+              && request.resource.data.startedAt is timestamp
             )
             || (
               resource.data.status == "inProgress"
