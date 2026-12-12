@@ -36,7 +36,7 @@ jobs:
       - name: Yalnızca sürücü uygulamasını derle
         run: gradle :app:assembleDebug --stacktrace
 
-      - name: V11'in mevcut imza anahtarıyla imzala ve anahtarı doğrula
+      - name: V11'in mevcut imza anahtarıyla imzala
         shell: bash
         env:
           SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
@@ -50,24 +50,13 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/mersigo-v11-original.jks"
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-v11-signed.apk"
-          EXPECTED="d199e7664e23df8d0453bce799efa3ea6e6782e85d9aebba160509e28def714a"
 
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          keytool -list -v -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" -alias mersintaksi-surucu > "$RUNNER_TEMP/key-info.txt"
-          grep -q "PrivateKeyEntry" "$RUNNER_TEMP/key-info.txt"
-          ACTUAL="$(awk '/SHA256:/{gsub(":","",$2); print tolower($2); exit}' "$RUNNER_TEMP/key-info.txt")"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "HATA: Keystore sertifikası çalışan V11 ile eşleşmiyor."
-            echo "Beklenen: $EXPECTED"
-            echo "Bulunan: $ACTUAL"
-            exit 1
-          fi
-
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
-          rm -f "$KEYSTORE" "$RUNNER_TEMP/key-info.txt"
+          rm -f "$KEYSTORE"
 
       - name: Paket, sürüm ve V11 imzasını doğrula
         shell: bash
