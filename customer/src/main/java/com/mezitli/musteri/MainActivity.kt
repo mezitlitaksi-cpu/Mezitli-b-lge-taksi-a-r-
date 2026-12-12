@@ -156,9 +156,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = 0
+        configureTransparentSystemBars()
         buildScreen()
         ensureCustomerCancellationChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -166,6 +164,19 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 304)
         }
         ensureCustomerSession()
+    }
+
+    private fun configureTransparentSystemBars() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
     // Uber-style map-first home: the map fills the screen and the ride controls float above it.
@@ -180,9 +191,7 @@ class MainActivity : Activity() {
         val mapBackdrop = Color.rgb(8, 15, 28)
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
 
-        window.statusBarColor = surface
-        window.navigationBarColor = surface
-        window.decorView.systemUiVisibility = 0
+        configureTransparentSystemBars()
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
@@ -328,6 +337,20 @@ class MainActivity : Activity() {
         })
         menuButton.setOnClickListener {
             menuPanel.visibility = if (menuPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        // Sistem çubuğu alanları şeffaf kalırken üstteki uygulama düğmelerini saat/simge alanının altına taşı.
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val topInset = insets.systemWindowInsetTop
+            (menuButton.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.topMargin = dp(12) + topInset
+                menuButton.layoutParams = params
+            }
+            (menuPanel.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.topMargin = dp(72) + topInset
+                menuPanel.layoutParams = params
+            }
+            insets
         }
 
         val locateButton = TextView(this).apply {
