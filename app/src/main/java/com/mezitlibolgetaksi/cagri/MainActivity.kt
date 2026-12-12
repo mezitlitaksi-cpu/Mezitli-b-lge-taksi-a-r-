@@ -78,6 +78,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
@@ -2993,13 +2994,21 @@ class MainActivity : Activity() {
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
                 addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else ""
+                val finalFareInput = EditText(this@MainActivity).apply {
+                    hint = "Kesin yolculuk ücreti (TL)"
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    setText(fareText.replace(".", "").replace(",", "").replace(" ₺", ""))
+                    textSize = 22f
+                    gravity = Gravity.CENTER
+                }
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = arkaPlan(Color.WHITE, 26)
                     setPadding(dp(22), dp(22), dp(22), dp(18))
+                    addView(finalFareInput, LinearLayout.LayoutParams(MATCH, dp(58)))
                     addView(TextView(this@MainActivity).apply {
                         text = "YOLCULUK SONLANDIRILDI"
                         textSize = 15f
@@ -3045,15 +3054,21 @@ class MainActivity : Activity() {
                 val confirmationDialog = AlertDialog.Builder(this@MainActivity)
                     .setView(confirmationContent)
                     .setNegativeButton("VAZGEÇ", null)
-                    .setPositiveButton("✓  ONAYLA") { _, _ ->
-                        firebaseStatus.text = "Yolculuk sonlandırılıyor..."
-                        rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
-                        ).addOnSuccessListener {
-                            firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: $fareText"
-                        }.addOnFailureListener { error ->
-                            firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
+                    .setPositiveButton("✓  ÜCRETİ YOLCUYA GÖNDER") { _, _ ->
+                        val finalFare = finalFareInput.text.toString().toIntOrNull()
+                        if (finalFare == null || finalFare <= 0) {
+                            firebaseStatus.text = "Geçerli bir kesin ücret girin."
+                            return@setPositiveButton
                         }
+                        firebaseStatus.text = "Kesin ücret yolcu onayına gönderiliyor..."
+                        FirebaseFunctions.getInstance().getHttpsCallable("proposeRideFinalFare")
+                            .call(mapOf("rideId" to rideRef.id, "finalFare" to finalFare))
+                            .addOnSuccessListener {
+                                firebaseStatus.text = "Ücret yolcuya gönderildi. Yolcu onayı bekleniyor."
+                            }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Ücret gönderilemedi: ${error.localizedMessage}"
+                            }
                     }
                     .create()
                 confirmationDialog.setOnShowListener {
