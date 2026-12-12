@@ -70,6 +70,9 @@ function passengerRideWrite() {
 
 async function seedActiveRide() {
   await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "drivers", "driver-1"), {
+      approvalStatus: "approved"
+    });
     await setDoc(doc(context.firestore(), "rideRequests", "ride-active-1"), {
       customerId: "passenger-1",
       driverId: "driver-1",
@@ -81,6 +84,9 @@ async function seedActiveRide() {
 
 test("driver cannot skip the arrived step and start directly from accepted", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "drivers", "driver-1"), {
+      approvalStatus: "approved"
+    });
     await setDoc(doc(context.firestore(), "rideRequests", "ride-transition-1"), {
       customerId: "passenger-1",
       driverId: "driver-1",
@@ -97,6 +103,9 @@ test("driver cannot skip the arrived step and start directly from accepted", asy
 
 test("assigned driver may move accepted ride to arrived", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "drivers", "driver-1"), {
+      approvalStatus: "approved"
+    });
     await setDoc(doc(context.firestore(), "rideRequests", "ride-transition-2"), {
       customerId: "passenger-1",
       driverId: "driver-1",
