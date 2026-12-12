@@ -49,12 +49,13 @@ function calculateRidePaymentPreview(input) {
 
   const commissionKurus = Math.round(fareKurus * commissionRate);
   const vatKurus = Math.round(commissionKurus * vatRate);
-  const driverEarningKurus = fareKurus - commissionKurus;
+  const driverEarningKurus = fareKurus - commissionKurus - vatKurus;
   const passengerPayableKurus = fareKurus - promotionKurus;
 
   // Positive cashNetDueFromDriver means the driver owes MERSİGO.
   // Negative means MERSİGO owes the driver the remaining promotion support.
-  const cashNetDueFromDriverKurus = commissionKurus - promotionKurus;
+  const totalServiceFeeKurus = commissionKurus + vatKurus;
+  const cashNetDueFromDriverKurus = totalServiceFeeKurus - promotionKurus;
 
   return Object.freeze({
     currency: DEFAULTS.currency,
@@ -79,7 +80,7 @@ function calculateRidePaymentPreview(input) {
     // commission receivable are offset only in this preview, not transferred.
     cashCollectedByDriver: paymentMethod === "cash" ? fromKurus(passengerPayableKurus) : 0,
     promotionReimbursementDueToDriver: paymentMethod === "cash" ? fromKurus(promotionKurus) : 0,
-    commissionReceivableFromDriver: paymentMethod === "cash" ? fromKurus(commissionKurus) : 0,
+    commissionReceivableFromDriver: paymentMethod === "cash" ? fromKurus(commissionKurus + vatKurus) : 0,
     cashNetDueFromDriver: paymentMethod === "cash" ? fromKurus(cashNetDueFromDriverKurus) : 0,
     cashNetSettlementMeaning: "positive_driver_owes_mersigo_negative_mersigo_owes_driver",
     vatTreatment: "separate_platform_service_invoice_pending_tax_review"
