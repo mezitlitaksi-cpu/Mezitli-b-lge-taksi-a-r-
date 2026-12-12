@@ -225,7 +225,7 @@ exports.getDailyDriverPaymentSummary = onCall(async (request) => {
   const driverId = request.data?.driverId;
   const date = request.data?.date;
   if (typeof driverId !== "string" || !driverId.trim() ||
-      typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new HttpsError("invalid-argument", "driverId and date (YYYY-MM-DD) are required.");
   }
   const start = new Date(date + "T00:00:00.000Z");
