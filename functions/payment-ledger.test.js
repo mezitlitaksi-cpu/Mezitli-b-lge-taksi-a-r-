@@ -32,7 +32,7 @@ test("creates cash payment record from confirmed final fare, not estimate", () =
   assert.equal(record.commissionVatAmount, 9);
   assert.equal(record.platformFeeInvoiceTotal, 54);
   assert.equal(record.driverEarning, 246);
-  assert.equal(record.paymentStatus, "collected_by_driver");
+  assert.equal(record.paymentStatus, "cash_collection_not_verified");
   assert.equal(record.moneyMovementEnabled, false);
 });
 
