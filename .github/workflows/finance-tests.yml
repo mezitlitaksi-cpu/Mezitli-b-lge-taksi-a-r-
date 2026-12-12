@@ -1,0 +1,29 @@
+name: Mersigo Finans Testleri
+
+on:
+  push:
+    branches: [ feature/mersigo-finans-temel ]
+    paths:
+      - "functions/**"
+      - "docs/mersigo-finans-modeli.md"
+      - ".github/workflows/finance-tests.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "functions/**"
+      - "docs/mersigo-finans-modeli.md"
+
+jobs:
+  finance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Finans hesaplama testlerini çalıştır
+        working-directory: functions
+        run: |
+          npm test
