@@ -16,6 +16,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved";
     }
 
+    // A passenger may target an approved online driver without being that driver.
+    // The driver's own authenticated UID check remains in driverApproved().
+    function targetDriverIsAvailable(uid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/drivers/$(uid))
+        && get(/databases/$(database)/documents/drivers/$(uid)).data.approvalStatus == "approved"
+        && exists(/databases/$(database)/documents/publicDriverLocations/$(uid))
+        && get(/databases/$(database)/documents/publicDriverLocations/$(uid)).data.isOnline == true
+        && get(/databases/$(database)/documents/publicDriverLocations/$(uid)).data.updatedAt is timestamp
+        && get(/databases/$(database)/documents/publicDriverLocations/$(uid)).data.updatedAt > request.time - duration.value(90, "s");
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -79,11 +91,7 @@ service cloud.firestore {
         ])
         && request.resource.data.paymentMethod in ["cash", "card"]
         && request.resource.data.targetDriverId is string
-        && driverApproved(request.resource.data.targetDriverId)
-        && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
-        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true
-        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt is timestamp
-        && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.updatedAt > request.time - duration.value(90, "s")
+        && targetDriverIsAvailable(request.resource.data.targetDriverId)
         && (!("phoneSharingConsent" in request.resource.data)
           || request.resource.data.phoneSharingConsent is bool)
         && (!("passengerCount" in request.resource.data)
