@@ -44,6 +44,7 @@ import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -136,6 +137,7 @@ class MainActivity : Activity() {
     private var activeStop2Marker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private var routeDirectionArrowMarker: Marker? = null
     private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
@@ -1935,6 +1937,77 @@ class MainActivity : Activity() {
         return bitmap
     }
 
+    // Keep the blue arrow snapped to the nearest point on the active road geometry.
+    // Its heading follows the route segment, not the phone compass or a noisy network fix.
+    private fun updateRouteDirectionArrow(location: Location) {
+        val points = activeRoutePoints
+        val map = mapView ?: return
+        if (points.size < 2) {
+            clearRouteDirectionArrow()
+            return
+        }
+
+        val referenceLat = Math.toRadians(location.latitude)
+        val metersPerLonDegree = 111320.0 * kotlin.math.cos(referenceLat)
+        val metersPerLatDegree = 110540.0
+        var bestDistanceSquared = Double.MAX_VALUE
+        var bestLatitude = points.first().latitude
+        var bestLongitude = points.first().longitude
+        var bestSegment = 0
+
+        for (index in 0 until points.size - 1) {
+            val start = points[index]
+            val end = points[index + 1]
+            val ax = (start.longitude - location.longitude) * metersPerLonDegree
+            val ay = (start.latitude - location.latitude) * metersPerLatDegree
+            val bx = (end.longitude - location.longitude) * metersPerLonDegree
+            val by = (end.latitude - location.latitude) * metersPerLatDegree
+            val dx = bx - ax
+            val dy = by - ay
+            val lengthSquared = dx * dx + dy * dy
+            val fraction = if (lengthSquared > 0.0001) {
+                (-(ax * dx + ay * dy) / lengthSquared).coerceIn(0.0, 1.0)
+            } else 0.0
+            val projectedX = ax + fraction * dx
+            val projectedY = ay + fraction * dy
+            val distanceSquared = projectedX * projectedX + projectedY * projectedY
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared
+                bestLatitude = start.latitude + (end.latitude - start.latitude) * fraction
+                bestLongitude = start.longitude + (end.longitude - start.longitude) * fraction
+                bestSegment = index
+            }
+        }
+
+        val segmentStart = points[bestSegment]
+        val segmentEnd = points[bestSegment + 1]
+        val startLocation = Location("route").apply {
+            latitude = segmentStart.latitude
+            longitude = segmentStart.longitude
+        }
+        val endLocation = Location("route").apply {
+            latitude = segmentEnd.latitude
+            longitude = segmentEnd.longitude
+        }
+        val routeBearing = startLocation.bearingTo(endLocation)
+        val marker = routeDirectionArrowMarker ?: Marker(map).also {
+            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            it.icon = BitmapDrawable(resources, createBlueDirectionArrow())
+            it.title = "Sürüş yönü"
+            map.overlays.add(it)
+            routeDirectionArrowMarker = it
+        }
+        marker.position = GeoPoint(bestLatitude, bestLongitude)
+        marker.rotation = routeBearing
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        map.invalidate()
+    }
+
+    private fun clearRouteDirectionArrow() {
+        routeDirectionArrowMarker?.let { mapView?.overlays?.remove(it) }
+        routeDirectionArrowMarker = null
+    }
+
     private fun createBlueDirectionArrow(): Bitmap {
         val size = (60 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -2010,6 +2083,7 @@ class MainActivity : Activity() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
+                updateRouteDirectionArrow(location)
                 updateNavigationVoice(location)
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
@@ -2548,6 +2622,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
                     activeRoutePoints = points
+                    lastDriverLocation?.let { updateRouteDirectionArrow(it) }
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
@@ -2907,6 +2982,8 @@ class MainActivity : Activity() {
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
         activeRouteLine = null
         activeRouteLineHalo = null
+        clearRouteDirectionArrow()
+        activeRoutePoints = emptyList()
         lastActiveRouteKey = null
         activeRouteRequestId++
         clearNavigationVoice()
@@ -3094,6 +3171,7 @@ class MainActivity : Activity() {
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
             activeRouteLine = null
             activeRouteLineHalo = null
+            clearRouteDirectionArrow()
             activeRoutePoints = emptyList()
             activeNavigationTargetLat = null
             activeNavigationTargetLon = null
@@ -3192,6 +3270,7 @@ class MainActivity : Activity() {
                 activeAlternativeRouteLines.clear()
                 activeRouteLine = null
                 activeRouteLineHalo = null
+                clearRouteDirectionArrow()
                 activeRoutePoints = emptyList()
                 lastOffRouteCheckAtMillis = 0L
                 lastOffRouteRerouteAtMillis = 0L
