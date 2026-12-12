@@ -228,8 +228,11 @@ exports.getDailyDriverPaymentSummary = onCall(async (request) => {
       typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new HttpsError("invalid-argument", "driverId and date (YYYY-MM-DD) are required.");
   }
-  const start = new Date(date + "T00:00:00.000Z");
-  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) {
+  // Turkey uses UTC+03:00 year-round. Interpret the requested calendar
+  // day in Europe/Istanbul, not UTC, so daily statements match local operations.
+  const start = new Date(date + "T00:00:00.000+03:00");
+  if (Number.isNaN(start.getTime()) ||
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(start) !== date) {
     throw new HttpsError("invalid-argument", "date is not a valid calendar date.");
   }
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
@@ -242,7 +245,7 @@ exports.getDailyDriverPaymentSummary = onCall(async (request) => {
   return {
     driverId,
     date,
-    timezone: "UTC",
+    timezone: "Europe/Istanbul",
     ...summarizeDriverLedger(entries)
   };
 });
@@ -308,7 +311,12 @@ exports.respondRideFinalFare = onCall(async (request) => {
       throw new HttpsError("permission-denied", "Only the passenger can confirm the final fare.");
     }
     if (ride.status !== "inProgress" || proposal.status !== "pending" ||
-        proposal.customerId !== request.auth.uid || proposal.driverId !== ride.driverId) {
+        proposal.rideId !== rideId ||
+        proposal.customerId !== request.auth.uid ||
+        proposal.customerId !== ride.customerId ||
+        proposal.driverId !== ride.driverId ||
+        !Number.isSafeInteger(proposal.proposedFare) ||
+        proposal.proposedFare <= 0 || proposal.proposedFare > 100000) {
       throw new HttpsError("failed-precondition", "The fare proposal is no longer valid.");
     }
     if (!approve) {
@@ -419,8 +427,15 @@ exports.respondRidePaymentMethodChange = onCall(async (request) => {
       throw new HttpsError("failed-precondition", "There is no pending payment method change.");
     }
     if (!["accepted", "arrived", "inProgress"].includes(ride.status) ||
-        ride.paymentMethod !== change.fromMethod) {
-      throw new HttpsError("failed-precondition", "Ride state or current payment method has changed.");
+        ride.paymentMethod !== change.fromMethod ||
+        change.rideId !== rideId ||
+        change.customerId !== ride.customerId ||
+        change.driverId !== ride.driverId ||
+        !["passenger", "driver"].includes(change.requesterRole) ||
+        !["card", "cash"].includes(change.fromMethod) ||
+        !["card", "cash"].includes(change.toMethod) ||
+        change.fromMethod === change.toMethod) {
+      throw new HttpsError("failed-precondition", "Ride state or payment change details are invalid.");
     }
     const role = ride.customerId === uid
       ? "passenger"
