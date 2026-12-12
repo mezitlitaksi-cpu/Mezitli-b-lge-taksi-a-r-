@@ -21,6 +21,12 @@ jobs:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Node.js 20 kur
         uses: actions/setup-node@v4
         with:
