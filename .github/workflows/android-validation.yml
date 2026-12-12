@@ -1,0 +1,53 @@
+name: MERSİGO Android Derleme Kontrolü
+
+on:
+  push:
+    branches:
+      - feature/mersigo-payment-foundation
+    paths:
+      - "app/**"
+      - "customer/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-validation.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "customer/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+
+jobs:
+  android-compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Manifest XML dosyalarını doğrula
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in [
+              "app/src/main/AndroidManifest.xml",
+              "customer/src/main/AndroidManifest.xml"
+          ]:
+              ET.parse(path)
+              print(f"XML OK: {path}")
+          PY
+
+      - name: Sürücü ve yolcu debug derlemesini doğrula
+        run: gradle --no-daemon :app:assembleDebug :customer:assembleDebug
