@@ -432,6 +432,10 @@ exports.respondRidePaymentMethodChange = onCall(async (request) => {
         change.customerId !== ride.customerId ||
         change.driverId !== ride.driverId ||
         !["passenger", "driver"].includes(change.requesterRole) ||
+        change.requestedBy !== (change.requesterRole === "passenger" ? change.customerId : change.driverId) ||
+        typeof change.passengerApproved !== "boolean" ||
+        typeof change.driverApproved !== "boolean" ||
+        change[change.requesterRole === "passenger" ? "passengerApproved" : "driverApproved"] !== true ||
         !["card", "cash"].includes(change.fromMethod) ||
         !["card", "cash"].includes(change.toMethod) ||
         change.fromMethod === change.toMethod) {
