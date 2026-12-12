@@ -2073,6 +2073,12 @@ class MainActivity : Activity() {
                     lastShownPaymentMethodChangeId = null
                     return@addSnapshotListener
                 }
+                val requesterRole = change.getString("requesterRole")
+                if (requesterRole == "passenger") {
+                    rideStatusLabel.text = "Ödeme yöntemi değişikliği sürücü onayını bekliyor."
+                    return@addSnapshotListener
+                }
+                if (requesterRole != "driver") return@addSnapshotListener
                 if (lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
                 lastShownPaymentMethodChangeId = change.id
                 val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
