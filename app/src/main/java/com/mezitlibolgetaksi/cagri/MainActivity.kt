@@ -209,6 +209,7 @@ class MainActivity : Activity() {
     private var rideFocusTopBar: View? = null
     private var rideFocusContactActions: View? = null
     private var rideFocusLocateButton: View? = null
+    private var rideFocusCenterArrow: View? = null
     private var rideFocusDockHeader: View? = null
     private var rideFocusDockSubtitle: View? = null
     private var rideFocusSummaryCard: View? = null
@@ -361,7 +362,7 @@ class MainActivity : Activity() {
             private val screenPoint = Point()
 
             override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
-                if (shadow) return
+                if (shadow || rideFocusModeActive) return
                 val arrow = driverLocationArrowBitmap ?: return
                 val location = lastDriverLocation ?: return
                 val geoPoint = GeoPoint(location.latitude, location.longitude)
@@ -1054,6 +1055,25 @@ class MainActivity : Activity() {
             setMargins(0, 0, dp(16), dp(390))
         })
         root.addView(locateOverlay, FrameLayout.LayoutParams(-1, -1))
+        // Yolculuk sırasında mavi yön oku harita katmanından bağımsız olarak ekranın merkezinde sabit kalır.
+        val fixedRideArrow = ImageView(this).apply {
+            setImageBitmap(driverLocationArrow)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            elevation = dp(40).toFloat()
+            contentDescription = "Sabit sürüş yön oku"
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+        rideFocusCenterArrow = fixedRideArrow
+        root.addView(fixedRideArrow, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER))
+
+        // Konum düğmesini ana harita kapsayıcısına en son ekle; diğer katmanlar kapatamaz.
+        locate.translationY = -dp(88).toFloat()
+        root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            setMargins(0, 0, dp(12), 0)
+        })
+        rideFocusLocateButton = locate
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
@@ -3542,6 +3562,7 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
+        rideFocusCenterArrow?.visibility = if (enabled) View.VISIBLE else View.GONE
         if (!enabled) mapView?.setMapOrientation(0f)
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
