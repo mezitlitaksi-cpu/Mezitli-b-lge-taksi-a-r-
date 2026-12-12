@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             }
             drawPath(navigationArrow, iconPaint)
         }
-        locationOverlay.setDirectionArrow(blueNavigationIcon, 0f)
+        locationOverlay.setDirectionArrow(blueLocationIcon, blueNavigationIcon)
         // Yolcu haritasında üstte sabit mavi yön oku gösterme; yön işaretleri yalnızca güzergâh çizgisinde kalır.
         mapView.overlays.add(object : Overlay() {
             private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
