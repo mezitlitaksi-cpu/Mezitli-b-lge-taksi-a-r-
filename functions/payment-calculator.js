@@ -1,12 +1,11 @@
 "use strict";
 
 // MERSİGO payment calculation foundation.
-// Preview/accounting only: this module does not charge cards, transfer funds,
-// issue invoices, or determine the legally applicable VAT rate.
+// Preview/accounting only: no card charge, bank transfer, invoice, or live ride write.
 
 const DEFAULTS = Object.freeze({
   commissionRate: 0.15,
-  vatRate: 0.20, // Configurable example only; confirm with the tax adviser.
+  vatRate: 0.20, // Example only; confirm the applicable rate with a tax adviser.
   currency: "TRY"
 });
 
@@ -30,16 +29,22 @@ function calculateRidePaymentPreview(input) {
   const promotionKurus = toKurus(input.promotionAmount ?? 0, "promotionAmount");
   const commissionRate = input.commissionRate ?? DEFAULTS.commissionRate;
   const vatRate = input.vatRate ?? DEFAULTS.vatRate;
+  const paymentMethod = input.paymentMethod ?? "card";
 
   if (fareKurus <= 0) throw new RangeError("rideAmount must be greater than zero.");
   if (promotionKurus > fareKurus) {
     throw new RangeError("promotionAmount cannot exceed rideAmount.");
   }
-  if (typeof commissionRate !== "number" || commissionRate < 0 || commissionRate > 1) {
+  if (typeof commissionRate !== "number" || !Number.isFinite(commissionRate) ||
+      commissionRate < 0 || commissionRate > 1) {
     throw new RangeError("commissionRate must be between 0 and 1.");
   }
-  if (typeof vatRate !== "number" || vatRate < 0 || vatRate > 1) {
+  if (typeof vatRate !== "number" || !Number.isFinite(vatRate) ||
+      vatRate < 0 || vatRate > 1) {
     throw new RangeError("vatRate must be between 0 and 1.");
+  }
+  if (!["card", "cash"].includes(paymentMethod)) {
+    throw new RangeError('paymentMethod must be "card" or "cash".');
   }
 
   const commissionKurus = Math.round(fareKurus * commissionRate);
@@ -47,10 +52,15 @@ function calculateRidePaymentPreview(input) {
   const driverEarningKurus = fareKurus - commissionKurus;
   const passengerPayableKurus = fareKurus - promotionKurus;
 
+  // Positive cashNetDueFromDriver means the driver owes MERSİGO.
+  // Negative means MERSİGO owes the driver the remaining promotion support.
+  const cashNetDueFromDriverKurus = commissionKurus - promotionKurus;
+
   return Object.freeze({
     currency: DEFAULTS.currency,
     calculationOnly: true,
     moneyMovementEnabled: false,
+    paymentMethod,
     rideAmount: fromKurus(fareKurus),
     passengerPayable: fromKurus(passengerPayableKurus),
     promotionAmount: fromKurus(promotionKurus),
@@ -61,7 +71,17 @@ function calculateRidePaymentPreview(input) {
     vatAmount: fromKurus(vatKurus),
     platformFeeInvoiceTotal: fromKurus(commissionKurus + vatKurus),
     driverEarning: fromKurus(driverEarningKurus),
-    // VAT is shown separately and is not silently deducted from driverEarning.
+    // Card: provider collection and driver payout are separate settlement legs.
+    cardCollectionAmount: paymentMethod === "card" ? fromKurus(passengerPayableKurus) : 0,
+    cardPromotionFunding: paymentMethod === "card" ? fromKurus(promotionKurus) : 0,
+    driverPayoutAmount: paymentMethod === "card" ? fromKurus(driverEarningKurus) : 0,
+    // Cash: the driver collects the passenger amount; promotion support and
+    // commission receivable are offset only in this preview, not transferred.
+    cashCollectedByDriver: paymentMethod === "cash" ? fromKurus(passengerPayableKurus) : 0,
+    promotionReimbursementDueToDriver: paymentMethod === "cash" ? fromKurus(promotionKurus) : 0,
+    commissionReceivableFromDriver: paymentMethod === "cash" ? fromKurus(commissionKurus) : 0,
+    cashNetDueFromDriver: paymentMethod === "cash" ? fromKurus(cashNetDueFromDriverKurus) : 0,
+    cashNetSettlementMeaning: "positive_driver_owes_mersigo_negative_mersigo_owes_driver",
     vatTreatment: "separate_platform_service_invoice_pending_tax_review"
   });
 }
