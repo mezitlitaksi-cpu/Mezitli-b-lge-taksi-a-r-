@@ -159,6 +159,9 @@ class MainActivity : Activity() {
     private var passengerNavigationArrow: TextView? = null
     private var passengerNavigationTitle: TextView? = null
     private var passengerNavigationSubtitle: TextView? = null
+    private data class PassengerNavigationStep(val latitude: Double, val longitude: Double, val instruction: String, val modifier: String, val roadName: String)
+    private var passengerNavigationSteps: List<PassengerNavigationStep> = emptyList()
+    private var passengerNavigationStepIndex = 0
     private var gpsLocationManager: LocationManager? = null
     private var gpsUpdatesRegistered = false
     private var gpsTrackingRequested = false
@@ -437,25 +440,25 @@ class MainActivity : Activity() {
             setMargins(0, 0, dp(12), dp(12))
         })
 
-        // Yolculuk durumunda haritanın üzerinde daima görünür kısa navigasyon çubuğu.
+        // Yolculuk sırasında gerçek rota adımı ve mesafeyi gösteren lacivert navigasyon çubuğu.
         val passengerGuidance = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), Color.rgb(218, 228, 239))
+                setColor(Color.rgb(8, 35, 72))
+                cornerRadius = dp(16).toFloat()
             }
-            elevation = dp(14).toFloat()
+            elevation = dp(16).toFloat()
             visibility = View.GONE
         }
         passengerNavigationArrow = TextView(this).apply {
             text = "↑"
-            textSize = 28f
+            textSize = 34f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(25, 118, 255))
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
+            minWidth = dp(42)
         }
         val guidanceCopy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -464,23 +467,24 @@ class MainActivity : Activity() {
         }
         passengerNavigationTitle = TextView(this).apply {
             text = "YOLCULUK DEVAM EDİYOR"
-            textSize = 13f
-            setTextColor(Color.rgb(24, 42, 62))
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             maxLines = 1
         }
         passengerNavigationSubtitle = TextView(this).apply {
-            text = "Sürücünüzün konumu ve güzergâh bilgisi"
-            textSize = 11f
-            setTextColor(Color.rgb(91, 108, 128))
+            text = "Güzergâh bilgisi hazırlanıyor"
+            textSize = 13f
+            setTextColor(Color.rgb(220, 232, 247))
             maxLines = 1
         }
         guidanceCopy.addView(passengerNavigationTitle)
         guidanceCopy.addView(passengerNavigationSubtitle)
+        passengerGuidance.addView(passengerNavigationArrow, LinearLayout.LayoutParams(dp(42), dp(48)))
         passengerGuidance.addView(guidanceCopy, LinearLayout.LayoutParams(0, -2, 1f))
         passengerNavigationBanner = passengerGuidance
-        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP).apply {
-            setMargins(dp(70), dp(12), dp(70), 0)
+        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(76), Gravity.TOP).apply {
+            setMargins(dp(16), dp(12), dp(16), 0)
         })
 
         // Sade harita ekranı: eski geniş marka kartı ve alan etiketi kaldırıldı.
@@ -2782,22 +2786,60 @@ class MainActivity : Activity() {
         val banner = passengerNavigationBanner ?: return
         when (status) {
             "accepted" -> {
+                passengerNavigationArrow?.text = "↑"
                 passengerNavigationTitle?.text = "SÜRÜCÜNÜZ YOLA ÇIKTI"
                 passengerNavigationSubtitle?.text = "Taksiniz size doğru geliyor."
-                    banner.visibility = View.VISIBLE
+                banner.visibility = View.VISIBLE
             }
             "arrived" -> {
+                passengerNavigationArrow?.text = "✓"
                 passengerNavigationTitle?.text = "TAKSİNİZ ULAŞTI"
                 passengerNavigationSubtitle?.text = "Sürücünüz sizi bekliyor."
-                    banner.visibility = View.VISIBLE
+                banner.visibility = View.VISIBLE
             }
             "inProgress" -> {
+                passengerNavigationArrow?.text = "↑"
                 passengerNavigationTitle?.text = "YOLCULUK DEVAM EDİYOR"
-                passengerNavigationSubtitle?.text = "Sürücünüzün konumu haritada gösteriliyor."
-                    banner.visibility = View.VISIBLE
+                passengerNavigationSubtitle?.text = "Sonraki yön bilgisi hazırlanıyor."
+                banner.visibility = View.VISIBLE
             }
             else -> banner.visibility = View.GONE
         }
+    }
+
+    private fun updatePassengerTurnByTurn(driverPoint: GeoPoint) {
+        if (passengerNavigationSteps.isEmpty()) return
+        while (passengerNavigationStepIndex < passengerNavigationSteps.lastIndex) {
+            val step = passengerNavigationSteps[passengerNavigationStepIndex]
+            val distance = FloatArray(1)
+            Location.distanceBetween(driverPoint.latitude, driverPoint.longitude, step.latitude, step.longitude, distance)
+            if (distance[0] <= 35f) passengerNavigationStepIndex++ else break
+        }
+        val step = passengerNavigationSteps.getOrNull(passengerNavigationStepIndex) ?: return
+        val remaining = FloatArray(1)
+        Location.distanceBetween(driverPoint.latitude, driverPoint.longitude, step.latitude, step.longitude, remaining)
+        val direction = when (step.modifier.lowercase(Locale.ROOT)) {
+            "left", "slight left", "sharp left" -> "←"
+            "right", "slight right", "sharp right" -> "→"
+            "uturn" -> "↶"
+            else -> "↑"
+        }
+        val action = when (step.instruction.lowercase(Locale.ROOT)) {
+            "turn" -> "dönün"
+            "new name" -> "devam edin"
+            "depart" -> "harekete geçin"
+            "arrive" -> "varış noktasına ulaşıyorsunuz"
+            "roundabout", "rotary" -> "dönel kavşağa girin"
+            "merge" -> "yola katılın"
+            "fork" -> "yol ayrımında ilerleyin"
+            "on ramp" -> "bağlantı yoluna girin"
+            "off ramp" -> "çıkış yoluna girin"
+            else -> "devam edin"
+        }
+        val road = step.roadName.takeIf { it.isNotBlank() }
+        passengerNavigationArrow?.text = direction
+        passengerNavigationTitle?.text = if (road != null) "$road yönünde $action" else action.replaceFirstChar { it.uppercase() }
+        passengerNavigationSubtitle?.text = if (remaining[0] >= 1000f) String.format(Locale.getDefault(), "%.1f km sonra", remaining[0] / 1000f) else "${remaining[0].toInt()} m sonra"
     }
 
     private fun clearRouteDirectionArrows(markers: MutableList<Marker>) {
@@ -2935,6 +2977,7 @@ class MainActivity : Activity() {
         if (driverLatitude !in -90.0..90.0 || driverLongitude !in -180.0..180.0) return
 
         val point = GeoPoint(driverLatitude, driverLongitude)
+        if (isInProgress) updatePassengerTurnByTurn(point)
         if (isInProgress) trimPassengerRouteBehind(point)
         // Güzergâh üzerindeki yön işaretleri kaldırıldı; yön bilgisi üst navigasyon çubuğunda gösterilir.
         val isFirstDriverPosition = driverMarker == null
@@ -3028,7 +3071,7 @@ class MainActivity : Activity() {
                     stop2Coordinates?.let { routeCoordinates.add("${it.second},${it.first}") }
                 }
                 routeCoordinates.add("$endLon,$endLat")
-                val url = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=full&geometries=geojson"
+                val url = "https://router.project-osrm.org/route/v1/driving/${routeCoordinates.joinToString(";")}?overview=full&geometries=geojson&steps=true"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -3038,13 +3081,29 @@ class MainActivity : Activity() {
                 val root = org.json.JSONObject(body)
                 val routes = root.optJSONArray("routes") ?: return@Thread
                 if (routes.length() == 0) return@Thread
-                val coordinates = routes.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+                val routeObject = routes.getJSONObject(0)
+                val navigationSteps = mutableListOf<PassengerNavigationStep>()
+                val legs = routeObject.optJSONArray("legs") ?: JSONArray()
+                for (legIndex in 0 until legs.length()) {
+                    val steps = legs.getJSONObject(legIndex).optJSONArray("steps") ?: continue
+                    for (stepIndex in 0 until steps.length()) {
+                        val step = steps.getJSONObject(stepIndex)
+                        val maneuver = step.optJSONObject("maneuver") ?: continue
+                        val location = maneuver.optJSONArray("location") ?: continue
+                        if (location.length() < 2) continue
+                        navigationSteps.add(PassengerNavigationStep(location.getDouble(1), location.getDouble(0),
+                            maneuver.optString("type", "continue"), maneuver.optString("modifier", "straight"), step.optString("name", "")))
+                    }
+                }
+                val coordinates = routeObject.getJSONObject("geometry").getJSONArray("coordinates")
                 val points = ArrayList<GeoPoint>(coordinates.length())
                 for (i in 0 until coordinates.length()) {
                     val pair = coordinates.getJSONArray(i)
                     points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
                 }
                 runOnUiThread {
+                    passengerNavigationSteps = navigationSteps
+                    passengerNavigationStepIndex = 0
                     clearRouteDirectionArrows(routeArrowMarkers)
                     passengerRoutePoints = points
                     lastPassengerRouteIndex = 0
