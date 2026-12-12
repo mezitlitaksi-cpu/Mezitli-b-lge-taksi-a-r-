@@ -1924,8 +1924,13 @@ class MainActivity : Activity() {
             .collection("rideFinalFareProposals").document(rideId)
             .addSnapshotListener { proposal, error ->
                 if (error != null || proposal == null || !proposal.exists()) return@addSnapshotListener
-                if (proposal.getString("status") != "pending" ||
-                    lastShownFinalFareProposalId == proposal.id) return@addSnapshotListener
+                if (proposal.getString("status") != "pending") {
+                    // The same ride document can be reused after a rejection.
+                    // Clear the guard so a revised offer can be shown.
+                    lastShownFinalFareProposalId = null
+                    return@addSnapshotListener
+                }
+                if (lastShownFinalFareProposalId == proposal.id) return@addSnapshotListener
                 val amount = (proposal.getLong("proposedFare") ?: 0L).toInt()
                 if (amount <= 0) return@addSnapshotListener
                 lastShownFinalFareProposalId = proposal.id
