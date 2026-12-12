@@ -2526,8 +2526,12 @@ class MainActivity : Activity() {
             .collection("ridePaymentMethodChanges").document(rideId)
             .addSnapshotListener { change, error ->
                 if (error != null || change == null || !change.exists()) return@addSnapshotListener
-                if (change.getString("status") != "pending" ||
-                    lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
+                if (change.getString("status") != "pending") {
+                    // Permit a fresh request after a previous change was rejected or confirmed.
+                    lastShownPaymentMethodChangeId = null
+                    return@addSnapshotListener
+                }
+                if (lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
                 lastShownPaymentMethodChangeId = change.id
                 val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
                 val to = if (change.getString("toMethod") == "card") "Kart" else "Nakit"
