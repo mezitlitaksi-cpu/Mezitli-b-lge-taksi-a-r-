@@ -51,9 +51,9 @@ jobs:
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          echo "Keystore içindeki takma adlar ve kayıt türleri:"
-          keytool -list -v -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" | awk '/Alias name:|Entry type:/ { print }'
-          echo "Güvenlik için henüz imza atılmadı. PrivateKeyEntry ve mevcut uygulamanın sertifika parmak izi doğrulanmalı."
+          echo "Keystore içindeki mersigo-surucu sertifikasının SHA-256 parmak izi:"
+          keytool -list -v -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" -alias mersigo-surucu | awk '/Alias name:|Entry type:|SHA256:|SHA-256:/ { print }'
+          echo "Güvenlik için henüz imza atılmadı. Bu parmak izi telefondaki çalışan APK ile karşılaştırılmalı."
           rm -f "$KEYSTORE"
           exit 1
 
