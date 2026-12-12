@@ -28,6 +28,9 @@ test("creates cash payment record from confirmed final fare, not estimate", () =
   assert.equal(record.grossFare, 300);
   assert.equal(record.passengerPayable, 250);
   assert.equal(record.commissionAmount, 45);
+  assert.equal(record.commissionVatRate, 0.20);
+  assert.equal(record.commissionVatAmount, 9);
+  assert.equal(record.platformFeeInvoiceTotal, 54);
   assert.equal(record.driverEarning, 255);
   assert.equal(record.paymentStatus, "collected_by_driver");
   assert.equal(record.moneyMovementEnabled, false);
@@ -38,11 +41,16 @@ test("cash ledger records commission and promotion separately", () => {
   const entries = buildLedgerEntries(record, fixedNow);
   assert.deepEqual(entries.map((entry) => entry.type), [
     "commission_due",
-    "promotion_reimbursement_due"
+    "promotion_reimbursement_due",
+    "platform_commission_vat_payable"
   ]);
   assert.equal(entries[0].driverBalanceDelta, 45);
   assert.equal(entries[1].driverBalanceDelta, -50);
-  assert.equal(summarizeDriverLedger(entries).netDriverBalanceDueToPlatform, -5);
+  assert.equal(entries[2].amount, 9);
+  assert.equal(entries[2].driverBalanceDelta, 0);
+  const summary = summarizeDriverLedger(entries);
+  assert.equal(summary.platformCommissionVatPayable, 9);
+  assert.equal(summary.netDriverBalanceDueToPlatform, -5);
 });
 
 test("cash without promotion leaves commission receivable", () => {
@@ -50,6 +58,7 @@ test("cash without promotion leaves commission receivable", () => {
   const summary = summarizeDriverLedger(buildLedgerEntries(record, fixedNow));
   assert.equal(summary.cashCommissionDue, 45);
   assert.equal(summary.promotionSupportDue, 0);
+  assert.equal(summary.platformCommissionVatPayable, 9);
   assert.equal(summary.netDriverBalanceDueToPlatform, 45);
 });
 
@@ -60,9 +69,11 @@ test("card ledger tracks driver earning as pending and does not mark it paid", (
   }), fixedNow);
   const entries = buildLedgerEntries(record, fixedNow);
   assert.equal(record.paymentStatus, "awaiting_provider");
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0].type, "card_driver_earning_pending");
-  assert.equal(entries[0].amount, 255);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].type, "platform_commission_vat_payable");
+  assert.equal(entries[0].amount, 9);
+  assert.equal(entries[1].type, "card_driver_earning_pending");
+  assert.equal(entries[1].amount, 255);
   assert.equal(record.moneyMovementEnabled, false);
 });
 
