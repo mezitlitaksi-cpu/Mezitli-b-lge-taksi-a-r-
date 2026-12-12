@@ -75,9 +75,11 @@ service cloud.firestore {
           "customerId", "customerName", "pickup", "destination",
           "distanceKm", "estimatedFare", "destinationLocation", "status", "driverId", "createdAt",
           "phoneSharingConsent", "passengerCount", "stop1", "stop1Location",
-          "stop2", "stop2Location", "currentStopIndex", "targetDriverId"
+          "stop2", "stop2Location", "currentStopIndex", "targetDriverId", "paymentMethod"
         ])
         && request.resource.data.targetDriverId is string
+        && (!("paymentMethod" in request.resource.data)
+          || request.resource.data.paymentMethod in ["cash", "card"])
         && driverApproved(request.resource.data.targetDriverId)
         && exists(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId))
         && get(/databases/$(database)/documents/publicDriverLocations/$(request.resource.data.targetDriverId)).data.isOnline == true

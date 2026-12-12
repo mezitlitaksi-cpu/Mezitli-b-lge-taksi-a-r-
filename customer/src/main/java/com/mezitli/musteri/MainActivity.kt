@@ -74,6 +74,7 @@ class MainActivity : Activity() {
     private var addressSearchRunnable: Runnable? = null
     private var addressSearchGeneration = 0
     private lateinit var fareLabel: TextView
+    private var selectedPaymentMethod: String = "cash"
     private var estimatedFare: Int? = null
     private var estimatedDistanceKm: Double? = null
     private var estimatedDestination: String? = null
@@ -550,6 +551,62 @@ class MainActivity : Activity() {
             rideStatusLabel.text = "Varış noktası için haritaya dokun."
         }
         destinationContent.addView(destinationRow)
+
+        // Ödeme seçimi, harita üzerinde değil Nereye/varış kartının içinde gösterilir.
+        destinationContent.addView(label("ÖDEME YÖNTEMİ", 10f, secondary, true).apply {
+            setPadding(dp(2), dp(10), 0, dp(6))
+        })
+        val paymentMethodRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val cashPaymentButton = TextView(this).apply {
+            text = "₺  NAKİT"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(dp(8), dp(11), dp(8), dp(11))
+            isClickable = true
+            isFocusable = true
+        }
+        val cardPaymentButton = TextView(this).apply {
+            text = "▣  KREDİ KARTI"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(dp(8), dp(11), dp(8), dp(11))
+            isClickable = true
+            isFocusable = true
+        }
+        fun refreshPaymentMethodButtons() {
+            val selectedBackground = rounded(accent, 12)
+            val unselectedBackground = rounded(field, 12)
+            cashPaymentButton.background = if (selectedPaymentMethod == "cash") selectedBackground else unselectedBackground
+            cashPaymentButton.setTextColor(if (selectedPaymentMethod == "cash") surface else ink)
+            cardPaymentButton.background = if (selectedPaymentMethod == "card") selectedBackground else unselectedBackground
+            cardPaymentButton.setTextColor(if (selectedPaymentMethod == "card") surface else ink)
+        }
+        cashPaymentButton.contentDescription = "Nakit ödeme yöntemi"
+        cardPaymentButton.contentDescription = "Kredi kartı ödeme yöntemi"
+        cashPaymentButton.setOnClickListener {
+            selectedPaymentMethod = "cash"
+            refreshPaymentMethodButtons()
+        }
+        cardPaymentButton.setOnClickListener {
+            selectedPaymentMethod = "card"
+            refreshPaymentMethodButtons()
+        }
+        paymentMethodRow.addView(cashPaymentButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            rightMargin = dp(6)
+        })
+        paymentMethodRow.addView(cardPaymentButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            leftMargin = dp(6)
+        })
+        refreshPaymentMethodButtons()
+        destinationContent.addView(paymentMethodRow, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(5)
+        })
+
         routeBox.addView(destinationCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         fun addStopRow(number: Int): EditText {
@@ -1808,6 +1865,7 @@ class MainActivity : Activity() {
             ),
             "distanceKm" to estimatedDistanceKm!!,
             "estimatedFare" to estimatedFare!!,
+            "paymentMethod" to selectedPaymentMethod,
             "status" to "pending",
             "driverId" to null,
             "targetDriverId" to selectedDriver,
