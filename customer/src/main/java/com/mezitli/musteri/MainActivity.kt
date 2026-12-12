@@ -57,6 +57,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.functions.FirebaseFunctions
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 16, 22)
@@ -99,6 +100,8 @@ class MainActivity : Activity() {
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
+    private var finalFareProposalListener: ListenerRegistration? = null
+    private var lastShownFinalFareProposalId: String? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
     private var selectedDriverId: String? = null
@@ -1831,6 +1834,7 @@ class MainActivity : Activity() {
         batch.commit()
             .addOnSuccessListener {
                 currentRideId = rideRef.id
+                listenForFinalFareProposal(rideRef.id)
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 rideListener?.remove()
                 rideListener = rideRef.addSnapshotListener { snapshot, error ->
@@ -1908,6 +1912,44 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
+            }
+    }
+
+    private fun listenForFinalFareProposal(rideId: String) {
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = FirebaseFirestore.getInstance()
+            .collection("rideFinalFareProposals").document(rideId)
+            .addSnapshotListener { proposal, error ->
+                if (error != null || proposal == null || !proposal.exists()) return@addSnapshotListener
+                if (proposal.getString("status") != "pending" ||
+                    lastShownFinalFareProposalId == proposal.id) return@addSnapshotListener
+                val amount = (proposal.getLong("proposedFare") ?: 0L).toInt()
+                if (amount <= 0) return@addSnapshotListener
+                lastShownFinalFareProposalId = proposal.id
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Yolculuk kesin ücreti")
+                    .setMessage("Sürücünün bildirdiği kesin ücret: %,d TL\\n\\nBu ücreti onaylıyor musun?".format(Locale("tr", "TR"), amount))
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRideFinalFare")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Yanıt gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownFinalFareProposalId = null
+                            }
+                    }
+                    .setPositiveButton("ÜCRETİ ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRideFinalFare")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                Toast.makeText(this, "Ücret onaylandı. Yolculuk tamamlandı.", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Onay gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownFinalFareProposalId = null
+                            }
+                    }
+                    .show()
             }
     }
 
