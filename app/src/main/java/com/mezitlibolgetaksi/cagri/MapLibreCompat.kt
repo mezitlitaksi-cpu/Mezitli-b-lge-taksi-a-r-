@@ -213,6 +213,9 @@ class MapView(context: Context) : FrameLayout(context) {
             }
         }
     }
+    fun setRotateGesturesEnabled(enabled: Boolean) {
+        nativeMap?.uiSettings?.isRotateGesturesEnabled = enabled
+    }
     fun setMultiTouchControls(enabled: Boolean) {}
     fun setBuiltInZoomControls(enabled: Boolean) {}
     fun setTileSource(source: XYTileSource) { /* MapLibre style is configured once when the map is initialized. */ }
