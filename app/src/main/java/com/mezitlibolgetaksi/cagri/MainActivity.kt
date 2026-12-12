@@ -3207,6 +3207,16 @@ class MainActivity : Activity() {
                 }
             }
         }
+        if (status in listOf("accepted", "arrived", "inProgress")) {
+            val currentMethod = snapshot.getString("paymentMethod") ?: "cash"
+            activeRideContainer.addView(Button(this).apply {
+                text = "ÖDEME: ${if (currentMethod == "card") "KART (TEST)" else "NAKİT"} • DEĞİŞTİR"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(turquoise, 13)
+                setOnClickListener { requestDriverPaymentMethodChange(rideRef.id, currentMethod) }
+            }, genislik(MATCH, dp(44), dp(2)))
+        }
         activeRideContainer.addView(Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
             isAllCaps = false
@@ -3219,6 +3229,30 @@ class MainActivity : Activity() {
             activeRideContainer.getChildAt(0)?.visibility = View.GONE
             activeRideContainer.getChildAt(1)?.visibility = View.GONE
         }
+    }
+
+    private fun requestDriverPaymentMethodChange(rideId: String, currentMethod: String) {
+        if (currentMethod !in listOf("cash", "card")) {
+            firebaseStatus.text = "Mevcut ödeme yöntemi okunamadı."
+            return
+        }
+        val target = if (currentMethod == "cash") "card" else "cash"
+        val targetLabel = if (target == "card") "Kart (test)" else "Nakit"
+        AlertDialog.Builder(this)
+            .setTitle("Ödeme yöntemini değiştir")
+            .setMessage("Ödeme yöntemi $targetLabel olarak değiştirilmek üzere yolcuya gönderilecek. Değişiklik yalnızca yolcu onaylarsa geçerli olur. Kart seçeneği test amaçlıdır; tahsilat yapılmaz.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("YOLCUYA GÖNDER") { _, _ ->
+                FirebaseFunctions.getInstance().getHttpsCallable("requestRidePaymentMethodChange")
+                    .call(mapOf("rideId" to rideId, "toMethod" to target))
+                    .addOnSuccessListener {
+                        firebaseStatus.text = "Ödeme yöntemi değişikliği yolcu onayına gönderildi."
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Değişiklik isteği gönderilemedi: ${error.localizedMessage}"
+                    }
+            }
+            .show()
     }
 
     private fun confirmDriverCancellation(
