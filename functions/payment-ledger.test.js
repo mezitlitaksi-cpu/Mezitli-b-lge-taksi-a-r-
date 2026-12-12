@@ -69,11 +69,14 @@ test("card ledger tracks driver earning as pending and does not mark it paid", (
   }), fixedNow);
   const entries = buildLedgerEntries(record, fixedNow);
   assert.equal(record.paymentStatus, "awaiting_provider");
-  assert.equal(entries.length, 2);
-  assert.equal(entries[0].type, "platform_commission_vat_payable");
-  assert.equal(entries[0].amount, 9);
-  assert.equal(entries[1].type, "card_driver_earning_pending");
-  assert.equal(entries[1].amount, 246);
+  assert.deepEqual(entries.map((entry) => entry.type), [
+    "platform_commission_revenue",
+    "platform_commission_vat_payable",
+    "card_driver_earning_pending"
+  ]);
+  assert.equal(entries[0].amount, 45);
+  assert.equal(entries[1].amount, 9);
+  assert.equal(entries[2].amount, 246);
   assert.equal(record.moneyMovementEnabled, false);
 });
 
