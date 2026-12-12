@@ -102,3 +102,27 @@ Bu aşamada aşağıdaki kodlar eklendi; henüz Firebase'e dağıtılmadı:
 Günlük özet sorgusu için Firestore'un `paymentLedger` koleksiyonunda `driverId` eşitliği ve `createdAt` aralığını kapsayan bileşik indeks gerekebilir. İndeks dağıtımı da ayrıca test edilmelidir.
 
 Kartta durum `awaiting_provider`, nakitte `collected_by_driver` olarak kaydedilir. Bunlar yalnızca kayıt durumlarıdır; kartın gerçekten tahsil edildiğini, sürücüye para gönderildiğini veya nakit komisyonun ödendiğini kanıtlamaz. Para hareketi kapalıdır.
+
+
+## 11. Yolculuk öncesi ödeme yöntemi seçimi ve yöntem değiştirme
+
+Kullanıcının onayladığı davranış:
+
+1. Yolcu, taksi çağrısını göndermeden önce ödeme yöntemini seçer: `card` veya `cash`.
+2. Kartın ön kontrolü/ödeme kuruluşu işlemi başarısızsa yolculuk çağrısı otomatik olarak gönderilmiş sayılmaz. Yolcuya nakde geçme seçeneği gösterilir.
+3. Yolcu `cash` seçerse seçimi kaydedilir ve taksi çağrısı normal şekilde gönderilir. Bu aşamada sürücüden kart tahsilatı yapılmış gibi bir sonuç üretilmez.
+4. Yolculuk sırasında veya bitişinde ödeme yöntemi değişikliği istenirse yeni yöntem doğrudan uygulanmaz. Yolcunun ve atanmış sürücünün ayrı ayrı onayı beklenir.
+5. İki onay da aynı değişiklik isteğine ait olmalı; eski veya yinelenmiş onay yeni isteği onaylamamalıdır. Taraflardan biri reddederse mevcut yöntem korunur.
+6. Yolculuk sonunda sürücünün önerdiği son ücret, yolcuya gösterilir ve yolcunun onayı alınır. Kesin ücret ve ödeme kaydı istemcinin doğrudan yazdığı alanlardan değil, sunucunun doğruladığı bir işlemden oluşturulur.
+7. Kart tahsilatı sağlayıcı entegrasyonu kurulana kadar yalnızca test/hesaplama durumundadır. Kartın başarısız olması `paid` durumuna çevrilmez. Nakit seçeneğine geçilirse nakit tahsilat, sürücünün ayrıca doğrulamasına kadar `cash_due` olarak izlenir; sürücü onayı olmadan `cash_collected` sayılmaz.
+8. Karttan nakde geçiş veya tekrar kart denemesi aynı yolculuk için ikinci bir tahsilat kaydı oluşturmamalıdır. Her yöntem değişikliği benzersiz bir değişiklik kimliğiyle izlenir.
+
+### Önerilen sunucu durumları
+
+- İlk seçim: `selected_card` veya `selected_cash`.
+- Kart ön kontrolü: `card_check_pending`, `card_check_failed`, `card_ready`.
+- Nakit fallback: `cash_selected_before_request`.
+- Yolculuk içi yöntem değişikliği: `method_change_pending`, `method_change_confirmed`, `method_change_rejected`.
+- Son ödeme: `awaiting_final_fare_confirmation`, `awaiting_payment`, `card_payment_failed`, `cash_due`, `cash_collected`, `paid`, `unpaid_review`.
+
+Bu durum adları tasarım sözleşmesidir; mevcut Android uygulamasına ve Firestore şemasına henüz bağlanmış değildir. İstemcilerin ödeme yöntemi, kesin ücret, tahsilat veya ödeme sonucunu serbestçe değiştirmesine izin verilmez. Sunucu tarafı doğrulama ve güvenlik kuralları test edilmeden bu alanlar Firestore istemci yazımına açılmaz.
