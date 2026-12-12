@@ -98,7 +98,7 @@ jobs:
           digest = hashlib.sha256(decoded).hexdigest()
           print('Çözülen keystore boyutu:', len(decoded), 'bayt')
           print('Çözülen keystore SHA-256:', digest)
-          expected = 'e589f7dfce27d7b788fa74e2fe645ecc2f5b71c0b1e23d98de5159410680ac20'
+          expected = 'c01587398fb900fc612171dc98316a317ed8631ee122ce5be23216d15699d992'
           if digest != expected:
               print('HATA: GitHub Secret telefondaki doğrulanmış keystore ile aynı değil.')
               sys.exit(1)
