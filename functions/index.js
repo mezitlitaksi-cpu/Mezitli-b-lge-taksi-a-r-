@@ -216,7 +216,7 @@ exports.createRidePaymentLedgerOnCompletion = onDocumentUpdated(
 );
 
 
-// Admin-only daily readout. Dates are interpreted as UTC calendar days.
+// Admin-only daily readout. Dates are interpreted as Europe/Istanbul calendar days.
 // This reports ledger balances; it does not initiate collection or payout.
 exports.getDailyDriverPaymentSummary = onCall(async (request) => {
   if (!request.auth || request.auth.token.admin !== true) {
