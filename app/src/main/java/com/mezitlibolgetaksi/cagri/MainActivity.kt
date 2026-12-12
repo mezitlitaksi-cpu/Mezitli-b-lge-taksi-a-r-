@@ -120,6 +120,7 @@ class MainActivity : Activity() {
     private var activeStop2Marker: Marker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
+    private var routeDirectionArrowMarker: Marker? = null
     private var navigationTts: TextToSpeech? = null
     private var navigationVoiceReady = false
     private var navigationVoiceEnabled = true
@@ -1556,6 +1557,105 @@ class MainActivity : Activity() {
         return bitmap
     }
 
+    private fun updateRouteDirectionArrow(location: Location) {
+        val points = activeRoutePoints
+        val map = mapView ?: return
+        if (points.size < 2) {
+            clearRouteDirectionArrow()
+            return
+        }
+
+        val referenceLat = Math.toRadians(location.latitude)
+        val metersPerLonDegree = 111320.0 * kotlin.math.cos(referenceLat)
+        val metersPerLatDegree = 110540.0
+        var bestDistanceSquared = Double.MAX_VALUE
+        var bestLatitude = points.first().latitude
+        var bestLongitude = points.first().longitude
+        var bestSegment = 0
+
+        for (index in 0 until points.size - 1) {
+            val start = points[index]
+            val end = points[index + 1]
+            val ax = (start.longitude - location.longitude) * metersPerLonDegree
+            val ay = (start.latitude - location.latitude) * metersPerLatDegree
+            val bx = (end.longitude - location.longitude) * metersPerLonDegree
+            val by = (end.latitude - location.latitude) * metersPerLatDegree
+            val dx = bx - ax
+            val dy = by - ay
+            val lengthSquared = dx * dx + dy * dy
+            val fraction = if (lengthSquared > 0.0001) {
+                (-(ax * dx + ay * dy) / lengthSquared).coerceIn(0.0, 1.0)
+            } else 0.0
+            val projectedX = ax + fraction * dx
+            val projectedY = ay + fraction * dy
+            val distanceSquared = projectedX * projectedX + projectedY * projectedY
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared
+                bestLatitude = start.latitude + (end.latitude - start.latitude) * fraction
+                bestLongitude = start.longitude + (end.longitude - start.longitude) * fraction
+                bestSegment = index
+            }
+        }
+
+        val segmentStart = points[bestSegment]
+        val segmentEnd = points[bestSegment + 1]
+        val startLocation = Location("route").apply {
+            latitude = segmentStart.latitude
+            longitude = segmentStart.longitude
+        }
+        val endLocation = Location("route").apply {
+            latitude = segmentEnd.latitude
+            longitude = segmentEnd.longitude
+        }
+        val routeBearing = startLocation.bearingTo(endLocation)
+        val marker = routeDirectionArrowMarker ?: Marker(map).also {
+            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            it.icon = BitmapDrawable(resources, createBlueDirectionArrow())
+            it.title = "Sürüş yönü"
+            map.overlays.add(it)
+            routeDirectionArrowMarker = it
+        }
+        marker.position = GeoPoint(bestLatitude, bestLongitude)
+        marker.rotation = routeBearing
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        map.invalidate()
+    }
+
+    private fun clearRouteDirectionArrow() {
+        routeDirectionArrowMarker?.let { mapView?.overlays?.remove(it) }
+        routeDirectionArrowMarker = null
+    }
+
+    private fun createBlueDirectionArrow(): Bitmap {
+        val size = (60 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = size / 48f
+        canvas.save()
+        canvas.scale(scale, scale)
+        val arrow = Path().apply {
+            moveTo(24f, 3f)
+            lineTo(43f, 43f)
+            lineTo(24f, 33f)
+            lineTo(5f, 43f)
+            close()
+        }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(25, 118, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(arrow, outline)
+        canvas.drawPath(arrow, fill)
+        canvas.restore()
+        return bitmap
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -1616,6 +1716,7 @@ class MainActivity : Activity() {
                         // Harita oku ve kamera aynı GPS örneğini kullansın.
                         myLocationOverlay?.onLocationChanged(displayLocation, null)
                         updateActiveRouteProgress(location)
+                        updateRouteDirectionArrow(location)
                     } else {
                         // Yolculuk başlamadan harita kuzey-yukarı görünümünde kalır.
                         mapView?.setMapOrientation(0f)
@@ -2172,6 +2273,7 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
+                    lastDriverLocation?.let { updateRouteDirectionArrow(it) }
                     if (points.size >= 2 && !activeRideCameraFocused) {
                         mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
                     } else if (activeRideCameraFocused) {
@@ -2498,6 +2600,7 @@ class MainActivity : Activity() {
         activeStop2Marker = null
         activeRouteLine?.let { mapView?.overlays?.remove(it) }
         activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+        clearRouteDirectionArrow()
         activeRouteLine = null
         activeRoutePoints = emptyList()
         activeRouteProgressIndex = 0
@@ -2659,6 +2762,7 @@ class MainActivity : Activity() {
             activeStop2Marker = null
             activeRouteLine?.let { mapView?.overlays?.remove(it) }
             activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+            clearRouteDirectionArrow()
             activeRouteLine = null
             activeRoutePoints = emptyList()
             activeRouteProgressIndex = 0
@@ -2736,6 +2840,7 @@ class MainActivity : Activity() {
                 clearNavigationVoice()
                 activeRouteLine?.let { mapView?.overlays?.remove(it) }
                 activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
+                clearRouteDirectionArrow()
                 activeRouteLine = null
                 activeRoutePoints = emptyList()
                 activeRouteProgressIndex = 0
