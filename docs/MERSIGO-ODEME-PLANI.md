@@ -5,8 +5,8 @@ Bu klasördeki `payment-calculator.js`, onaylanan başlangıç modelinin yalnız
 - Platform komisyonu: yolculuk bedelinin %15'i.
 - Komisyon KDV'si: komisyon üzerine ayrıca hesaplanır; varsayılan %20 yalnızca örnek/test değeridir ve yapılandırılabilir.
 - Yolcu promosyonu: yolcu tahsilatından düşülür ve MERSİGO tarafından finanse edilmiş olarak işaretlenir.
-- Sürücü hak edişi: yolculuk bedeli eksi %15 komisyon; promosyon sürücü hak edişini azaltmaz.
-- Komisyon KDV'si sürücü hak edişinden gizlice kesilmez; ayrı hizmet faturası kalemi olarak raporlanır.
+- Sürücü hak edişi önizlemesi: yolculuk bedeli eksi %15 komisyon ve komisyon üzerinden ayrıca hesaplanan KDV; promosyon sürücü hak edişini azaltmaz.
+- Komisyon KDV'si ayrı vergi kalemi olarak raporlanır ve onaylanan toplam hizmet bedeline dahil edilerek sürücü mahsuplaşmasında gösterilir; gerçek fatura/mahsup yöntemi mali müşavir teyidine tabidir.
 
 ## Önemli sınırlar
 
