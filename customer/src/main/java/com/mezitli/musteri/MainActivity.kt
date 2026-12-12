@@ -231,9 +231,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = 0
+        applyTransparentSystemBars()
         buildScreen()
         ensureCustomerCancellationChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -241,6 +239,21 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 304)
         }
         ensureCustomerSession()
+    }
+
+    private fun applyTransparentSystemBars() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     // Uber-style map-first home: the map fills the screen and the ride controls float above it.
@@ -256,10 +269,6 @@ class MainActivity : Activity() {
         // Yolcu ana ekranı açık harita ve açık panel ile başlar.
         nightMapMode = false
         mapThemePrefs.edit().putBoolean("night", false).putBoolean("mersigo_light_map_v1", true).apply()
-
-        window.statusBarColor = surface
-        window.navigationBarColor = surface
-        window.decorView.systemUiVisibility = 0
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
@@ -922,6 +931,20 @@ class MainActivity : Activity() {
         root.addView(passengerCompassButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(12), dp(12), 0)
         })
+
+        // Üstteki kısayolları durum çubuğunun altına al; harita sistem çubuklarının arkasında kalsın.
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val topInset = insets.systemWindowInsetTop
+            (menuButton.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                lp.topMargin = topInset + dp(12)
+                menuButton.layoutParams = lp
+            }
+            (passengerCompassButton.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                lp.topMargin = topInset + dp(12)
+                passengerCompassButton.layoutParams = lp
+            }
+            insets
+        }
 
         // Yolcu mesaj kısayolu: aktif yolculukta sürücüyle uygulama içi sohbeti açar.
         val passengerMessageButton = ImageButton(this).apply {
