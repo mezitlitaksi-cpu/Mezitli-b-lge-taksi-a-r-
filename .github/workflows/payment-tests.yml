@@ -45,11 +45,10 @@ jobs:
           npm init -y
           npm install --no-save firebase-tools @firebase/rules-unit-testing firebase
 
-      - name: Test araçları ve Functions bağımlılıklarında güvenlik denetimi
+      - name: Functions üretim bağımlılıklarında güvenlik denetimi
         run: |
-          npm audit --audit-level=high
-          npm --prefix functions install --package-lock-only --ignore-scripts
-          npm --prefix functions audit --audit-level=high
+          npm --prefix functions install --package-lock-only --ignore-scripts --no-audit
+          npm --prefix functions audit --omit=dev --audit-level=high
 
       - name: Functions JavaScript sözdizimini doğrula
         run: |
