@@ -1,4 +1,4 @@
-name: V11 Ok Düzeltmesi - Derleme Kontrolü
+name: V11 Ok Düzeltmesi - İmzalı Sürücü Derlemesi
 
 on:
   push:
@@ -36,22 +36,44 @@ jobs:
       - name: Yalnızca sürücü uygulamasını derle
         run: gradle :app:assembleDebug --stacktrace
 
-      - name: Paket ve sürüm kontrolü
+      - name: Sürücü APK'sını kayıtlı kalıcı anahtarla imzala
+        shell: bash
+        env:
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 secret eksik"; exit 1; }
+          test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD secret eksik"; exit 1; }
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
+          INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
+          SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
+          printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          mv "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
+          rm -f "$KEYSTORE"
+
+      - name: Paket, sürüm ve imza kontrolü
         shell: bash
         run: |
           set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'" /tmp/apk-badging.txt
           grep -q "versionCode='13'" /tmp/apk-badging.txt
           sha256sum "$APK"
 
-      - name: Derleme APK'sını yükle (kurulum için değil)
+      - name: İmzalı sürücü APK'sını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: MERSIGO-V11-OK-DUZELTMESI-UNSIGNED-DEBUG
+          name: MERSIGO-V11-OK-DUZELTMESI-SIGNED-DRIVER
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
           if-no-files-found: error
