@@ -248,6 +248,89 @@ exports.getDailyDriverPaymentSummary = onCall(async (request) => {
 });
 
 
+// Final fare is proposed by the assigned driver and must be confirmed by the passenger.
+// Only this trusted callable can mark the ride completed and set finalFare.
+exports.proposeRideFinalFare = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in is required.");
+  const rideId = request.data?.rideId;
+  const finalFare = request.data?.finalFare;
+  if (typeof rideId !== "string" || !rideId.trim() ||
+      !Number.isSafeInteger(finalFare) || finalFare <= 0 || finalFare > 100000) {
+    throw new HttpsError("invalid-argument", "rideId and a valid finalFare are required.");
+  }
+  const db = getFirestore();
+  const rideRef = db.collection("rideRequests").doc(rideId);
+  const proposalRef = db.collection("rideFinalFareProposals").doc(rideId);
+  return db.runTransaction(async (tx) => {
+    const rideSnap = await tx.get(rideRef);
+    const proposalSnap = await tx.get(proposalRef);
+    if (!rideSnap.exists) throw new HttpsError("not-found", "Ride was not found.");
+    const ride = rideSnap.data();
+    if (ride.driverId !== request.auth.uid) {
+      throw new HttpsError("permission-denied", "Only the assigned driver can propose the fare.");
+    }
+    if (ride.status !== "inProgress") {
+      throw new HttpsError("failed-precondition", "Only an active ride can receive a final fare proposal.");
+    }
+    if (proposalSnap.exists && proposalSnap.data().status === "pending") {
+      throw new HttpsError("already-exists", "A fare proposal is already awaiting passenger confirmation.");
+    }
+    tx.set(proposalRef, {
+      rideId, customerId: ride.customerId, driverId: ride.driverId,
+      proposedFare: finalFare, status: "pending",
+      proposedBy: request.auth.uid,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    return { rideId, proposedFare: finalFare, status: "pending" };
+  });
+});
+
+exports.respondRideFinalFare = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in is required.");
+  const rideId = request.data?.rideId;
+  const approve = request.data?.approve;
+  if (typeof rideId !== "string" || !rideId.trim() || typeof approve !== "boolean") {
+    throw new HttpsError("invalid-argument", "rideId and boolean approve are required.");
+  }
+  const db = getFirestore();
+  const rideRef = db.collection("rideRequests").doc(rideId);
+  const proposalRef = db.collection("rideFinalFareProposals").doc(rideId);
+  return db.runTransaction(async (tx) => {
+    const rideSnap = await tx.get(rideRef);
+    const proposalSnap = await tx.get(proposalRef);
+    if (!rideSnap.exists || !proposalSnap.exists) {
+      throw new HttpsError("not-found", "Ride or fare proposal was not found.");
+    }
+    const ride = rideSnap.data();
+    const proposal = proposalSnap.data();
+    if (ride.customerId !== request.auth.uid) {
+      throw new HttpsError("permission-denied", "Only the passenger can confirm the final fare.");
+    }
+    if (ride.status !== "inProgress" || proposal.status !== "pending" ||
+        proposal.customerId !== request.auth.uid || proposal.driverId !== ride.driverId) {
+      throw new HttpsError("failed-precondition", "The fare proposal is no longer valid.");
+    }
+    if (!approve) {
+      tx.update(proposalRef, {
+        status: "rejected", rejectedAt: FieldValue.serverTimestamp(),
+        rejectedBy: request.auth.uid, updatedAt: FieldValue.serverTimestamp()
+      });
+      return { rideId, status: "rejected" };
+    }
+    tx.update(rideRef, {
+      finalFare: proposal.proposedFare,
+      status: "completed",
+      completedAt: FieldValue.serverTimestamp()
+    });
+    tx.update(proposalRef, {
+      status: "confirmed", confirmedAt: FieldValue.serverTimestamp(),
+      confirmedBy: request.auth.uid, updatedAt: FieldValue.serverTimestamp()
+    });
+    return { rideId, status: "completed", finalFare: proposal.proposedFare };
+  });
+});
+
 // Payment method changes require separate approval from both ride participants.
 // These callables only change the selected method; they do not collect or move money.
 exports.requestRidePaymentMethodChange = onCall(async (request) => {
