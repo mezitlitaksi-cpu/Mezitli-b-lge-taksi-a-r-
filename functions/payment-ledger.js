@@ -39,7 +39,7 @@ function buildRidePaymentRecord(rideId, ride, now = new Date()) {
     commissionVatAmount: preview.vatAmount,
     platformFeeInvoiceTotal: preview.platformFeeInvoiceTotal,
     driverEarning: preview.driverEarning,
-    paymentStatus: ride.paymentMethod === "cash" ? "collected_by_driver" : "awaiting_provider",
+    paymentStatus: ride.paymentMethod === "cash" ? "cash_collection_not_verified" : "awaiting_provider",
     recordStatus: "calculation_only",
     moneyMovementEnabled: false,
     createdAt: now
