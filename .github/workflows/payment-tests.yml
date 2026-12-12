@@ -1,0 +1,28 @@
+name: MERSİGO Ödeme Hesaplama Testleri
+
+on:
+  push:
+    branches:
+      - feature/mersigo-payment-foundation
+    paths:
+      - "functions/payment-calculator.js"
+      - "functions/payment-calculator.test.js"
+      - "functions/payment-ledger.js"
+      - "functions/payment-ledger.test.js"
+      - ".github/workflows/payment-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  payment-unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Ödeme hesaplama ve kayıt testlerini çalıştır
+        run: node --test functions/payment-calculator.test.js functions/payment-ledger.test.js
