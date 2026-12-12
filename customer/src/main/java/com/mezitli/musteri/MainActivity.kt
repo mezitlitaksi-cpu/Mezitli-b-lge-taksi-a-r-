@@ -860,7 +860,7 @@ class MainActivity : Activity() {
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
         dockScroll.visibility = View.GONE
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(390), Gravity.BOTTOM).apply {
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(430), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(12))
         })
 
@@ -2402,11 +2402,19 @@ class MainActivity : Activity() {
                             driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
+                            cancelRideButton.post {
+                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
+                            }
                         }
                         "accepted" -> {
                             driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                             cancelRideButton.visibility = View.VISIBLE
+                            cancelRideButton.post {
+                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
+                            }
                         }
                         "arrived" -> {
                             driverInfoCard.visibility = View.VISIBLE
@@ -2416,11 +2424,19 @@ class MainActivity : Activity() {
                             }
                             rideStatusLabel.text = "Taksin geldi! Seni bekliyor."
                             cancelRideButton.visibility = View.VISIBLE
+                            cancelRideButton.post {
+                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
+                            }
                         }
                         "inProgress" -> {
                             driverInfoCard.visibility = View.VISIBLE
                             rideStatusLabel.text = "Yolculuğun başladı."
                             cancelRideButton.visibility = View.VISIBLE
+                            cancelRideButton.post {
+                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
+                            }
                         }
                         "completed" -> {
                             val completedRideId = snapshot.id
