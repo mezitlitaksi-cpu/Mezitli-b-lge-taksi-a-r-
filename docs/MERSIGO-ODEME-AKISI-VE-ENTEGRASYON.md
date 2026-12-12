@@ -140,3 +140,16 @@ Geliştirme dalına iki callable işlev eklendi:
 Yolcu uygulamasında çağrı öncesi ödeme seçimi eklendi: `Nakit` veya `Kart (test)`. Seçim yeni `rideRequests` belgesine `paymentMethod` olarak yazılır. Firestore oluşturma kuralı yalnızca `cash` ve `card` değerlerini kabul eder. Kart seçeneği ekranda açıkça test olarak işaretlidir; canlı kart tahsilatı değildir.
 
 Bu geliştirme dalındaki Android ve Firebase kodları henüz derlenip/emülatörde test edilmemiş ve Firebase'e dağıtılmamıştır. Sürücü uygulamasına yöntem değişikliği bildirimi/yanıt ekranı ve yolcu uygulamasına istek/yanıt ekranı eklenmesi, ardından otomatik testler ve güvenlik kuralı testleri gereklidir.
+
+
+## 12. Kesin ücret onayı ve uygulama bağlantısı (geliştirme dalı)
+
+Yeni sunucu akışı:
+- proposeRideFinalFare: yalnızca atanmış sürücü aktif yolculuk için pozitif ve sınırlandırılmış TL tutarı önerebilir. Bekleyen bir öneri varken ikinci öneri açılamaz.
+- respondRideFinalFare: yalnızca yolcu onaylayabilir veya reddedebilir. Onayda sunucu finalFare alanını yazar ve yolculuğu completed yapar; ret halinde yolculuk aktif kalır.
+- rideFinalFareProposals/{rideId} kayıtları yalnızca yolcu/sürücü/yönetici tarafından okunabilir; istemci doğrudan yazamaz.
+- Firestore sürücü güncelleme kuralından completed ve completedAt yazma yetkisi çıkarıldı. Böylece sürücü istemcisi yolculuğu ücret onayı olmadan tamamlayamaz.
+- Sürücü ekranında kesin ücret düzenlenip yolcu onayına gönderilebilir. Yolcu uygulaması öneri belgesini dinleyerek onay/ret ekranı gösterir.
+- Sürücü ve yolcu uygulamalarında karşı tarafın ödeme yöntemi değişikliği isteğine onay/ret penceresi eklendi. Yöntem değiştirme isteğini başlatma kontrolleri henüz her iki uygulamanın ekranlarına tamamlanmış değildir.
+
+Önemli: Kod değişiklikleri yalnızca feature/mersigo-payment-foundation dalındadır. Android derlemesi, Node testleri, Firestore Rules Emulator testi ve uçtan uca test henüz çalıştırılmadı. Firebase deploy, ana dala birleştirme, APK üretimi/yayımlama ve canlı ödeme işlemi yapılmadı.
