@@ -283,6 +283,18 @@ class MainActivity : Activity() {
         }
         applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
+        // Yolcunun mevcut GPS konumunu haritada belirgin mavi konum noktası olarak göster.
+        val blueLocationIcon = Bitmap.createBitmap(dp(36), dp(36), Bitmap.Config.ARGB_8888)
+        Canvas(blueLocationIcon).apply {
+            val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            iconPaint.color = Color.WHITE
+            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(15).toFloat(), iconPaint)
+            iconPaint.color = Color.rgb(25, 125, 225)
+            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(12).toFloat(), iconPaint)
+            iconPaint.color = Color.WHITE
+            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(4).toFloat(), iconPaint)
+        }
+        locationOverlay.setPersonIcon(blueLocationIcon)
         // Yolcu haritasında üstte sabit mavi yön oku gösterme; yön işaretleri yalnızca güzergâh çizgisinde kalır.
         mapView.overlays.add(object : Overlay() {
             private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
