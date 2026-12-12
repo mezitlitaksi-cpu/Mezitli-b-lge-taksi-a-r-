@@ -121,7 +121,10 @@ class MainActivity : Activity() {
     private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
     private var paymentMethodChangeListener: ListenerRegistration? = null
+    private var finalFareProposalListener: ListenerRegistration? = null
+    private var observedPaymentMethodRideId: String? = null
     private var lastShownPaymentMethodChangeId: String? = null
+    private var lastDriverFinalFareProposalStatus: String? = null
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
@@ -2473,7 +2476,15 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             val status = snapshot.getString("status")
-            listenForDriverPaymentMethodChange(rideRef.id)
+            if (observedPaymentMethodRideId != rideRef.id) {
+                paymentMethodChangeListener?.remove()
+                finalFareProposalListener?.remove()
+                observedPaymentMethodRideId = rideRef.id
+                lastShownPaymentMethodChangeId = null
+                lastDriverFinalFareProposalStatus = null
+                listenForDriverPaymentMethodChange(rideRef.id)
+                listenForDriverFinalFareProposal(rideRef.id)
+            }
             val routeUpdateMillis = snapshot.getTimestamp("routeUpdatedAt")?.toDate()?.time
             val observedDestination = snapshot.getString("destination").orEmpty()
             if (observedRouteRideId != rideRef.id) {
@@ -2516,6 +2527,13 @@ class MainActivity : Activity() {
                 activeRideId = null
                 activeRideListener?.remove()
                 activeRideListener = null
+                paymentMethodChangeListener?.remove()
+                paymentMethodChangeListener = null
+                finalFareProposalListener?.remove()
+                finalFareProposalListener = null
+                observedPaymentMethodRideId = null
+                lastShownPaymentMethodChangeId = null
+                lastDriverFinalFareProposalStatus = null
             }
         }
     }
@@ -2559,6 +2577,30 @@ class MainActivity : Activity() {
                             }
                     }
                     .show()
+            }
+    }
+
+    private fun listenForDriverFinalFareProposal(rideId: String) {
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = FirebaseFirestore.getInstance()
+            .collection("rideFinalFareProposals").document(rideId)
+            .addSnapshotListener { proposal, error ->
+                if (error != null || proposal == null || !proposal.exists()) return@addSnapshotListener
+                val status = proposal.getString("status") ?: return@addSnapshotListener
+                if (status == lastDriverFinalFareProposalStatus) return@addSnapshotListener
+                lastDriverFinalFareProposalStatus = status
+                when (status) {
+                    "pending" -> firebaseStatus.text = "Kesin ücret yolcu onayını bekliyor."
+                    "rejected" -> {
+                        firebaseStatus.text = "Yolcu kesin ücreti onaylamadı. Ücreti görüşüp yeniden gönderebilirsin."
+                        AlertDialog.Builder(this)
+                            .setTitle("Kesin ücret onaylanmadı")
+                            .setMessage("Yolcu bildirilen ücreti onaylamadı. Yolculuk devam ediyor; ücret üzerinde anlaşınca yeni bir tutar gönderebilirsin.")
+                            .setPositiveButton("TAMAM", null)
+                            .show()
+                    }
+                    "confirmed" -> firebaseStatus.text = "Yolcu kesin ücreti onayladı."
+                }
             }
     }
 
