@@ -3219,7 +3219,7 @@ class MainActivity : Activity() {
                 text = "ÖDEME: ${if (currentMethod == "card") "KART (TEST)" else "NAKİT"} • DEĞİŞTİR"
                 isAllCaps = false
                 setTextColor(Color.WHITE)
-                background = arkaPlan(turquoise, 13)
+                background = arkaPlan(mavi, 13)
                 setOnClickListener { requestDriverPaymentMethodChange(rideRef.id, currentMethod) }
             }, genislik(MATCH, dp(44), dp(2)))
         }
