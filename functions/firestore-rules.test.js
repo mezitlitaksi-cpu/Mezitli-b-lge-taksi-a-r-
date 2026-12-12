@@ -79,6 +79,38 @@ async function seedActiveRide() {
   });
 }
 
+test("driver cannot skip the arrived step and start directly from accepted", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rideRequests", "ride-transition-1"), {
+      customerId: "passenger-1",
+      driverId: "driver-1",
+      status: "accepted",
+      paymentMethod: "cash"
+    });
+  });
+  const db = testEnv.authenticatedContext("driver-1").firestore();
+  await assertFails(updateDoc(doc(db, "rideRequests", "ride-transition-1"), {
+    status: "inProgress",
+    startedAt: Timestamp.now()
+  }));
+});
+
+test("assigned driver may move accepted ride to arrived", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rideRequests", "ride-transition-2"), {
+      customerId: "passenger-1",
+      driverId: "driver-1",
+      status: "accepted",
+      paymentMethod: "cash"
+    });
+  });
+  const db = testEnv.authenticatedContext("driver-1").firestore();
+  await assertSucceeds(updateDoc(doc(db, "rideRequests", "ride-transition-2"), {
+    status: "arrived",
+    driverArrivedAt: Timestamp.now()
+  }));
+});
+
 test("passenger cannot directly change payment method on a ride", async () => {
   await seedActiveRide();
   const db = testEnv.authenticatedContext("passenger-1").firestore();
