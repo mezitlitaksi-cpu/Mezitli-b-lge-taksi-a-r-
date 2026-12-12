@@ -2,7 +2,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main, mersigo-location-cost-phase1, mersigo-maplibre-migration ]
+    branches: [ main, mersigo-location-cost-phase1, mersigo-maplibre-migration, feature/payment-method-58mb-passenger ]
   workflow_dispatch:
 
 jobs:
@@ -28,9 +28,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 14' app/build.gradle.kts
-          grep -q 'versionName = "2.9.0"' app/build.gradle.kts
-          echo "Sürücü sürümü: V14 / 2.9.0"
+          grep -q 'versionCode = 13' app/build.gradle.kts
+          grep -q 'versionName = "2.8.0"' app/build.gradle.kts
+          echo "Sürücü sürümü: V13 / 2.8.0"
 
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
@@ -56,7 +56,7 @@ jobs:
       - name: Yolcu APK'sını bağımsız olarak yükle
         uses: actions/upload-artifact@v4
         with:
-          name: MERSIGO-Yolcu-v13-${{ github.run_number }}
+          name: MERSIGO-Yolcu-v12-${{ github.run_number }}
           path: customer/build/outputs/apk/debug/customer-debug.apk
           retention-days: 30
           if-no-files-found: error
@@ -124,8 +124,8 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v14.apk
-          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v13.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v13.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
             test -s "$APK"
@@ -135,9 +135,9 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v14.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
-          "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v14.apk | grep -q "versionCode='14'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v14.apk | grep -q "versionCode='13'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "versionCode='13'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
