@@ -1,0 +1,92 @@
+name: MERSIGO V13 - Rota Oku Düzeltmesi
+
+on:
+  push:
+    branches:
+      - fix/mersigo-v13-route-arrow-dec12
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/v13-route-arrow-compile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-driver:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Kaynak kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: V13 sürücü APK'sını derle
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: V13 imza anahtarını güvenli biçimde ön kontrol et
+        shell: bash
+        env:
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 secret eksik"; exit 1; }
+          test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD secret eksik"; exit 1; }
+
+          KEYSTORE="$RUNNER_TEMP/mersigo-v13.jks"
+          printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          keytool -list -v -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" -alias mersintaksi-surucu > "$RUNNER_TEMP/key-entry.txt"
+          if ! grep -q "Entry type: PrivateKeyEntry" "$RUNNER_TEMP/key-entry.txt"; then
+            echo "İmza kaydı özel anahtar içermiyor; APK imzalanmayacak."
+            grep "Entry type:" "$RUNNER_TEMP/key-entry.txt" || true
+            rm -f "$KEYSTORE"
+            exit 1
+          fi
+          echo "İmza kaydı özel anahtar içeriyor."
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          SIGNED_APK="app/build/outputs/apk/debug/app-debug-v13-signed.apk"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$APK"
+          mv "$SIGNED_APK" "$APK"
+          rm -f "$KEYSTORE" "$RUNNER_TEMP/key-entry.txt"
+
+      - name: Paket, sürüm ve V13 imzasını doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          EXPECTED="d199e7664e23df8d0453bce799efa3ea6e6782e85d9aebba160509e28def714a"
+
+          test -s "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/signature.txt"
+          grep -qi "$EXPECTED" "$RUNNER_TEMP/signature.txt"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "versionCode='13'" "$RUNNER_TEMP/apk-badging.txt"
+          sha256sum "$APK"
+
+      - name: Doğrulanmış imzalı V13 APK'sını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MERSIGO-V13-ROTA-OKU-DUZELTMESI
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
