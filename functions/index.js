@@ -3,7 +3,10 @@ const { onValueDeleted } = require("firebase-functions/v2/database");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { Timestamp } = require("firebase-admin/firestore");
 const { buildRidePaymentRecord, buildLedgerEntries } = require("./payment-ledger");
+const { summarizeDriverLedger } = require("./payment-ledger");
 
 initializeApp();
 
@@ -211,3 +214,35 @@ exports.createRidePaymentLedgerOnCompletion = onDocumentUpdated(
     });
   }
 );
+
+
+// Admin-only daily readout. Dates are interpreted as UTC calendar days.
+// This reports ledger balances; it does not initiate collection or payout.
+exports.getDailyDriverPaymentSummary = onCall(async (request) => {
+  if (!request.auth || request.auth.token.admin !== true) {
+    throw new HttpsError("permission-denied", "Only an administrator can view payment summaries.");
+  }
+  const driverId = request.data?.driverId;
+  const date = request.data?.date;
+  if (typeof driverId !== "string" || !driverId.trim() ||
+      typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new HttpsError("invalid-argument", "driverId and date (YYYY-MM-DD) are required.");
+  }
+  const start = new Date(date + "T00:00:00.000Z");
+  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) {
+    throw new HttpsError("invalid-argument", "date is not a valid calendar date.");
+  }
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const snapshot = await getFirestore().collection("paymentLedger")
+    .where("driverId", "==", driverId)
+    .where("createdAt", ">=", Timestamp.fromDate(start))
+    .where("createdAt", "<", Timestamp.fromDate(end))
+    .get();
+  const entries = snapshot.docs.map((doc) => doc.data());
+  return {
+    driverId,
+    date,
+    timezone: "UTC",
+    ...summarizeDriverLedger(entries)
+  };
+});
