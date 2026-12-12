@@ -2083,12 +2083,12 @@ class MainActivity : Activity() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
-                updateRouteDirectionArrow(location)
                 updateNavigationVoice(location)
                 val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
+                    updateRouteDirectionArrow(location)
                     // Harita yönünü yalnızca güvenilir GPS hareket yönünden al.
                     // Ağ konumu (NETWORK_PROVIDER) yön bilgisi sapabildiği için haritayı döndürmez.
                     // Düşük hızda veya doğruluğu zayıf ölçümde son geçerli yön korunur.
@@ -2622,7 +2622,6 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
                     activeRoutePoints = points
-                    lastDriverLocation?.let { updateRouteDirectionArrow(it) }
                     navigationInstructions.clear()
                     navigationInstructions.addAll(parsedInstructions)
                     activeRouteLine?.let { mapView?.overlays?.remove(it) }
@@ -2672,6 +2671,7 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
+                    lastDriverLocation?.let { updateRouteDirectionArrow(it) }
                     if (points.size >= 2) {
                         if (fitEntireRoute) {
                             mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
