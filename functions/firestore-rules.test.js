@@ -11,6 +11,7 @@ const {
 const {
   doc,
   setDoc,
+  updateDoc,
   Timestamp
 } = require("firebase/firestore");
 
@@ -66,6 +67,46 @@ function passengerRideWrite() {
     paymentMethod: "cash"
   });
 }
+
+async function seedActiveRide() {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rideRequests", "ride-active-1"), {
+      customerId: "passenger-1",
+      driverId: "driver-1",
+      status: "inProgress",
+      paymentMethod: "cash"
+    });
+  });
+}
+
+test("passenger cannot directly change payment method on a ride", async () => {
+  await seedActiveRide();
+  const db = testEnv.authenticatedContext("passenger-1").firestore();
+  await assertFails(updateDoc(doc(db, "rideRequests", "ride-active-1"), {
+    paymentMethod: "card"
+  }));
+});
+
+test("participants cannot directly create final fare proposals", async () => {
+  await seedActiveRide();
+  const db = testEnv.authenticatedContext("driver-1").firestore();
+  await assertFails(setDoc(doc(db, "rideFinalFareProposals", "ride-active-1"), {
+    rideId: "ride-active-1",
+    status: "pending",
+    proposedFare: 300
+  }));
+});
+
+test("participants cannot directly write payment method change approvals", async () => {
+  await seedActiveRide();
+  const db = testEnv.authenticatedContext("passenger-1").firestore();
+  await assertFails(setDoc(doc(db, "ridePaymentMethodChanges", "ride-active-1"), {
+    rideId: "ride-active-1",
+    fromMethod: "cash",
+    toMethod: "card",
+    status: "pending"
+  }));
+});
 
 test("allows a passenger to target a different approved and online driver", async () => {
   await seedTargetDriver();
