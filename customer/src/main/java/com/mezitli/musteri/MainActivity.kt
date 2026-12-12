@@ -855,7 +855,10 @@ class MainActivity : Activity() {
             elevation = dp(5).toFloat()
             stateListAnimator = null
             visibility = View.GONE
-            setOnClickListener { requestTaxi() }
+            setOnClickListener {
+                rideStatusLabel.text = "Taksi çağrısı kontrol ediliyor..."
+                requestTaxi()
+            }
         }
         taxiCallButton = call
         dock.addView(call, LinearLayout.LayoutParams(-1, dp(51)))
@@ -909,14 +912,17 @@ class MainActivity : Activity() {
         })
 
         val dockScroll = android.widget.ScrollView(this).apply {
-            isFillViewport = false
+            isFillViewport = true
             clipToPadding = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             addView(dock)
         }
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
         dockScroll.visibility = View.GONE
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(430), Gravity.BOTTOM).apply {
+        val bookingPanelHeight = (resources.displayMetrics.heightPixels /
+            resources.displayMetrics.density * 0.68f).toInt()
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(bookingPanelHeight), Gravity.BOTTOM).apply {
             setMargins(0, 0, 0, dp(12))
         })
 
@@ -934,6 +940,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 visibility = View.GONE
                 dockScroll.visibility = View.VISIBLE
+                dockScroll.post { dockScroll.scrollTo(0, 0) }
             }
         }
         bookingPrompt.addView(label("Nereye?", 15f, ink, true), LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -950,6 +957,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 bookingPrompt.visibility = View.GONE
                 dockScroll.visibility = View.VISIBLE
+                dockScroll.post { dockScroll.scrollTo(0, 0) }
             }
         }, LinearLayout.LayoutParams(dp(48), dp(44)))
         val bookingHeader = LinearLayout(this).apply {
@@ -2299,6 +2307,10 @@ class MainActivity : Activity() {
                     fareLabel.text = String.format(Locale.getDefault(), "Tahmini %.1f km  •  %d TL", km, fare)
                     taxiCallButton.visibility = View.VISIBLE
                     rideStatusLabel.text = "Rota hazır. Taksi çağırabilirsin."
+                    taxiCallButton.post {
+                        (taxiCallButton.parent?.parent as? android.widget.ScrollView)
+                            ?.smoothScrollTo(0, taxiCallButton.bottom)
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
