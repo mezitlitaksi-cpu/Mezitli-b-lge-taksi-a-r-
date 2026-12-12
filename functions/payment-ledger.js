@@ -35,6 +35,9 @@ function buildRidePaymentRecord(rideId, ride, now = new Date()) {
     passengerPayable: preview.passengerPayable,
     commissionRate: preview.commissionRate,
     commissionAmount: preview.commissionAmount,
+    commissionVatRate: preview.vatRate,
+    commissionVatAmount: preview.vatAmount,
+    platformFeeInvoiceTotal: preview.platformFeeInvoiceTotal,
     driverEarning: preview.driverEarning,
     paymentStatus: ride.paymentMethod === "cash" ? "collected_by_driver" : "awaiting_provider",
     recordStatus: "calculation_only",
@@ -73,6 +76,19 @@ function buildLedgerEntries(payment, now = new Date()) {
       });
     }
   }
+  if (payment.commissionVatAmount > 0) {
+    entries.push({
+      id: payment.rideId + "_platform_commission_vat_payable",
+      rideId: payment.rideId,
+      driverId: payment.driverId,
+      type: "platform_commission_vat_payable",
+      driverBalanceDelta: 0,
+      amount: payment.commissionVatAmount,
+      currency: payment.currency,
+      createdAt: now,
+      immutable: true
+    });
+  }
   if (payment.method === "card") {
     entries.push({
       id: payment.rideId + "_card_driver_earning_pending",
@@ -96,6 +112,7 @@ function summarizeDriverLedger(entries) {
     cashCommissionDue: 0,
     promotionSupportDue: 0,
     cardDriverEarningPending: 0,
+    platformCommissionVatPayable: 0,
     netDriverBalanceDueToPlatform: 0,
     moneyMovementEnabled: false
   };
@@ -103,9 +120,10 @@ function summarizeDriverLedger(entries) {
     if (entry.type === "commission_due") result.cashCommissionDue += entry.amount;
     if (entry.type === "promotion_reimbursement_due") result.promotionSupportDue += entry.amount;
     if (entry.type === "card_driver_earning_pending") result.cardDriverEarningPending += entry.amount;
+    if (entry.type === "platform_commission_vat_payable") result.platformCommissionVatPayable += entry.amount;
     result.netDriverBalanceDueToPlatform += entry.driverBalanceDelta;
   }
-  for (const key of ["cashCommissionDue", "promotionSupportDue", "cardDriverEarningPending", "netDriverBalanceDueToPlatform"]) {
+  for (const key of ["cashCommissionDue", "promotionSupportDue", "cardDriverEarningPending", "platformCommissionVatPayable", "netDriverBalanceDueToPlatform"]) {
     result[key] = Number(result[key].toFixed(2));
   }
   return result;
