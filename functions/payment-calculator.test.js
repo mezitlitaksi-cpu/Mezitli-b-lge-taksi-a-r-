@@ -31,18 +31,18 @@ test("300 TL cash ride with 50 TL promotion offsets driver commission receivable
   assert.equal(result.promotionReimbursementDueToDriver, 50);
   assert.equal(result.commissionReceivableFromDriver, 54);
   assert.equal(result.cashNetDueFromDriver, 4);
-  assert.equal(result.driverEarning, 255);
+  assert.equal(result.driverEarning, 246);
   assert.equal(result.moneyMovementEnabled, false);
 });
 
-test("300 TL cash ride without promotion leaves 45 TL commission due to MERSİGO", () => {
+test("300 TL cash ride without promotion leaves 54 TL service fee due to MERSİGO", () => {
   const result = calculateRidePaymentPreview({
     rideAmount: 300,
     paymentMethod: "cash"
   });
   assert.equal(result.cashCollectedByDriver, 300);
   assert.equal(result.promotionReimbursementDueToDriver, 0);
-  assert.equal(result.commissionReceivableFromDriver, 45);
+  assert.equal(result.commissionReceivableFromDriver, 54);
   assert.equal(result.cashNetDueFromDriver, 54);
 });
 
