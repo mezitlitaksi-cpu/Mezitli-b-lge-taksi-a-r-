@@ -54,7 +54,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.messaging.FirebaseMessaging
-import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 16, 22)
@@ -114,7 +113,6 @@ class MainActivity : Activity() {
         compassSensorManager.unregisterListener(compassSensorListener)
     }
     private lateinit var locationOverlay: MyLocationNewOverlay
-    private lateinit var rideRotationOverlay: RotationGestureOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
     private lateinit var driverInfoCard: LinearLayout
@@ -283,9 +281,6 @@ class MainActivity : Activity() {
             controller.setZoom(16.2)
             controller.setCenter(GeoPoint(36.745, 34.535))
         }
-        // Yolculuk öncesinde harita kaydırılır ve yakınlaştırılır; döndürme yalnızca yolculukta açılır.
-        rideRotationOverlay = RotationGestureOverlay(mapView).apply { isEnabled = false }
-        mapView.overlays.add(rideRotationOverlay)
         applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
         // Yolcunun mevcut GPS konumunu haritada belirgin mavi konum noktası olarak göster.
@@ -2327,9 +2322,7 @@ class MainActivity : Activity() {
                     val previousRideStatus = currentRideStatus
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
-                    if (::rideRotationOverlay.isInitialized) {
-                        rideRotationOverlay.isEnabled = (rideStatus == "inProgress")
-                    }
+                    mapView.setRotateGesturesEnabled(rideStatus == "inProgress")
                     updatePassengerNavigationBanner(rideStatus)
                     if (rideStatus in listOf("accepted", "arrived", "inProgress", "completed")) {
                         watchPassengerChatUnread(snapshot.id)
@@ -2649,7 +2642,7 @@ class MainActivity : Activity() {
         driverInfoCard.visibility = View.GONE
         currentRideId = null
         currentRideStatus = null
-        if (::rideRotationOverlay.isInitialized) rideRotationOverlay.isEnabled = false
+        if (::mapView.isInitialized) mapView.setRotateGesturesEnabled(false)
         selectedDriverId = null
         clearPublicDriverMapMarkers()
         startPublicDriverMapListener()
