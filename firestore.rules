@@ -222,6 +222,18 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /ridePaymentMethodChanges/{rideId} {
+      function parentRide() {
+        return get(/databases/$(database)/documents/rideRequests/$(rideId));
+      }
+      allow read: if signedIn()
+        && (isAdmin()
+          || parentRide().data.customerId == request.auth.uid
+          || parentRide().data.driverId == request.auth.uid);
+      // Only trusted callable functions may create or change approval records.
+      allow create, update, delete: if false;
+    }
+
     match /rideContacts/{rideId} {
       function parentRide() {
         return get(/databases/$(database)/documents/rideRequests/$(rideId));
