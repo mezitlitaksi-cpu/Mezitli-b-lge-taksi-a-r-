@@ -19,6 +19,10 @@ on:
       - "settings.gradle.kts"
       - "gradle.properties"
 
+concurrency:
+  group: mersigo-android-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-compile:
     runs-on: ubuntu-24.04
@@ -50,4 +54,16 @@ jobs:
           PY
 
       - name: Sürücü ve yolcu debug derlemesini doğrula
-        run: gradle --no-daemon :app:assembleDebug :customer:assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 :app:assembleDebug :customer:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Bağımlılık sunucusu geçici hata verdi; 30 saniye sonra tekrar denenecek."
+              sleep 30
+            fi
+          done
+          exit 1
