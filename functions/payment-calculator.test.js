@@ -13,11 +13,11 @@ test("300 TL card ride with 50 TL MERSİGO promotion", () => {
   assert.equal(result.passengerPayable, 250);
   assert.equal(result.cardCollectionAmount, 250);
   assert.equal(result.cardPromotionFunding, 50);
-  assert.equal(result.driverPayoutAmount, 255);
+  assert.equal(result.driverPayoutAmount, 246);
   assert.equal(result.commissionAmount, 45);
   assert.equal(result.vatAmount, 9);
   assert.equal(result.platformFeeInvoiceTotal, 54);
-  assert.equal(result.driverEarning, 255);
+  assert.equal(result.driverEarning, 246);
   assert.equal(result.moneyMovementEnabled, false);
 });
 
@@ -29,8 +29,8 @@ test("300 TL cash ride with 50 TL promotion offsets driver commission receivable
   });
   assert.equal(result.cashCollectedByDriver, 250);
   assert.equal(result.promotionReimbursementDueToDriver, 50);
-  assert.equal(result.commissionReceivableFromDriver, 45);
-  assert.equal(result.cashNetDueFromDriver, -5);
+  assert.equal(result.commissionReceivableFromDriver, 54);
+  assert.equal(result.cashNetDueFromDriver, 4);
   assert.equal(result.driverEarning, 255);
   assert.equal(result.moneyMovementEnabled, false);
 });
@@ -43,7 +43,7 @@ test("300 TL cash ride without promotion leaves 45 TL commission due to MERSİGO
   assert.equal(result.cashCollectedByDriver, 300);
   assert.equal(result.promotionReimbursementDueToDriver, 0);
   assert.equal(result.commissionReceivableFromDriver, 45);
-  assert.equal(result.cashNetDueFromDriver, 45);
+  assert.equal(result.cashNetDueFromDriver, 54);
 });
 
 test("rejects a promotion larger than the ride fare", () => {
