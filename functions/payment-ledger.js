@@ -82,7 +82,7 @@ function buildLedgerEntries(payment, now = new Date()) {
       rideId: payment.rideId,
       driverId: payment.driverId,
       type: "platform_commission_vat_payable",
-      driverBalanceDelta: 0,
+      driverBalanceDelta: payment.commissionVatAmount,
       amount: payment.commissionVatAmount,
       currency: payment.currency,
       createdAt: now,
