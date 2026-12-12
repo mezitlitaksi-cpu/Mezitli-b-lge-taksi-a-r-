@@ -246,3 +246,138 @@ exports.getDailyDriverPaymentSummary = onCall(async (request) => {
     ...summarizeDriverLedger(entries)
   };
 });
+
+
+// Payment method changes require separate approval from both ride participants.
+// These callables only change the selected method; they do not collect or move money.
+exports.requestRidePaymentMethodChange = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign-in is required.");
+  }
+  const rideId = request.data?.rideId;
+  const toMethod = request.data?.toMethod;
+  if (typeof rideId !== "string" || !rideId.trim() ||
+      !["card", "cash"].includes(toMethod)) {
+    throw new HttpsError("invalid-argument", "rideId and toMethod (card/cash) are required.");
+  }
+
+  const db = getFirestore();
+  const rideRef = db.collection("rideRequests").doc(rideId);
+  const changeRef = db.collection("ridePaymentMethodChanges").doc(rideId);
+  const uid = request.auth.uid;
+
+  return db.runTransaction(async (transaction) => {
+    const rideSnapshot = await transaction.get(rideRef);
+    const changeSnapshot = await transaction.get(changeRef);
+    if (!rideSnapshot.exists) {
+      throw new HttpsError("not-found", "Ride was not found.");
+    }
+    const ride = rideSnapshot.data();
+    if (!["accepted", "arrived", "inProgress"].includes(ride.status)) {
+      throw new HttpsError("failed-precondition", "Payment method can only change during an active ride.");
+    }
+    const requesterRole = ride.customerId === uid
+      ? "passenger"
+      : ride.driverId === uid ? "driver" : null;
+    if (!requesterRole) {
+      throw new HttpsError("permission-denied", "Only the ride participants can request a change.");
+    }
+    const fromMethod = ride.paymentMethod;
+    if (!["card", "cash"].includes(fromMethod) || fromMethod === toMethod) {
+      throw new HttpsError("failed-precondition", "The requested payment method is not a change.");
+    }
+    if (changeSnapshot.exists && changeSnapshot.data().status === "pending") {
+      throw new HttpsError("already-exists", "A payment method change is already awaiting approval.");
+    }
+
+    const now = FieldValue.serverTimestamp();
+    transaction.set(changeRef, {
+      rideId,
+      customerId: ride.customerId,
+      driverId: ride.driverId,
+      fromMethod,
+      toMethod,
+      requestedBy: uid,
+      requesterRole,
+      passengerApproved: requesterRole === "passenger",
+      driverApproved: requesterRole === "driver",
+      status: "pending",
+      createdAt: now,
+      updatedAt: now
+    });
+    return { rideId, fromMethod, toMethod, status: "pending", waitingFor: requesterRole === "passenger" ? "driver" : "passenger" };
+  });
+});
+
+exports.respondRidePaymentMethodChange = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign-in is required.");
+  }
+  const rideId = request.data?.rideId;
+  const approve = request.data?.approve;
+  if (typeof rideId !== "string" || !rideId.trim() || typeof approve !== "boolean") {
+    throw new HttpsError("invalid-argument", "rideId and boolean approve are required.");
+  }
+
+  const db = getFirestore();
+  const rideRef = db.collection("rideRequests").doc(rideId);
+  const changeRef = db.collection("ridePaymentMethodChanges").doc(rideId);
+  const uid = request.auth.uid;
+
+  return db.runTransaction(async (transaction) => {
+    const rideSnapshot = await transaction.get(rideRef);
+    const changeSnapshot = await transaction.get(changeRef);
+    if (!rideSnapshot.exists || !changeSnapshot.exists) {
+      throw new HttpsError("not-found", "Ride or payment method change was not found.");
+    }
+    const ride = rideSnapshot.data();
+    const change = changeSnapshot.data();
+    if (change.status !== "pending") {
+      throw new HttpsError("failed-precondition", "There is no pending payment method change.");
+    }
+    if (!["accepted", "arrived", "inProgress"].includes(ride.status) ||
+        ride.paymentMethod !== change.fromMethod) {
+      throw new HttpsError("failed-precondition", "Ride state or current payment method has changed.");
+    }
+    const role = ride.customerId === uid
+      ? "passenger"
+      : ride.driverId === uid ? "driver" : null;
+    if (!role) {
+      throw new HttpsError("permission-denied", "Only the ride participants can respond.");
+    }
+    const approvalField = role === "passenger" ? "passengerApproved" : "driverApproved";
+    if (change.requesterRole === role || change[approvalField] === true) {
+      throw new HttpsError("failed-precondition", "The other participant must respond to this request.");
+    }
+
+    if (!approve) {
+      transaction.update(changeRef, {
+        status: "rejected",
+        rejectedBy: uid,
+        rejectedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      return { rideId, status: "rejected", paymentMethod: ride.paymentMethod };
+    }
+
+    const passengerApproved = role === "passenger" || change.passengerApproved === true;
+    const driverApproved = role === "driver" || change.driverApproved === true;
+    if (passengerApproved && driverApproved) {
+      transaction.update(rideRef, { paymentMethod: change.toMethod });
+      transaction.update(changeRef, {
+        passengerApproved,
+        driverApproved,
+        status: "confirmed",
+        confirmedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      return { rideId, status: "confirmed", paymentMethod: change.toMethod };
+    }
+
+    transaction.update(changeRef, {
+      [approvalField]: true,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    return { rideId, status: "pending", waitingFor: role === "passenger" ? "driver" : "passenger" };
+  });
+});
