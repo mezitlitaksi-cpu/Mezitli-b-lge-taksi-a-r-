@@ -126,3 +126,17 @@ Kullanıcının onayladığı davranış:
 - Son ödeme: `awaiting_final_fare_confirmation`, `awaiting_payment`, `card_payment_failed`, `cash_due`, `cash_collected`, `paid`, `unpaid_review`.
 
 Bu durum adları tasarım sözleşmesidir; mevcut Android uygulamasına ve Firestore şemasına henüz bağlanmış değildir. İstemcilerin ödeme yöntemi, kesin ücret, tahsilat veya ödeme sonucunu serbestçe değiştirmesine izin verilmez. Sunucu tarafı doğrulama ve güvenlik kuralları test edilmeden bu alanlar Firestore istemci yazımına açılmaz.
+
+
+### Sunucu tarafı yöntem değişikliği altyapısı
+
+Geliştirme dalına iki callable işlev eklendi:
+
+- `requestRidePaymentMethodChange`: yalnızca yolcu veya atanmış sürücüden gelen isteği kabul eder; yolculuk aktif olmalı ve mevcut yöntem ile yeni yöntem farklı olmalıdır. Aynı yolculukta bekleyen ikinci bir istek açılamaz.
+- `respondRidePaymentMethodChange`: yalnızca diğer yolculuk tarafının yanıtını kabul eder. Ret halinde mevcut yöntem korunur; iki taraf da onaylarsa sunucu `rideRequests.paymentMethod` alanını günceller.
+
+İstekler `ridePaymentMethodChanges/{rideId}` altında tutulur. Firestore kuralları bu kayıtların yalnızca yolcuya, atanmış sürücüye ve yöneticiye okunmasına izin verir; istemci doğrudan oluşturamaz veya değiştiremez. Bu işlevler yalnızca seçili ödeme yöntemini günceller; kart tahsilatı, nakit tahsilat teyidi veya para transferi yapmaz.
+
+Yolcu uygulamasında çağrı öncesi ödeme seçimi eklendi: `Nakit` veya `Kart (test)`. Seçim yeni `rideRequests` belgesine `paymentMethod` olarak yazılır. Firestore oluşturma kuralı yalnızca `cash` ve `card` değerlerini kabul eder. Kart seçeneği ekranda açıkça test olarak işaretlidir; canlı kart tahsilatı değildir.
+
+Bu geliştirme dalındaki Android ve Firebase kodları henüz derlenip/emülatörde test edilmemiş ve Firebase'e dağıtılmamıştır. Sürücü uygulamasına yöntem değişikliği bildirimi/yanıt ekranı ve yolcu uygulamasına istek/yanıt ekranı eklenmesi, ardından otomatik testler ve güvenlik kuralı testleri gereklidir.
