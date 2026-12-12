@@ -33,18 +33,18 @@ Durum: Kullanıcı tarafından onaylanmış tasarım; canlı tahsilat/transfer e
 Promosyon MERSİGO tarafından finanse edildiği için sürücünün hak edişinden düşülmez. Örnek: 300 TL brüt yolculuk, 50 TL promosyon, %15 komisyon.
 
 - Yolcu sürücüye 250 TL nakit verir.
-- Sürücü komisyon alacağı: 45 TL.
+- Sürücüden alınacak hizmet bedeli: 45 TL komisyon + örnek %20 KDV olan 9 TL = 54 TL.
 - MERSİGO'nun sürücüye promosyon desteği: 50 TL.
-- Ön mahsuplaşma: 45 - 50 = -5 TL. Eksi tutar, MERSİGO'nun sürücüye 5 TL borçlu olduğunu gösterir.
+- Ön mahsuplaşma: 54 - 50 = 4 TL sürücünün MERSİGO'ya borcu olarak görünür. Bu yalnızca örnek hesaplamadır; nihai tahsil/mahsup yöntemi mali müşavir ve ödeme kuruluşuyla yazılı teyit edilmelidir.
 
-Promosyonsuz 300 TL nakit yolculukta sürücü 300 TL tahsil eder ve 45 TL komisyon MERSİGO'ya borç olarak izlenir. KDV/fatura ve tahsil yöntemi ayrıca mali müşavirle netleştirilir. Bu örnek hesaplama muhasebe veya hukuki görüş değildir.
+Promosyonsuz 300 TL nakit yolculukta sürücü 300 TL tahsil eder; örnek varsayımla 45 TL komisyon + 9 TL KDV olmak üzere 54 TL hizmet bedeli ayrı izlenir. KDV/fatura ve tahsil yöntemi ayrıca mali müşavirle netleştirilir. Bu örnek hesaplama muhasebe veya hukuki görüş değildir.
 
 ## 4. Hesaplama kodu
 
 `functions/payment-calculator.js` yalnızca önizleme üretir:
 
 - Kartta: yolcudan kartla tahsil edilecek tutar, MERSİGO promosyon finansmanı ve sürücüye öngörülen hak ediş aktarımı ayrı alanlardır.
-- Nakit: sürücünün yolcudan tahsil ettiği nakit, MERSİGO'nun promosyon desteği ve sürücünün komisyon borcu ayrı gösterilir. `cashNetDueFromDriver` pozitifse sürücü MERSİGO'ya borçludur; negatifse MERSİGO sürücüye borçludur.
+- Nakit: sürücünün yolcudan tahsil ettiği nakit, MERSİGO'nun promosyon desteği ve sürücünün komisyon ve komisyon KDV'sinden oluşan hizmet bedeli ayrı gösterilir. `cashNetDueFromDriver` pozitifse sürücü MERSİGO'ya borçludur; negatifse MERSİGO sürücüye borçludur.
 - `moneyMovementEnabled` her zaman `false`; kod para tahsil etmez veya göndermez.
 
 ## 5. Önerilen kayıt ayrımı
@@ -94,7 +94,7 @@ Bu aşamada aşağıdaki kodlar eklendi; henüz Firebase'e dağıtılmadı:
 
 - `functions/payment-ledger.js`: tamamlanmış yolculuk için kayıt ve değiştirilemez defter hareketlerini oluşturur; yalnızca hesaplama kaydıdır.
 - `createRidePaymentLedgerOnCompletion`: `rideRequests/{rideId}` durumu tamamlandı olduğunda çalışır. Kayıt oluşturmak için ayrıca `paymentMethod`, güvenilir biçimde onaylanmış `finalFare` ve isteğe bağlı `promotionAmount` alanları bulunmalıdır. Yalnızca `estimatedFare` varsa kayıt oluşturmaz.
-- `getDailyDriverPaymentSummary`: özel yönetici yetkisi (`admin == true`) olan oturumlar için sürücü ve UTC takvim günü bazında defter özeti verir.
+- `getDailyDriverPaymentSummary`: özel yönetici yetkisi (`admin == true`) olan oturumlar için sürücü ve Europe/Istanbul takvim günü bazında defter özeti verir.
 - Kayıt kimlikleri yolculuk kimliğine bağlıdır; tekrar tetiklenmede ikinci ödeme kaydı oluşturulmaz. Kısmi defter kaydı saptanırsa otomatik devam etmek yerine hata verip inceleme ister.
 
 Önemli mevcut entegrasyon sınırı: şu anki yolculuk uygulaması `paymentMethod` ve kesinleşmiş `finalFare` alanlarını yazmıyor; mevcut Firestore kuralları da bu alanları sürücü/yolcu istemcisine açmıyor. Bu nedenle bu tetikleyici mevcut uygulama akışında kendiliğinden ödeme kaydı üretmez. Alanlar, ayrıca tasarlanıp güvenliği test edilmiş güvenilir bir sunucu/yönetici akışıyla sağlanmadan açılmamalıdır.
