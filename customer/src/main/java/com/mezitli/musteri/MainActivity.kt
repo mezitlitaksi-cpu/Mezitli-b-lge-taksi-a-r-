@@ -444,7 +444,7 @@ class MainActivity : Activity() {
         val passengerGuidance = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(8, 35, 72))
                 cornerRadius = dp(16).toFloat()
@@ -458,33 +458,36 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            minWidth = dp(42)
+            minWidth = dp(32)
         }
         val guidanceCopy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, 0, 0)
+            setPadding(dp(6), 0, 0, 0)
         }
         passengerNavigationTitle = TextView(this).apply {
             text = "YOLCULUK DEVAM EDİYOR"
-            textSize = 15f
+            textSize = 12f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         passengerNavigationSubtitle = TextView(this).apply {
             text = "Güzergâh bilgisi hazırlanıyor"
-            textSize = 13f
+            textSize = 11f
             setTextColor(Color.rgb(220, 232, 247))
             maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         guidanceCopy.addView(passengerNavigationTitle)
         guidanceCopy.addView(passengerNavigationSubtitle)
-        passengerGuidance.addView(passengerNavigationArrow, LinearLayout.LayoutParams(dp(42), dp(48)))
+        passengerGuidance.addView(passengerNavigationArrow, LinearLayout.LayoutParams(dp(32), dp(42)))
         passengerGuidance.addView(guidanceCopy, LinearLayout.LayoutParams(0, -2, 1f))
         passengerNavigationBanner = passengerGuidance
-        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(76), Gravity.TOP).apply {
-            setMargins(dp(16), dp(12), dp(16), 0)
+        // Menü ve pusula düğmelerinin arasında kalması için paneli daralt.
+        root.addView(passengerGuidance, FrameLayout.LayoutParams(-1, dp(64), Gravity.TOP).apply {
+            setMargins(dp(72), dp(12), dp(72), 0)
         })
 
         // Sade harita ekranı: eski geniş marka kartı ve alan etiketi kaldırıldı.
