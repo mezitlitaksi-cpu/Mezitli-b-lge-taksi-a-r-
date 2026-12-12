@@ -3051,7 +3051,7 @@ class MainActivity : Activity() {
                     setPadding(dp(22), dp(22), dp(22), dp(18))
                     addView(finalFareInput, LinearLayout.LayoutParams(MATCH, dp(58)))
                     addView(TextView(this@MainActivity).apply {
-                        text = "YOLCULUK SONLANDIRILDI"
+                        text = "KESİN ÜCRET ONAYI"
                         textSize = 15f
                         gravity = Gravity.CENTER
                         letterSpacing = 0.035f
