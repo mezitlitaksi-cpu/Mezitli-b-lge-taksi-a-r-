@@ -76,6 +76,7 @@ test("card ledger tracks driver earning as pending and does not mark it paid", (
   ]);
   assert.equal(entries[0].amount, 45);
   assert.equal(entries[1].amount, 9);
+  assert.equal(entries[1].driverBalanceDelta, 0);
   assert.equal(entries[2].amount, 246);
   assert.equal(record.moneyMovementEnabled, false);
 });
