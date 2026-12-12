@@ -128,6 +128,7 @@ class MainActivity : Activity() {
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    private var activeRideRestoreInProgress = false
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
     private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
@@ -1333,6 +1334,7 @@ class MainActivity : Activity() {
             } else {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
+                restoreActiveDriverRide(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
@@ -1349,6 +1351,33 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun restoreActiveDriverRide(uid: String) {
+        if (activeRideId != null || activeRideListener != null || activeRideRestoreInProgress) return
+        activeRideRestoreInProgress = true
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("driverId", uid)
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .addOnSuccessListener { snapshot ->
+                activeRideRestoreInProgress = false
+                if (activeRideId != null || activeRideListener != null) return@addOnSuccessListener
+                val active = snapshot.documents.filter { ride ->
+                    ride.getString("status") in listOf("accepted", "arrived", "inProgress")
+                }
+                if (active.size > 1) {
+                    firebaseStatus.text = "Birden fazla açık yolculuk bulundu. Güvenlik için otomatik seçim yapılmadı."
+                    return@addOnSuccessListener
+                }
+                val ride = active.singleOrNull() ?: return@addOnSuccessListener
+                activeRideId = ride.id
+                observeActiveRide(ride.reference)
+                firebaseStatus.text = "Açık yolculuk yeniden yüklendi."
+            }
+            .addOnFailureListener { error ->
+                activeRideRestoreInProgress = false
+                firebaseStatus.text = "Açık yolculuk geri yüklenemedi: ${error.localizedMessage}"
+            }
     }
 
     private fun listenForCompletedRideSummary(uid: String) {
@@ -3803,6 +3832,7 @@ class MainActivity : Activity() {
         startFloatingBubbleService()
         mapView?.onResume()
         startCompassUpdates()
+        driverUid?.let { restoreActiveDriverRide(it) }
         if (hasLocationPermission()) {
             myLocationOverlay?.enableMyLocation()
             if (driverOnline) startDriverLocationUpdates()
