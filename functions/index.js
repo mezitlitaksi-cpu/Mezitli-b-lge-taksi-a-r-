@@ -3,6 +3,7 @@ const { onValueDeleted } = require("firebase-functions/v2/database");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { buildRidePaymentRecord, buildLedgerEntries } = require("./payment-ledger");
 
 initializeApp();
 
@@ -150,5 +151,63 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     const db = getFirestore();
     await db.collection("drivers").doc(uid).update({ isOnline: false });
     await db.collection("publicDriverLocations").doc(uid).delete();
+  }
+);
+
+
+// Completed rides can create server-owned calculation records only when a
+// trusted admin workflow has supplied paymentMethod and finalFare.
+// No client payment record writes, provider calls, or money movement occur here.
+exports.createRidePaymentLedgerOnCompletion = onDocumentUpdated(
+  { document: "rideRequests/{rideId}" },
+  async (event) => {
+    const before = event.data?.before?.data();
+    const after = event.data?.after?.data();
+    if (!before || !after) return;
+    if (before.status === "completed" || after.status !== "completed") return;
+    if (!["card", "cash"].includes(after.paymentMethod)) {
+      console.warn("Payment ledger skipped: paymentMethod is not approved.", event.params.rideId);
+      return;
+    }
+
+    const db = getFirestore();
+    const rideId = String(event.params.rideId);
+    const paymentRef = db.collection("ridePayments").doc(rideId);
+    const now = new Date();
+    let payment;
+    let entries;
+    try {
+      payment = buildRidePaymentRecord(rideId, after, now);
+      entries = buildLedgerEntries(payment, now);
+    } catch (error) {
+      console.error("Payment ledger skipped: invalid completed ride.", rideId, error.message);
+      return;
+    }
+
+    await db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(paymentRef);
+      if (existing.exists) return;
+      const ledgerRefs = entries.map((entry) =>
+        db.collection("paymentLedger").doc(entry.id)
+      );
+      const existingEntries = [];
+      for (const ledgerRef of ledgerRefs) {
+        existingEntries.push(await transaction.get(ledgerRef));
+      }
+      if (existingEntries.some((snapshot) => snapshot.exists)) {
+        throw new Error("Partial payment ledger already exists; manual review required.");
+      }
+      transaction.create(paymentRef, {
+        ...payment,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      entries.forEach((entry, index) => {
+        transaction.create(ledgerRefs[index], {
+          ...entry,
+          createdAt: FieldValue.serverTimestamp()
+        });
+      });
+    });
   }
 );
