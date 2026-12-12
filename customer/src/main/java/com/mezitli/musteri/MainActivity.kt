@@ -834,7 +834,7 @@ class MainActivity : Activity() {
         })
         dock.addView(bookingHeader, 0)
         root.addView(bookingPrompt, FrameLayout.LayoutParams(dp(190), dp(64), Gravity.BOTTOM or Gravity.START).apply {
-            setMargins(dp(14), 0, 0, dp(18))
+            setMargins(dp(14), 0, 0, dp(34))
         })
 
         fun openTab(index: Int) {
@@ -997,7 +997,7 @@ class MainActivity : Activity() {
             topMargin = dp(-3)
         })
         root.addView(messageButtonFrame, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(94), dp(12), 0)
+            setMargins(0, dp(110), dp(12), 0)
         })
         setContentView(root)
         // Alış noktası kartı gizli olduğundan, başlangıç konumunu ekran açılırken GPS'ten al.
