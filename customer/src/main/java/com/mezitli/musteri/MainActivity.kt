@@ -97,6 +97,7 @@ class MainActivity : Activity() {
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
+    private lateinit var changePaymentMethodButton: Button
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
@@ -113,6 +114,7 @@ class MainActivity : Activity() {
     private var currentRideId: String? = null
     private var activeRideRestoreInProgress = false
     private var currentRideStatus: String? = null
+    private var currentRidePaymentMethod: String = "cash"
     private var customerName: String = ""
     private var customerPhone: String = ""
     private lateinit var sharePhoneWithDriverCheck: android.widget.CheckBox
@@ -701,6 +703,18 @@ class MainActivity : Activity() {
         }
         dock.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(40)).apply {
             topMargin = dp(7)
+        })
+        changePaymentMethodButton = Button(this).apply {
+            text = "ÖDEME YÖNTEMİNİ DEĞİŞTİR"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(48, 92, 132), 12)
+            visibility = View.GONE
+            setOnClickListener { requestPassengerPaymentMethodChange() }
+        }
+        dock.addView(changePaymentMethodButton, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            topMargin = dp(5)
         })
 
         val dockScroll = android.widget.ScrollView(this).apply {
@@ -1852,6 +1866,8 @@ class MainActivity : Activity() {
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
+                    currentRidePaymentMethod = snapshot.getString("paymentMethod") ?: currentRidePaymentMethod
+                    changePaymentMethodButton.visibility = if (rideStatus in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
                     when (rideStatus) {
                         "pending" -> {
                             driverInfoCard.visibility = View.GONE
@@ -1941,6 +1957,8 @@ class MainActivity : Activity() {
                 val ride = active.singleOrNull() ?: return@addOnSuccessListener
                 currentRideId = ride.id
                 currentRideStatus = ride.getString("status")
+                currentRidePaymentMethod = ride.getString("paymentMethod") ?: "cash"
+                changePaymentMethodButton.visibility = if (currentRideStatus in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
                 selectedDriverId = ride.getString("targetDriverId") ?: ride.getString("driverId")
                 listenForFinalFareProposal(ride.id)
                 listenForPassengerPaymentMethodChange(ride.id)
@@ -1953,6 +1971,8 @@ class MainActivity : Activity() {
                     if (liveRide == null || !liveRide.exists()) return@addSnapshotListener
                     val status = liveRide.getString("status")
                     currentRideStatus = status
+                    currentRidePaymentMethod = liveRide.getString("paymentMethod") ?: currentRidePaymentMethod
+                    changePaymentMethodButton.visibility = if (status in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
                     when (status) {
                         "pending" -> { rideStatusLabel.text = "Taksi çağrın sürücü yanıtı bekliyor..."; cancelRideButton.visibility = View.VISIBLE }
                         "accepted" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."; cancelRideButton.visibility = View.VISIBLE }
@@ -1973,6 +1993,31 @@ class MainActivity : Activity() {
                 rideStatusLabel.text = "Açık yolculuk geri yüklenemedi: ${error.localizedMessage}"
             }
     }
+    private fun requestPassengerPaymentMethodChange() {
+        val rideId = currentRideId ?: return
+        if (currentRideStatus !in listOf("accepted", "arrived", "inProgress")) {
+            rideStatusLabel.text = "Ödeme yöntemi yalnızca kabul edilmiş aktif yolculukta değiştirilebilir."
+            return
+        }
+        val target = if (currentRidePaymentMethod == "cash") "card" else "cash"
+        val targetLabel = if (target == "card") "Kart (test)" else "Nakit"
+        AlertDialog.Builder(this)
+            .setTitle("Ödeme yöntemini değiştir")
+            .setMessage("Ödeme yöntemin $targetLabel olarak değiştirilmek üzere sürücüye gönderilecek. Değişiklik ancak sürücü onaylarsa geçerli olur. Kart seçeneği test amaçlıdır; tahsilat yapılmaz.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("SÜRÜCÜYE GÖNDER") { _, _ ->
+                FirebaseFunctions.getInstance().getHttpsCallable("requestRidePaymentMethodChange")
+                    .call(mapOf("rideId" to rideId, "toMethod" to target))
+                    .addOnSuccessListener {
+                        rideStatusLabel.text = "Ödeme yöntemi değişikliği sürücü onayına gönderildi."
+                    }
+                    .addOnFailureListener { error ->
+                        rideStatusLabel.text = "Değişiklik isteği gönderilemedi: ${error.localizedMessage}"
+                    }
+            }
+            .show()
+    }
+
     private fun listenForFinalFareProposal(rideId: String) {
         finalFareProposalListener?.remove()
         finalFareProposalListener = FirebaseFirestore.getInstance()
@@ -2265,6 +2310,7 @@ class MainActivity : Activity() {
         currentRideStatus = null
         selectedDriverId = null
         cancelRideButton.visibility = View.GONE
+        changePaymentMethodButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
         rideListener = null
