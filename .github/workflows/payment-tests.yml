@@ -10,6 +10,9 @@ on:
       - "functions/payment-calculator.test.js"
       - "functions/payment-ledger.js"
       - "functions/payment-ledger.test.js"
+      - "functions/index.js"
+      - "functions/package.json"
+      - "firebase.json"
       - "functions/firestore-rules.test.js"
       - ".github/workflows/payment-tests.yml"
   workflow_dispatch:
@@ -36,6 +39,12 @@ jobs:
         run: |
           npm init -y
           npm install --no-save firebase-tools @firebase/rules-unit-testing firebase
+
+      - name: Functions JavaScript sözdizimini doğrula
+        run: |
+          node --check functions/index.js
+          node --check functions/payment-calculator.js
+          node --check functions/payment-ledger.js
 
       - name: Firestore emülatöründe ödeme ve güvenlik testlerini çalıştır
         run: >
