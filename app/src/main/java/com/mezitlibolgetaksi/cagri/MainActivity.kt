@@ -120,6 +120,8 @@ class MainActivity : Activity() {
     private var pendingRidesListener: ListenerRegistration? = null
     private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
+    private var paymentMethodChangeListener: ListenerRegistration? = null
+    private var lastShownPaymentMethodChangeId: String? = null
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
@@ -2471,6 +2473,7 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             val status = snapshot.getString("status")
+            listenForDriverPaymentMethodChange(rideRef.id)
             val routeUpdateMillis = snapshot.getTimestamp("routeUpdatedAt")?.toDate()?.time
             val observedDestination = snapshot.getString("destination").orEmpty()
             if (observedRouteRideId != rideRef.id) {
@@ -2515,6 +2518,44 @@ class MainActivity : Activity() {
                 activeRideListener = null
             }
         }
+    }
+
+    private fun listenForDriverPaymentMethodChange(rideId: String) {
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = FirebaseFirestore.getInstance()
+            .collection("ridePaymentMethodChanges").document(rideId)
+            .addSnapshotListener { change, error ->
+                if (error != null || change == null || !change.exists()) return@addSnapshotListener
+                if (change.getString("status") != "pending" ||
+                    lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
+                lastShownPaymentMethodChangeId = change.id
+                val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
+                val to = if (change.getString("toMethod") == "card") "Kart" else "Nakit"
+                AlertDialog.Builder(this)
+                    .setTitle("Ödeme yöntemi değişikliği")
+                    .setMessage("Yolcu ödeme yöntemini $from yerine $to yapmak istiyor. Onaylıyor musun?")
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                firebaseStatus.text = "Yanıt gönderilemedi: ${e.localizedMessage}"
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .setPositiveButton("ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                firebaseStatus.text = "Ödeme yöntemi değişikliği onaylandı."
+                            }
+                            .addOnFailureListener { e ->
+                                firebaseStatus.text = "Onay gönderilemedi: ${e.localizedMessage}"
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .show()
+            }
     }
 
     private fun showCustomerCancelledRideBanner(
