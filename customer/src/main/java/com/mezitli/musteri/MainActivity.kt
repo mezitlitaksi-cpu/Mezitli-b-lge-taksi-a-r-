@@ -320,6 +320,43 @@ class MainActivity : Activity() {
             }
         })
         mapView.overlays.add(locationOverlay)
+        // GPS konumunun hemen üzerinde küçük navigasyon etiketi; mavi konum noktası ve GPS takibi korunur.
+        mapView.overlays.add(object : Overlay() {
+            private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(218, 228, 239)
+                style = Paint.Style.STROKE
+                strokeWidth = dp(1).toFloat()
+            }
+            private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(25, 125, 225)
+                textSize = dp(17).toFloat()
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(29, 43, 61)
+                textSize = dp(10).toFloat()
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+                if (shadow) return
+                val current = locationOverlay.myLocation ?: return
+                val screen = Point()
+                map.projection.toPixels(current, screen)
+                val label = "KONUMUNUZ"
+                val textWidth = textPaint.measureText(label)
+                val pillWidth = textWidth + dp(42)
+                val pillHeight = dp(30).toFloat()
+                val left = screen.x - pillWidth / 2f
+                val top = screen.y - dp(49).toFloat() - pillHeight
+                val rect = RectF(left, top, left + pillWidth, top + pillHeight)
+                canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), pillPaint)
+                canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), borderPaint)
+                canvas.drawText("↑", left + dp(15), top + dp(21), arrowPaint)
+                canvas.drawText(label, left + dp(29), top + dp(19), textPaint)
+            }
+        })
         mapView.overlays.add(MapEventsOverlay(this, object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
                 placeMapSelection(point)
