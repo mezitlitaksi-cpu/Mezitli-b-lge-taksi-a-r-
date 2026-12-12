@@ -134,9 +134,9 @@ service cloud.firestore {
               .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
             || (
               request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["status", "driverArrivedAt", "startedAt", "completedAt"])
+                .hasOnly(["status", "driverArrivedAt", "startedAt"])
               && request.resource.data.status in [
-                "accepted", "arrived", "inProgress", "completed"
+                "accepted", "arrived", "inProgress"
               ]
             )
             || (
@@ -220,6 +220,18 @@ service cloud.firestore {
         && (resource.data.raterId == request.auth.uid
           || resource.data.rateeId == request.auth.uid);
       allow update, delete: if false;
+    }
+
+    match /rideFinalFareProposals/{rideId} {
+      function parentRide() {
+        return get(/databases/$(database)/documents/rideRequests/$(rideId));
+      }
+      allow read: if signedIn()
+        && (isAdmin()
+          || parentRide().data.customerId == request.auth.uid
+          || parentRide().data.driverId == request.auth.uid);
+      // Fare proposals and confirmations are written only by trusted callables.
+      allow create, update, delete: if false;
     }
 
     match /ridePaymentMethodChanges/{rideId} {
