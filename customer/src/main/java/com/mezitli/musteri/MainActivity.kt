@@ -90,6 +90,7 @@ class MainActivity : Activity() {
     private var stop1Marker: Marker? = null
     private var stop2Marker: Marker? = null
     private lateinit var passengerCountSpinner: android.widget.Spinner
+    private lateinit var paymentMethodSpinner: android.widget.Spinner
     private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
@@ -613,6 +614,22 @@ class MainActivity : Activity() {
         dock.addView(label("Onay verirsen numaran yalnızca yolculuğu kabul eden sürücüye gösterilir.", 11f, secondary, false).apply {
             setPadding(dp(3), dp(2), dp(3), dp(2))
         })
+
+        dock.addView(label("ÖDEME YÖNTEMİ", 11f, secondary, true).apply {
+            setPadding(dp(2), dp(8), 0, dp(3))
+        })
+        paymentMethodSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("Nakit", "Kart (test)")
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(0)
+        }
+        dock.addView(paymentMethodSpinner, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            bottomMargin = dp(5)
+        })
+        dock.addView(label("Kart seçeneği şu anda yalnızca test içindir; gerçek tahsilat yapılmaz.", 10f, secondary, false))
 
         fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
         dock.addView(fareLabel, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1785,6 +1802,7 @@ class MainActivity : Activity() {
             ),
             "distanceKm" to estimatedDistanceKm!!,
             "estimatedFare" to estimatedFare!!,
+            "paymentMethod" to if (paymentMethodSpinner.selectedItemPosition == 1) "card" else "cash",
             "status" to "pending",
             "driverId" to null,
             "targetDriverId" to selectedDriver,
