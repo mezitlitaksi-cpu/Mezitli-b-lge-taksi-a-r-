@@ -2268,6 +2268,13 @@ class MainActivity : Activity() {
         cancelRideButton.isEnabled = true
         rideListener?.remove()
         rideListener = null
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = null
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = null
+        lastShownFinalFareProposalId = null
+        lastShownPaymentMethodChangeId = null
+        activeRideRestoreInProgress = false
 
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
