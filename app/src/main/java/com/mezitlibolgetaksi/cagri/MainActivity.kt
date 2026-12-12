@@ -96,6 +96,7 @@ class MainActivity : Activity() {
             SensorManager.getOrientation(rotationMatrix, orientation)
             val azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() % 360f) + 360f) % 360f
             driverCompassAzimuth = azimuth
+            rideFocusCenterArrow?.rotation = azimuth
             liveCompassView?.setAzimuth(azimuth)
             mapView?.postInvalidate()
         }
