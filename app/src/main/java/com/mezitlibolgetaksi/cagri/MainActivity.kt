@@ -2578,6 +2578,12 @@ class MainActivity : Activity() {
                     lastShownPaymentMethodChangeId = null
                     return@addSnapshotListener
                 }
+                val requesterRole = change.getString("requesterRole")
+                if (requesterRole == "driver") {
+                    firebaseStatus.text = "Ödeme yöntemi değişikliği yolcu onayını bekliyor."
+                    return@addSnapshotListener
+                }
+                if (requesterRole != "passenger") return@addSnapshotListener
                 if (lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
                 lastShownPaymentMethodChangeId = change.id
                 val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
