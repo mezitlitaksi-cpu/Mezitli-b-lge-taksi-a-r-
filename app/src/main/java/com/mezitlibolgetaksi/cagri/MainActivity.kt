@@ -1069,11 +1069,7 @@ class MainActivity : Activity() {
         rideFocusCenterArrow = fixedRideArrow
         root.addView(fixedRideArrow, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER))
 
-        // Konum düğmesini ana harita kapsayıcısına en son ekle; diğer katmanlar kapatamaz.
-        locate.translationY = -dp(88).toFloat()
-        root.addView(locate, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            setMargins(0, 0, dp(12), 0)
-        })
+        // Konum düğmesi locateOverlay içinde kalır; ikinci kez root'a eklenmez.
         rideFocusLocateButton = locate
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
