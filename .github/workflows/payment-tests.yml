@@ -17,6 +17,10 @@ on:
       - ".github/workflows/payment-tests.yml"
   workflow_dispatch:
 
+concurrency:
+  group: mersigo-payment-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   payment-and-rules-tests:
     runs-on: ubuntu-24.04
