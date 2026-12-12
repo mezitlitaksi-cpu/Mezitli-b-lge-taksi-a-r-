@@ -884,7 +884,7 @@ class MainActivity : Activity() {
         })
         dock.addView(bookingHeader, 0)
         root.addView(bookingPrompt, FrameLayout.LayoutParams(dp(190), dp(64), Gravity.BOTTOM or Gravity.START).apply {
-            setMargins(dp(14), 0, 0, dp(163))
+            setMargins(dp(14), 0, 0, dp(140))
         })
 
         fun openTab(index: Int) {
