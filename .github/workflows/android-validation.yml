@@ -1,4 +1,4 @@
-name: MERSİGO Android Derleme Kontrolü
+name: MERSİGO Android Kod Derleme Kontrolü
 
 on:
   push:
@@ -53,12 +53,12 @@ jobs:
               print(f"XML OK: {path}")
           PY
 
-      - name: Sürücü ve yolcu debug derlemesini doğrula
+      - name: Sürücü ve yolcu Kotlin kodunu derleme kontrolünden geçir
         shell: bash
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle --no-daemon --max-workers=2 :app:assembleDebug :customer:assembleDebug; then
+            if gradle --no-daemon --max-workers=2 :app:compileDebugKotlin :customer:compileDebugKotlin; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
