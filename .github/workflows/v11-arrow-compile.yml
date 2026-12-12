@@ -51,10 +51,11 @@ jobs:
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
-          mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
+          echo "Keystore içindeki takma adlar ve kayıt türleri:"
+          keytool -list -v -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" | awk '/Alias name:|Entry type:/ { print }'
+          echo "Güvenlik için henüz imza atılmadı. PrivateKeyEntry ve mevcut uygulamanın sertifika parmak izi doğrulanmalı."
           rm -f "$KEYSTORE"
+          exit 1
 
       - name: Paket, sürüm ve imza kontrolü
         shell: bash
