@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
     private var driverMarkerExpiryRunnable: Runnable? = null
     private var currentRideId: String? = null
+    private var activeRideRestoreInProgress = false
     private var currentRideStatus: String? = null
     private var customerName: String = ""
     private var customerPhone: String = ""
@@ -136,6 +137,7 @@ class MainActivity : Activity() {
         if (::mapView.isInitialized) mapView.onResume()
         if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
         startPublicDriverMapListener()
+        FirebaseAuth.getInstance().currentUser?.uid?.let { restoreActivePassengerRide(it) }
     }
 
     override fun onPause() {
@@ -1426,6 +1428,7 @@ class MainActivity : Activity() {
         val existing = auth.currentUser
         if (existing != null) {
             startPublicDriverMapListener()
+            restoreActivePassengerRide(existing.uid)
             loadPassengerProfile(existing.uid)
             return
         }
@@ -1433,6 +1436,7 @@ class MainActivity : Activity() {
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
                 startPublicDriverMapListener()
+                restoreActivePassengerRide(uid)
                 loadPassengerProfile(uid)
             }
             .addOnFailureListener { error ->
@@ -1918,6 +1922,57 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun restoreActivePassengerRide(uid: String) {
+        if (currentRideId != null || activeRideRestoreInProgress) return
+        activeRideRestoreInProgress = true
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("customerId", uid)
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .addOnSuccessListener { snapshot ->
+                activeRideRestoreInProgress = false
+                if (currentRideId != null) return@addOnSuccessListener
+                val active = snapshot.documents.filter { ride ->
+                    ride.getString("status") in listOf("pending", "accepted", "arrived", "inProgress")
+                }
+                if (active.size > 1) {
+                    rideStatusLabel.text = "Birden fazla açık çağrı bulundu. Güvenlik için otomatik seçim yapılmadı."
+                    return@addOnSuccessListener
+                }
+                val ride = active.singleOrNull() ?: return@addOnSuccessListener
+                currentRideId = ride.id
+                currentRideStatus = ride.getString("status")
+                selectedDriverId = ride.getString("targetDriverId") ?: ride.getString("driverId")
+                listenForFinalFareProposal(ride.id)
+                listenForPassengerPaymentMethodChange(ride.id)
+                rideListener?.remove()
+                rideListener = ride.reference.addSnapshotListener { liveRide, error ->
+                    if (error != null) {
+                        rideStatusLabel.text = "Açık yolculuk durumu alınamadı: ${error.localizedMessage}"
+                        return@addSnapshotListener
+                    }
+                    if (liveRide == null || !liveRide.exists()) return@addSnapshotListener
+                    val status = liveRide.getString("status")
+                    currentRideStatus = status
+                    when (status) {
+                        "pending" -> { rideStatusLabel.text = "Taksi çağrın sürücü yanıtı bekliyor..."; cancelRideButton.visibility = View.VISIBLE }
+                        "accepted" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "arrived" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Taksin geldi! Seni bekliyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "inProgress" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Yolculuğun devam ediyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "completed" -> clearCancelledRideUi("Yolculuk tamamlandı.")
+                        "cancelled" -> clearCancelledRideUi("Yolculuk iptal edildi.")
+                    }
+                    if (status in listOf("accepted", "arrived", "inProgress")) {
+                        driverInfoCard.visibility = View.VISIBLE
+                        updateDriverMarker(liveRide.get("driverLocation") as? Map<*, *>, liveRide.get("pickup") as? Map<*, *>, status == "accepted")
+                    }
+                }
+                rideStatusLabel.text = "Açık yolculuğun yeniden yüklendi."
+            }
+            .addOnFailureListener { error ->
+                activeRideRestoreInProgress = false
+                rideStatusLabel.text = "Açık yolculuk geri yüklenemedi: ${error.localizedMessage}"
+            }
+    }
     private fun listenForFinalFareProposal(rideId: String) {
         finalFareProposalListener?.remove()
         finalFareProposalListener = FirebaseFirestore.getInstance()
