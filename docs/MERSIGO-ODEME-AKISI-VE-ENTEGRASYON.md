@@ -86,3 +86,19 @@ Durum geçişleri yalnızca güvenilir sunucu/ödeme kuruluşu bildirimiyle yap�
 - Komisyon, KDV, fatura, promosyon ve nakit alacağı muhasebe yöntemi kesinleşmeli.
 - Güvenlik, webhook imza doğrulaması, idempotency, günlük mutabakat ve iade testleri geçmeli.
 - Ayrı kullanıcı onayıyla canlı entegrasyon ve dağıtım yapılmalı.
+
+
+## 10. Sunucu tarafı kayıt altyapısı (geliştirme dalı)
+
+Bu aşamada aşağıdaki kodlar eklendi; henüz Firebase'e dağıtılmadı:
+
+- `functions/payment-ledger.js`: tamamlanmış yolculuk için kayıt ve değiştirilemez defter hareketlerini oluşturur; yalnızca hesaplama kaydıdır.
+- `createRidePaymentLedgerOnCompletion`: `rideRequests/{rideId}` durumu tamamlandı olduğunda çalışır. Kayıt oluşturmak için ayrıca `paymentMethod`, güvenilir biçimde onaylanmış `finalFare` ve isteğe bağlı `promotionAmount` alanları bulunmalıdır. Yalnızca `estimatedFare` varsa kayıt oluşturmaz.
+- `getDailyDriverPaymentSummary`: özel yönetici yetkisi (`admin == true`) olan oturumlar için sürücü ve UTC takvim günü bazında defter özeti verir.
+- Kayıt kimlikleri yolculuk kimliğine bağlıdır; tekrar tetiklenmede ikinci ödeme kaydı oluşturulmaz. Kısmi defter kaydı saptanırsa otomatik devam etmek yerine hata verip inceleme ister.
+
+Önemli mevcut entegrasyon sınırı: şu anki yolculuk uygulaması `paymentMethod` ve kesinleşmiş `finalFare` alanlarını yazmıyor; mevcut Firestore kuralları da bu alanları sürücü/yolcu istemcisine açmıyor. Bu nedenle bu tetikleyici mevcut uygulama akışında kendiliğinden ödeme kaydı üretmez. Alanlar, ayrıca tasarlanıp güvenliği test edilmiş güvenilir bir sunucu/yönetici akışıyla sağlanmadan açılmamalıdır.
+
+Günlük özet sorgusu için Firestore'un `paymentLedger` koleksiyonunda `driverId` eşitliği ve `createdAt` aralığını kapsayan bileşik indeks gerekebilir. İndeks dağıtımı da ayrıca test edilmelidir.
+
+Kartta durum `awaiting_provider`, nakitte `collected_by_driver` olarak kaydedilir. Bunlar yalnızca kayıt durumlarıdır; kartın gerçekten tahsil edildiğini, sürücüye para gönderildiğini veya nakit komisyonun ödendiğini kanıtlamaz. Para hareketi kapalıdır.
