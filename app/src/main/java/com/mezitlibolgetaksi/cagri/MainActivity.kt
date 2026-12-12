@@ -2301,9 +2301,9 @@ class MainActivity : Activity() {
                         distanceFromCamera >= (if (navigating) 3f else 12f) ||
                         nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
                     )
-                    // Kuzey-yukarı navigasyon: kamera hiçbir zaman araç yönüne döndürülmez.
-                    // Araç oku ise GPS bearing değerini kullanarak kendi ekseninde döner.
-                    mapView?.setMapOrientation(0f)
+                    // Yolculuk dışında kuzey-yukarı görünüm korunur. Aktif yolculukta
+                    // harita yönünü sürücü hareketi ve kullanıcı döndürme hareketi belirler.
+                    if (!navigating) mapView?.setMapOrientation(0f)
                     if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
                         mapView?.controller?.animateTo(point)
@@ -3529,6 +3529,7 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
+        mapView?.setRotateGesturesEnabled(enabled)
         if (!enabled) mapView?.setMapOrientation(0f)
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
