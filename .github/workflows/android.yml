@@ -117,7 +117,7 @@ jobs:
 
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v13.apk
-          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v12.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v13.apk
 
           for APK in dist/*.apk; do
             test -s "$APK"
@@ -127,9 +127,9 @@ jobs:
           done
 
           "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
-          "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "package: name='com.mersigo.yolcu'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "package: name='com.mersigo.yolcu'"
           "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "versionCode='13'"
-          "$AAPT" dump badging dist/MERSIGO-Yolcu-v12.apk | grep -q "versionCode='12'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "versionCode='13'"
 
       - name: APK dosyalarını yükle
         uses: actions/upload-artifact@v4
