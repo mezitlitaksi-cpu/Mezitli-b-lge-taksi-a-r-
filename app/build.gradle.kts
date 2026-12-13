@@ -9,12 +9,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Keep the previous driver app installed; this build gets its own package identity.
-        applicationId = "com.mezitlibolgetaksi.surucu.yeni"
+        // Isolated diagnostic package: installs beside the production driver app.
+        applicationId = "com.mersigo.surucu.diagnostic"
         minSdk = 26
         targetSdk = 33
         versionCode = 14
-        versionName = "3.0"
+        versionName = "3.0-diagnostic"
     }
 
     compileOptions {

@@ -209,6 +209,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(this)
+        StartupDiagnostics.begin()
+        StartupDiagnostics.mark("onCreate_enter")
         Handler(Looper.getMainLooper()).postDelayed({ AppUpdateChecker.check(this) }, 8_000L)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
@@ -236,6 +239,7 @@ class MainActivity : Activity() {
                 playPendingSeatbeltPrompt()
             }
         }
+        StartupDiagnostics.mark("tts_initialized")
         ensureRideNotificationChannel()
         CallHistory.initialize(this)
 
@@ -276,6 +280,7 @@ class MainActivity : Activity() {
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", false)
+        StartupDiagnostics.mark("before_mapview_create")
         mapView = MapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
@@ -300,6 +305,7 @@ class MainActivity : Activity() {
             setAlignRight(false)
         })
         root.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+        StartupDiagnostics.mark("mapview_and_overlays_ready")
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -762,7 +768,10 @@ class MainActivity : Activity() {
         }
         rideFocusBottomBar = driverBottomBar
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
+        StartupDiagnostics.mark("before_set_content_view")
         setContentView(root)
+        CrashDiagnostics.showPending(this)
+        StartupDiagnostics.mark("after_set_content_view")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("Sürücü baloncuğu")
@@ -778,8 +787,11 @@ class MainActivity : Activity() {
             startFloatingBubbleService()
         }
 
+        StartupDiagnostics.mark("before_start_firebase_driver")
         startFirebaseDriver()
+        StartupDiagnostics.mark("after_start_firebase_driver")
         ensureLocationPermission()
+        StartupDiagnostics.mark("after_ensure_location_permission")
         CallState.onChanged = { runOnUiThread { ekraniGuncelle() } }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), 405)
@@ -3901,6 +3913,7 @@ class MainActivity : Activity() {
             clearPublicDriverLocation()
             driverOnline = false
         }
+        StartupDiagnostics.finish()
         CallState.onChanged = null
         stopIncomingRideRingtone()
         navigationTts?.stop()
