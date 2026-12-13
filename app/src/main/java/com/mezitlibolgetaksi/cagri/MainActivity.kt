@@ -1376,10 +1376,15 @@ class MainActivity : Activity() {
                             "inProgress" -> "Yolculuk devam ediyor"
                             else -> ride.getString("status") ?: "Bilinmiyor"
                         }
-                        val destination = ride.getString("destination")
-                            ?: ride.getString("destinationAddress")
+                        // Firestore alanlarının türü eski kayıtlarda farklı olabilir.
+                        // getString/getTimestamp tür uyuşmazlığında uygulamayı kapatabilir;
+                        // bu nedenle seçim ekranında güvenli metin dönüşümü kullan.
+                        val destination = (ride.get("destination") ?: ride.get("destinationAddress"))
+                            ?.toString()
+                            ?.takeIf { it.isNotBlank() }
                             ?: "Varış noktası belirtilmemiş"
-                        val createdAt = ride.getTimestamp("createdAt")?.toDate()?.toString()
+                        val createdAt = ride.get("createdAt")?.toString()
+                            ?.takeIf { it.isNotBlank() }
                             ?: "Tarih yok"
                         "$statusLabel • $destination\nBelge: ${ride.id}\nOluşturulma: $createdAt"
                     }.toTypedArray()
