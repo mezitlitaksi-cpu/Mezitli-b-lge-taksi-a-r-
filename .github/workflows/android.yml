@@ -38,8 +38,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 16' app/build.gradle.kts
-          grep -q 'versionName = "3.2"' app/build.gradle.kts
+          grep -q 'versionCode = 17' app/build.gradle.kts
+          grep -q 'versionName = "3.3"' app/build.gradle.kts
           grep -q 'versionCode = 13' customer/build.gradle.kts
           grep -q 'versionName = "2.3"' customer/build.gradle.kts
 
@@ -139,7 +139,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
 
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v16.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v17.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v13.apk
 
           for APK in dist/*.apk; do
@@ -149,9 +149,9 @@ jobs:
             "$AAPT" dump badging "$APK" | head -n 8
           done
 
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v16.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v17.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v16.apk | grep -q "versionCode='16'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v17.apk | grep -q "versionCode='16'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "versionCode='13'"
 
       - name: APK dosyalarını yükle
@@ -168,5 +168,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="mersigo-v16-v13-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" dist/*.apk --title "$TAG" --notes "MERSİGO sürücü V16 ve yolcu V13. APK imzaları ve paket bilgileri doğrulandı."
+          TAG="mersigo-v17-v13-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" dist/*.apk --title "$TAG" --notes "MERSİGO sürücü V17 ve yolcu V13. APK imzaları ve paket bilgileri doğrulandı."
