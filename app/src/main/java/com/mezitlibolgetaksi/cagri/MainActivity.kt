@@ -209,6 +209,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(this)
         StartupDiagnostics.begin()
         StartupDiagnostics.mark("onCreate_enter")
         Handler(Looper.getMainLooper()).postDelayed({ AppUpdateChecker.check(this) }, 8_000L)
@@ -769,6 +770,7 @@ class MainActivity : Activity() {
         root.addView(driverBottomBar, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
         StartupDiagnostics.mark("before_set_content_view")
         setContentView(root)
+        CrashDiagnostics.showPending(this)
         StartupDiagnostics.mark("after_set_content_view")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
