@@ -1,0 +1,64 @@
+name: Yolcu MapLibre Bağımlılık Raporu
+
+on:
+  push:
+    branches:
+      - feature/maplibre-migration-dec13
+    paths:
+      - '.github/workflows/maplibre-dependency-report.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Yolcu çalışma zamanı bağımlılık ağacını al
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :customer:dependencies --configuration debugRuntimeClasspath --console=plain | tee customer-dependencies.txt
+
+      - name: MapLibre bağımlılık kaynağını araştır
+        shell: bash
+        run: |
+          set +e
+          gradle :customer:dependencyInsight --dependency maplibre --configuration debugRuntimeClasspath --console=plain | tee maplibre-dependency-insight.txt
+          gradle :customer:dependencyInsight --dependency mapbox --configuration debugRuntimeClasspath --console=plain | tee mapbox-dependency-insight.txt
+          set -e
+          echo '--- Depodaki yerel native/aar dosyaları ---'
+          find . -type f \( -iname '*.aar' -o -iname '*.jar' -o -iname 'libmaplibre.so' \) -not -path './.git/*' -print
+          echo '--- Gradle önbelleğinde libmaplibre.so içeren AAR dosyaları ---'
+          find "$HOME/.gradle/caches/modules-2/files-2.1" -type f -name '*.aar' -print0 2>/dev/null |
+          while IFS= read -r -d '' aar; do
+            if unzip -Z1 "$aar" 2>/dev/null | grep -qi 'libmaplibre\.so'; then
+              echo "FOUND: $aar"
+              unzip -Z1 "$aar" | grep -i 'libmaplibre\.so'
+            fi
+          done
+      - name: Tanı raporlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yolcu-maplibre-dependency-report
+          path: |
+            customer-dependencies.txt
+            maplibre-dependency-insight.txt
+            mapbox-dependency-insight.txt
+          if-no-files-found: warn
