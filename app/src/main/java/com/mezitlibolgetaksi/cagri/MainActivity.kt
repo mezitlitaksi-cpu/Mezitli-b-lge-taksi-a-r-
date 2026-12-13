@@ -78,6 +78,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
@@ -119,9 +120,15 @@ class MainActivity : Activity() {
     private var pendingRidesListener: ListenerRegistration? = null
     private var pendingRideListeningStartedAtMillis: Long? = null
     private var activeRideListener: ListenerRegistration? = null
+    private var paymentMethodChangeListener: ListenerRegistration? = null
+    private var finalFareProposalListener: ListenerRegistration? = null
+    private var observedPaymentMethodRideId: String? = null
+    private var lastShownPaymentMethodChangeId: String? = null
+    private var lastDriverFinalFareProposalStatus: String? = null
     private var driverUid: String? = null
     private var driverOnline = false
     private var activeRideId: String? = null
+    private var activeRideRestoreInProgress = false
     // 100 m eşiğine bir kez girildiğinde ULAŞTI aşamasını bu cihazda sabit tut.
     private var locallyArrivalReadyRideId: String? = null
     private var lastCustomerCancellationNotifiedId: String? = null
@@ -202,6 +209,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Handler(Looper.getMainLooper()).postDelayed({ AppUpdateChecker.check(this) }, 8_000L)
         navigationVoiceEnabled = getSharedPreferences("navigation_voice", MODE_PRIVATE).getBoolean("enabled", true)
         navigationTts = TextToSpeech(this) { status ->
             val selectedLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
@@ -1327,6 +1335,7 @@ class MainActivity : Activity() {
             } else {
                 registerDriverFcmToken(driverRef)
                 listenForCompletedRideSummary(driverUid ?: return@addSnapshotListener)
+                restoreActiveDriverRide(driverUid ?: return@addSnapshotListener)
                 onlineButton.isEnabled = true
                 onlineButton.text = if (driverOnline) languageText("ÇEVRİMİÇİ", "ONLINE", "متصل", "В СЕТИ", "ONLINE") else languageText("ÇEVRİMDIŞI", "OFFLINE", "غير متصل", "НЕ В СЕТИ", "OFFLINE")
                 onlineButton.background = arkaPlan(if (driverOnline) yesil else kirmizi, dp(13))
@@ -1343,6 +1352,33 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun restoreActiveDriverRide(uid: String) {
+        if (activeRideId != null || activeRideListener != null || activeRideRestoreInProgress) return
+        activeRideRestoreInProgress = true
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("driverId", uid)
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .addOnSuccessListener { snapshot ->
+                activeRideRestoreInProgress = false
+                if (activeRideId != null || activeRideListener != null) return@addOnSuccessListener
+                val active = snapshot.documents.filter { ride ->
+                    ride.getString("status") in listOf("accepted", "arrived", "inProgress")
+                }
+                if (active.size > 1) {
+                    firebaseStatus.text = "Birden fazla açık yolculuk bulundu. Güvenlik için otomatik seçim yapılmadı."
+                    return@addOnSuccessListener
+                }
+                val ride = active.singleOrNull() ?: return@addOnSuccessListener
+                activeRideId = ride.id
+                observeActiveRide(ride.reference)
+                firebaseStatus.text = "Açık yolculuk yeniden yüklendi."
+            }
+            .addOnFailureListener { error ->
+                activeRideRestoreInProgress = false
+                firebaseStatus.text = "Açık yolculuk geri yüklenemedi: ${error.localizedMessage}"
+            }
     }
 
     private fun listenForCompletedRideSummary(uid: String) {
@@ -1640,18 +1676,18 @@ class MainActivity : Activity() {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
                 updateNavigationVoice(location)
-                val point = GeoPoint(location.latitude, location.longitude)
                 if (navigationGuidanceActive) runOnUiThread { checkAndRecalculateOffRoute(location) }
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
+                    // Kamera takibini MyLocationNewOverlay yönetir; aynı GPS anında
+                    // ikinci animateTo çağrısı kamera hareketini titretebiliyordu.
                     // Harita kuzey-yukarı sabit kalır; mavi ok pusulaya göre döner.
                     val displayLocation = Location(location)
                     displayLocation.bearing = compassHeading ?: navigationBearing(location) ?: location.bearing
                     myLocationOverlay?.onLocationChanged(displayLocation, null)
                     mapView?.setMapOrientation(0f)
                     if (activeRideCameraFocused) updateActiveRouteProgress(location)
-                    mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
                 val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
@@ -2470,6 +2506,15 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             val status = snapshot.getString("status")
+            if (observedPaymentMethodRideId != rideRef.id) {
+                paymentMethodChangeListener?.remove()
+                finalFareProposalListener?.remove()
+                observedPaymentMethodRideId = rideRef.id
+                lastShownPaymentMethodChangeId = null
+                lastDriverFinalFareProposalStatus = null
+                listenForDriverPaymentMethodChange(rideRef.id)
+                listenForDriverFinalFareProposal(rideRef.id)
+            }
             val routeUpdateMillis = snapshot.getTimestamp("routeUpdatedAt")?.toDate()?.time
             val observedDestination = snapshot.getString("destination").orEmpty()
             if (observedRouteRideId != rideRef.id) {
@@ -2512,8 +2557,87 @@ class MainActivity : Activity() {
                 activeRideId = null
                 activeRideListener?.remove()
                 activeRideListener = null
+                paymentMethodChangeListener?.remove()
+                paymentMethodChangeListener = null
+                finalFareProposalListener?.remove()
+                finalFareProposalListener = null
+                observedPaymentMethodRideId = null
+                lastShownPaymentMethodChangeId = null
+                lastDriverFinalFareProposalStatus = null
             }
         }
+    }
+
+    private fun listenForDriverPaymentMethodChange(rideId: String) {
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = FirebaseFirestore.getInstance()
+            .collection("ridePaymentMethodChanges").document(rideId)
+            .addSnapshotListener { change, error ->
+                if (error != null || change == null || !change.exists()) return@addSnapshotListener
+                if (change.getString("status") != "pending") {
+                    // Permit a fresh request after a previous change was rejected or confirmed.
+                    lastShownPaymentMethodChangeId = null
+                    return@addSnapshotListener
+                }
+                val requesterRole = change.getString("requesterRole")
+                if (requesterRole == "driver") {
+                    firebaseStatus.text = "Ödeme yöntemi değişikliği yolcu onayını bekliyor."
+                    return@addSnapshotListener
+                }
+                if (requesterRole != "passenger") return@addSnapshotListener
+                if (lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
+                lastShownPaymentMethodChangeId = change.id
+                val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
+                val to = if (change.getString("toMethod") == "card") "Kart" else "Nakit"
+                AlertDialog.Builder(this)
+                    .setTitle("Ödeme yöntemi değişikliği")
+                    .setMessage("Yolcu ödeme yöntemini $from yerine $to yapmak istiyor. Onaylıyor musun?")
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                firebaseStatus.text = "Yanıt gönderilemedi: ${e.localizedMessage}"
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .setPositiveButton("ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                firebaseStatus.text = "Ödeme yöntemi değişikliği onaylandı."
+                            }
+                            .addOnFailureListener { e ->
+                                firebaseStatus.text = "Onay gönderilemedi: ${e.localizedMessage}"
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .show()
+            }
+    }
+
+    private fun listenForDriverFinalFareProposal(rideId: String) {
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = FirebaseFirestore.getInstance()
+            .collection("rideFinalFareProposals").document(rideId)
+            .addSnapshotListener { proposal, error ->
+                if (error != null || proposal == null || !proposal.exists()) return@addSnapshotListener
+                val status = proposal.getString("status") ?: return@addSnapshotListener
+                if (status == lastDriverFinalFareProposalStatus) return@addSnapshotListener
+                lastDriverFinalFareProposalStatus = status
+                when (status) {
+                    "pending" -> firebaseStatus.text = "Kesin ücret yolcu onayını bekliyor."
+                    "rejected" -> {
+                        firebaseStatus.text = "Yolcu kesin ücreti onaylamadı. Ücreti görüşüp yeniden gönderebilirsin."
+                        AlertDialog.Builder(this)
+                            .setTitle("Kesin ücret onaylanmadı")
+                            .setMessage("Yolcu bildirilen ücreti onaylamadı. Yolculuk devam ediyor; ücret üzerinde anlaşınca yeni bir tutar gönderebilirsin.")
+                            .setPositiveButton("TAMAM", null)
+                            .show()
+                    }
+                    "confirmed" -> firebaseStatus.text = "Yolcu kesin ücreti onayladı."
+                }
+            }
     }
 
     private fun showCustomerCancelledRideBanner(
@@ -2993,15 +3117,23 @@ class MainActivity : Activity() {
                 }
                 if (!hasTwoStops || currentStopIndex >= 2) {
                 addSwipeAction(activeRideContainer, "YOLCULUĞU SONLANDIR", Color.rgb(0, 157, 105)) {
-                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else "Ücret bilgisi bulunamadı"
+                val fareText = if (fare != null) "%,d ₺".format(Locale("tr", "TR"), fare) else ""
+                val finalFareInput = EditText(this@MainActivity).apply {
+                    hint = "Kesin yolculuk ücreti (TL)"
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    setText(fareText.replace(".", "").replace(",", "").replace(" ₺", ""))
+                    textSize = 22f
+                    gravity = Gravity.CENTER
+                }
                 val turquoise = Color.rgb(0, 177, 181)
                 val confirmationContent = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = arkaPlan(Color.WHITE, 26)
                     setPadding(dp(22), dp(22), dp(22), dp(18))
+                    addView(finalFareInput, LinearLayout.LayoutParams(MATCH, dp(58)))
                     addView(TextView(this@MainActivity).apply {
-                        text = "YOLCULUK SONLANDIRILDI"
+                        text = "KESİN ÜCRET ONAYI"
                         textSize = 15f
                         gravity = Gravity.CENTER
                         letterSpacing = 0.035f
@@ -3045,15 +3177,21 @@ class MainActivity : Activity() {
                 val confirmationDialog = AlertDialog.Builder(this@MainActivity)
                     .setView(confirmationContent)
                     .setNegativeButton("VAZGEÇ", null)
-                    .setPositiveButton("✓  ONAYLA") { _, _ ->
-                        firebaseStatus.text = "Yolculuk sonlandırılıyor..."
-                        rideRef.update(
-                            mapOf("status" to "completed", "completedAt" to FieldValue.serverTimestamp())
-                        ).addOnSuccessListener {
-                            firebaseStatus.text = "Yolculuk başarıyla tamamlandı. Ücret: $fareText"
-                        }.addOnFailureListener { error ->
-                            firebaseStatus.text = "Yolculuk tamamlanamadı: ${error.localizedMessage}"
+                    .setPositiveButton("✓  ÜCRETİ YOLCUYA GÖNDER") { _, _ ->
+                        val finalFare = finalFareInput.text.toString().toIntOrNull()
+                        if (finalFare == null || finalFare <= 0) {
+                            firebaseStatus.text = "Geçerli bir kesin ücret girin."
+                            return@setPositiveButton
                         }
+                        firebaseStatus.text = "Kesin ücret yolcu onayına gönderiliyor..."
+                        FirebaseFunctions.getInstance().getHttpsCallable("proposeRideFinalFare")
+                            .call(mapOf("rideId" to rideRef.id, "finalFare" to finalFare))
+                            .addOnSuccessListener {
+                                firebaseStatus.text = "Ücret yolcuya gönderildi. Yolcu onayı bekleniyor."
+                            }
+                            .addOnFailureListener { error ->
+                                firebaseStatus.text = "Ücret gönderilemedi: ${error.localizedMessage}"
+                            }
                     }
                     .create()
                 confirmationDialog.setOnShowListener {
@@ -3076,6 +3214,16 @@ class MainActivity : Activity() {
                 }
             }
         }
+        if (status in listOf("accepted", "arrived", "inProgress")) {
+            val currentMethod = snapshot.getString("paymentMethod") ?: "cash"
+            activeRideContainer.addView(Button(this).apply {
+                text = "ÖDEME: ${if (currentMethod == "card") "KART (TEST)" else "NAKİT"} • DEĞİŞTİR"
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = arkaPlan(mavi, 13)
+                setOnClickListener { requestDriverPaymentMethodChange(rideRef.id, currentMethod) }
+            }, genislik(MATCH, dp(44), dp(2)))
+        }
         activeRideContainer.addView(Button(this).apply {
             text = "YOLCULUĞU İPTAL ET"
             isAllCaps = false
@@ -3088,6 +3236,30 @@ class MainActivity : Activity() {
             activeRideContainer.getChildAt(0)?.visibility = View.GONE
             activeRideContainer.getChildAt(1)?.visibility = View.GONE
         }
+    }
+
+    private fun requestDriverPaymentMethodChange(rideId: String, currentMethod: String) {
+        if (currentMethod !in listOf("cash", "card")) {
+            firebaseStatus.text = "Mevcut ödeme yöntemi okunamadı."
+            return
+        }
+        val target = if (currentMethod == "cash") "card" else "cash"
+        val targetLabel = if (target == "card") "Kart (test)" else "Nakit"
+        AlertDialog.Builder(this)
+            .setTitle("Ödeme yöntemini değiştir")
+            .setMessage("Ödeme yöntemi $targetLabel olarak değiştirilmek üzere yolcuya gönderilecek. Değişiklik yalnızca yolcu onaylarsa geçerli olur. Kart seçeneği test amaçlıdır; tahsilat yapılmaz.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("YOLCUYA GÖNDER") { _, _ ->
+                FirebaseFunctions.getInstance().getHttpsCallable("requestRidePaymentMethodChange")
+                    .call(mapOf("rideId" to rideId, "toMethod" to target))
+                    .addOnSuccessListener {
+                        firebaseStatus.text = "Ödeme yöntemi değişikliği yolcu onayına gönderildi."
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Değişiklik isteği gönderilemedi: ${error.localizedMessage}"
+                    }
+            }
+            .show()
     }
 
     private fun confirmDriverCancellation(
@@ -3701,6 +3873,7 @@ class MainActivity : Activity() {
         startFloatingBubbleService()
         mapView?.onResume()
         startCompassUpdates()
+        driverUid?.let { restoreActiveDriverRide(it) }
         if (hasLocationPermission()) {
             myLocationOverlay?.enableMyLocation()
             if (driverOnline) startDriverLocationUpdates()
@@ -3737,6 +3910,8 @@ class MainActivity : Activity() {
         completedRidesSummaryListener?.remove()
         pendingRidesListener?.remove()
         activeRideListener?.remove()
+        paymentMethodChangeListener?.remove()
+        finalFareProposalListener?.remove()
         mapView?.onDetach()
         super.onDestroy()
     }

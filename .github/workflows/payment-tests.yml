@@ -1,0 +1,67 @@
+name: MERSİGO Ödeme ve Firestore Testleri
+
+on:
+  push:
+    branches:
+      - main
+      - integration/mersigo-payment-updater-map-dec13
+      - feature/mersigo-payment-foundation
+    paths:
+      - "firestore.rules"
+      - "functions/payment-calculator.js"
+      - "functions/payment-calculator.test.js"
+      - "functions/payment-ledger.js"
+      - "functions/payment-ledger.test.js"
+      - "functions/index.js"
+      - "functions/package.json"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "functions/firestore-rules.test.js"
+      - ".github/workflows/payment-tests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mersigo-payment-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payment-and-rules-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Test araçlarını kur
+        run: |
+          npm init -y
+          npm install --no-save firebase-tools @firebase/rules-unit-testing firebase
+
+      - name: Functions üretim bağımlılıklarında güvenlik denetimi
+        run: |
+          npm --prefix functions install --package-lock-only --ignore-scripts --no-audit
+          npm --prefix functions audit --omit=dev --audit-level=high
+
+      - name: Functions JavaScript sözdizimini doğrula
+        run: |
+          node --check functions/index.js
+          node --check functions/payment-calculator.js
+          node --check functions/payment-ledger.js
+          node -e "JSON.parse(require('fs').readFileSync('firebase.json', 'utf8')); JSON.parse(require('fs').readFileSync('firestore.indexes.json', 'utf8'));"
+
+      - name: Firestore emülatöründe ödeme ve güvenlik testlerini çalıştır
+        run: >
+          npx firebase emulators:exec
+          --only firestore
+          --project demo-mersigo-payment-rules
+          "node --test functions/firestore-rules.test.js functions/payment-calculator.test.js functions/payment-ledger.test.js"

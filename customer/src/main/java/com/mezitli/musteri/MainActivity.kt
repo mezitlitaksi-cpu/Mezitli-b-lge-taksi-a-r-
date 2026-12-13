@@ -2,6 +2,9 @@ package com.mersigo.yolcu
 
 import android.Manifest
 import android.app.Activity
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
+import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -57,6 +60,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.functions.FirebaseFunctions
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 16, 22)
@@ -90,28 +94,39 @@ class MainActivity : Activity() {
     private var stop1Marker: Marker? = null
     private var stop2Marker: Marker? = null
     private lateinit var passengerCountSpinner: android.widget.Spinner
+    private lateinit var paymentMethodSpinner: android.widget.Spinner
     private var settingDestinationProgrammatically = false
     private lateinit var mapView: MapView
     private lateinit var locationOverlay: MyLocationNewOverlay
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
+    private lateinit var changePaymentMethodButton: Button
     private lateinit var driverInfoCard: LinearLayout
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
+    private var finalFareProposalListener: ListenerRegistration? = null
+    private var paymentMethodChangeListener: ListenerRegistration? = null
+    private var lastShownPaymentMethodChangeId: String? = null
+    private var lastShownFinalFareProposalId: String? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private val publicDriverMarkerAnimators = mutableMapOf<String, ValueAnimator>()
     private var selectedDriverId: String? = null
     private val publicDriverLocationTimes = mutableMapOf<String, Long>()
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
     private var driverMarkerExpiryRunnable: Runnable? = null
     private var currentRideId: String? = null
+    private var activeRideRestoreInProgress = false
     private var currentRideStatus: String? = null
+    private var currentRidePaymentMethod: String = "cash"
     private var customerName: String = ""
     private var customerPhone: String = ""
     private lateinit var sharePhoneWithDriverCheck: android.widget.CheckBox
     private var lastDriverCancellationNotifiedId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
+    private var activeDriverMarkerAnimator: ValueAnimator? = null
+    private var driverApproachRouteHalo: Polyline? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
@@ -130,6 +145,7 @@ class MainActivity : Activity() {
         if (::mapView.isInitialized) mapView.onResume()
         if (::locationOverlay.isInitialized && hasLocationPermission()) locationOverlay.enableMyLocation()
         startPublicDriverMapListener()
+        FirebaseAuth.getInstance().currentUser?.uid?.let { restoreActivePassengerRide(it) }
     }
 
     override fun onPause() {
@@ -156,7 +172,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureTransparentSystemBars()
+        Handler(Looper.getMainLooper()).postDelayed({ AppUpdateChecker.check(this) }, 8_000L)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = 0
         buildScreen()
         ensureCustomerCancellationChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -637,6 +656,22 @@ class MainActivity : Activity() {
             setPadding(dp(3), dp(2), dp(3), dp(2))
         })
 
+        dock.addView(label("ÖDEME YÖNTEMİ", 11f, secondary, true).apply {
+            setPadding(dp(2), dp(8), 0, dp(3))
+        })
+        paymentMethodSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("Nakit", "Kart (test)")
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(0)
+        }
+        dock.addView(paymentMethodSpinner, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            bottomMargin = dp(5)
+        })
+        dock.addView(label("Kart seçeneği şu anda yalnızca test içindir; gerçek tahsilat yapılmaz.", 10f, secondary, false))
+
         fareLabel = label("Alış ve varış noktalarını seçince ücret otomatik hesaplanır", 12f, secondary, true)
         dock.addView(fareLabel, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(9)
@@ -700,6 +735,18 @@ class MainActivity : Activity() {
         }
         dock.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(40)).apply {
             topMargin = dp(7)
+        })
+        changePaymentMethodButton = Button(this).apply {
+            text = "ÖDEME YÖNTEMİNİ DEĞİŞTİR"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(48, 92, 132), 12)
+            visibility = View.GONE
+            setOnClickListener { requestPassengerPaymentMethodChange() }
+        }
+        dock.addView(changePaymentMethodButton, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            topMargin = dp(5)
         })
 
         val dockScroll = android.widget.ScrollView(this).apply {
@@ -927,7 +974,7 @@ class MainActivity : Activity() {
                         publicDriverMarkers[doc.id] = this
                         mapView.overlays.add(this)
                     }
-                    marker.position = GeoPoint(lat, lon)
+                    animatePublicDriverMarker(doc.id, marker, GeoPoint(lat, lon))
                     publicDriverLocationTimes[doc.id] = updatedAt
                 }
                 val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
@@ -936,6 +983,7 @@ class MainActivity : Activity() {
                         selectedDriverId = null
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -949,6 +997,43 @@ class MainActivity : Activity() {
         publicDriverLocationsListener = null
         driverMarkerExpiryRunnable?.let { driverMarkerExpiryHandler.removeCallbacks(it) }
         driverMarkerExpiryRunnable = null
+        publicDriverMarkerAnimators.values.toList().forEach { it.cancel() }
+        publicDriverMarkerAnimators.clear()
+    }
+
+    // Canlı sürücü konumunu ani sıçrama yerine kısa ve akıcı bir geçişle göster.
+    private fun animatePublicDriverMarker(id: String, marker: Marker, target: GeoPoint) {
+        val start = marker.position ?: target
+        val distance = FloatArray(1)
+        Location.distanceBetween(start.latitude, start.longitude, target.latitude, target.longitude, distance)
+        publicDriverMarkerAnimators.remove(id)?.cancel()
+        if (distance[0] < 2f) {
+            marker.position = target
+            return
+        }
+
+        lateinit var animator: ValueAnimator
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100L
+            interpolator = LinearInterpolator()
+            addUpdateListener { update ->
+                val fraction = update.animatedValue as Float
+                marker.position = GeoPoint(
+                    start.latitude + (target.latitude - start.latitude) * fraction,
+                    start.longitude + (target.longitude - start.longitude) * fraction
+                )
+                if (::mapView.isInitialized) mapView.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (publicDriverMarkerAnimators[id] === animator) {
+                        publicDriverMarkerAnimators.remove(id)
+                    }
+                }
+            })
+        }
+        publicDriverMarkerAnimators[id] = animator
+        animator.start()
     }
 
     private fun scheduleDriverMarkerExpiry() {
@@ -958,6 +1043,7 @@ class MainActivity : Activity() {
                 val now = System.currentTimeMillis()
                 val staleIds = publicDriverLocationTimes.filterValues { now - it > 90000L }.keys.toList()
                 staleIds.forEach { id ->
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -1427,6 +1513,7 @@ class MainActivity : Activity() {
         val existing = auth.currentUser
         if (existing != null) {
             startPublicDriverMapListener()
+            restoreActivePassengerRide(existing.uid)
             loadPassengerProfile(existing.uid)
             return
         }
@@ -1434,6 +1521,7 @@ class MainActivity : Activity() {
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
                 startPublicDriverMapListener()
+                restoreActivePassengerRide(uid)
                 loadPassengerProfile(uid)
             }
             .addOnFailureListener { error ->
@@ -1808,6 +1896,7 @@ class MainActivity : Activity() {
             ),
             "distanceKm" to estimatedDistanceKm!!,
             "estimatedFare" to estimatedFare!!,
+            "paymentMethod" to if (paymentMethodSpinner.selectedItemPosition == 1) "card" else "cash",
             "status" to "pending",
             "driverId" to null,
             "targetDriverId" to selectedDriver,
@@ -1836,6 +1925,8 @@ class MainActivity : Activity() {
         batch.commit()
             .addOnSuccessListener {
                 currentRideId = rideRef.id
+                listenForFinalFareProposal(rideRef.id)
+                listenForPassengerPaymentMethodChange(rideRef.id)
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 rideListener?.remove()
                 rideListener = rideRef.addSnapshotListener { snapshot, error ->
@@ -1846,6 +1937,8 @@ class MainActivity : Activity() {
                     if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val rideStatus = snapshot.getString("status")
                     currentRideStatus = rideStatus
+                    currentRidePaymentMethod = snapshot.getString("paymentMethod") ?: currentRidePaymentMethod
+                    changePaymentMethodButton.visibility = if (rideStatus in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
                     when (rideStatus) {
                         "pending" -> {
                             driverInfoCard.visibility = View.GONE
@@ -1913,6 +2006,177 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
+            }
+    }
+
+    private fun restoreActivePassengerRide(uid: String) {
+        if (currentRideId != null || activeRideRestoreInProgress) return
+        activeRideRestoreInProgress = true
+        FirebaseFirestore.getInstance().collection("rideRequests")
+            .whereEqualTo("customerId", uid)
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .addOnSuccessListener { snapshot ->
+                activeRideRestoreInProgress = false
+                if (currentRideId != null) return@addOnSuccessListener
+                val active = snapshot.documents.filter { ride ->
+                    ride.getString("status") in listOf("pending", "accepted", "arrived", "inProgress")
+                }
+                if (active.size > 1) {
+                    rideStatusLabel.text = "Birden fazla açık çağrı bulundu. Güvenlik için otomatik seçim yapılmadı."
+                    return@addOnSuccessListener
+                }
+                val ride = active.singleOrNull() ?: return@addOnSuccessListener
+                currentRideId = ride.id
+                currentRideStatus = ride.getString("status")
+                currentRidePaymentMethod = ride.getString("paymentMethod") ?: "cash"
+                changePaymentMethodButton.visibility = if (currentRideStatus in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
+                selectedDriverId = ride.getString("targetDriverId") ?: ride.getString("driverId")
+                listenForFinalFareProposal(ride.id)
+                listenForPassengerPaymentMethodChange(ride.id)
+                rideListener?.remove()
+                rideListener = ride.reference.addSnapshotListener { liveRide, error ->
+                    if (error != null) {
+                        rideStatusLabel.text = "Açık yolculuk durumu alınamadı: ${error.localizedMessage}"
+                        return@addSnapshotListener
+                    }
+                    if (liveRide == null || !liveRide.exists()) return@addSnapshotListener
+                    val status = liveRide.getString("status")
+                    currentRideStatus = status
+                    currentRidePaymentMethod = liveRide.getString("paymentMethod") ?: currentRidePaymentMethod
+                    changePaymentMethodButton.visibility = if (status in listOf("accepted", "arrived", "inProgress")) View.VISIBLE else View.GONE
+                    when (status) {
+                        "pending" -> { rideStatusLabel.text = "Taksi çağrın sürücü yanıtı bekliyor..."; cancelRideButton.visibility = View.VISIBLE }
+                        "accepted" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "arrived" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Taksin geldi! Seni bekliyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "inProgress" -> { driverInfoCard.visibility = View.VISIBLE; rideStatusLabel.text = "Yolculuğun devam ediyor."; cancelRideButton.visibility = View.VISIBLE }
+                        "completed" -> clearCancelledRideUi("Yolculuk tamamlandı.")
+                        "cancelled" -> clearCancelledRideUi("Yolculuk iptal edildi.")
+                    }
+                    if (status in listOf("accepted", "arrived", "inProgress")) {
+                        driverInfoCard.visibility = View.VISIBLE
+                        updateDriverMarker(liveRide.get("driverLocation") as? Map<*, *>, liveRide.get("pickup") as? Map<*, *>, status == "accepted")
+                    }
+                }
+                rideStatusLabel.text = "Açık yolculuğun yeniden yüklendi."
+            }
+            .addOnFailureListener { error ->
+                activeRideRestoreInProgress = false
+                rideStatusLabel.text = "Açık yolculuk geri yüklenemedi: ${error.localizedMessage}"
+            }
+    }
+    private fun requestPassengerPaymentMethodChange() {
+        val rideId = currentRideId ?: return
+        if (currentRideStatus !in listOf("accepted", "arrived", "inProgress")) {
+            rideStatusLabel.text = "Ödeme yöntemi yalnızca kabul edilmiş aktif yolculukta değiştirilebilir."
+            return
+        }
+        val target = if (currentRidePaymentMethod == "cash") "card" else "cash"
+        val targetLabel = if (target == "card") "Kart (test)" else "Nakit"
+        AlertDialog.Builder(this)
+            .setTitle("Ödeme yöntemini değiştir")
+            .setMessage("Ödeme yöntemin $targetLabel olarak değiştirilmek üzere sürücüye gönderilecek. Değişiklik ancak sürücü onaylarsa geçerli olur. Kart seçeneği test amaçlıdır; tahsilat yapılmaz.")
+            .setNegativeButton("VAZGEÇ", null)
+            .setPositiveButton("SÜRÜCÜYE GÖNDER") { _, _ ->
+                FirebaseFunctions.getInstance().getHttpsCallable("requestRidePaymentMethodChange")
+                    .call(mapOf("rideId" to rideId, "toMethod" to target))
+                    .addOnSuccessListener {
+                        rideStatusLabel.text = "Ödeme yöntemi değişikliği sürücü onayına gönderildi."
+                    }
+                    .addOnFailureListener { error ->
+                        rideStatusLabel.text = "Değişiklik isteği gönderilemedi: ${error.localizedMessage}"
+                    }
+            }
+            .show()
+    }
+
+    private fun listenForFinalFareProposal(rideId: String) {
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = FirebaseFirestore.getInstance()
+            .collection("rideFinalFareProposals").document(rideId)
+            .addSnapshotListener { proposal, error ->
+                if (error != null || proposal == null || !proposal.exists()) return@addSnapshotListener
+                if (proposal.getString("status") != "pending") {
+                    // The same ride document can be reused after a rejection.
+                    // Clear the guard so a revised offer can be shown.
+                    lastShownFinalFareProposalId = null
+                    return@addSnapshotListener
+                }
+                if (lastShownFinalFareProposalId == proposal.id) return@addSnapshotListener
+                val amount = (proposal.getLong("proposedFare") ?: 0L).toInt()
+                if (amount <= 0) return@addSnapshotListener
+                lastShownFinalFareProposalId = proposal.id
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Yolculuk kesin ücreti")
+                    .setMessage("Sürücünün bildirdiği kesin ücret: %,d TL\\n\\nBu ücreti onaylıyor musun?".format(Locale("tr", "TR"), amount))
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRideFinalFare")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Yanıt gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownFinalFareProposalId = null
+                            }
+                    }
+                    .setPositiveButton("ÜCRETİ ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRideFinalFare")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                Toast.makeText(this, "Ücret onaylandı. Yolculuk tamamlandı.", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Onay gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownFinalFareProposalId = null
+                            }
+                    }
+                    .show()
+            }
+    }
+
+    private fun listenForPassengerPaymentMethodChange(rideId: String) {
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = FirebaseFirestore.getInstance()
+            .collection("ridePaymentMethodChanges").document(rideId)
+            .addSnapshotListener { change, error ->
+                if (error != null || change == null || !change.exists()) return@addSnapshotListener
+                if (change.getString("status") != "pending") {
+                    // Permit a fresh request after a previous change was rejected or confirmed.
+                    lastShownPaymentMethodChangeId = null
+                    return@addSnapshotListener
+                }
+                val requesterRole = change.getString("requesterRole")
+                if (requesterRole == "passenger") {
+                    rideStatusLabel.text = "Ödeme yöntemi değişikliği sürücü onayını bekliyor."
+                    return@addSnapshotListener
+                }
+                if (requesterRole != "driver") return@addSnapshotListener
+                if (lastShownPaymentMethodChangeId == change.id) return@addSnapshotListener
+                lastShownPaymentMethodChangeId = change.id
+                val from = if (change.getString("fromMethod") == "card") "Kart" else "Nakit"
+                val to = if (change.getString("toMethod") == "card") "Kart" else "Nakit"
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Ödeme yöntemi değişikliği")
+                    .setMessage("Sürücü ödeme yöntemini $from yerine $to yapmak istiyor. Onaylıyor musun?")
+                    .setCancelable(false)
+                    .setNegativeButton("REDDET") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to false))
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Yanıt gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .setPositiveButton("ONAYLA") { _, _ ->
+                        FirebaseFunctions.getInstance().getHttpsCallable("respondRidePaymentMethodChange")
+                            .call(mapOf("rideId" to rideId, "approve" to true))
+                            .addOnSuccessListener {
+                                Toast.makeText(this, "Ödeme yöntemi değişikliği onaylandı.", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener { e ->
+                                Toast.makeText(this, "Onay gönderilemedi: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                lastShownPaymentMethodChangeId = null
+                            }
+                    }
+                    .show()
             }
     }
 
@@ -2123,14 +2387,26 @@ class MainActivity : Activity() {
         currentRideStatus = null
         selectedDriverId = null
         cancelRideButton.visibility = View.GONE
+        changePaymentMethodButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
         rideListener?.remove()
         rideListener = null
+        finalFareProposalListener?.remove()
+        finalFareProposalListener = null
+        paymentMethodChangeListener?.remove()
+        paymentMethodChangeListener = null
+        lastShownFinalFareProposalId = null
+        lastShownPaymentMethodChangeId = null
+        activeRideRestoreInProgress = false
 
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
+        activeDriverMarkerAnimator?.cancel()
+        activeDriverMarkerAnimator = null
+        driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+        driverApproachRouteHalo = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
         driverApproachRouteLine = null
         approachRouteRequestId++
@@ -2266,7 +2542,28 @@ class MainActivity : Activity() {
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
-        marker.position = point
+        // Canlı GPS güncellemelerinde sürücü işaretçisini bir anda sıçratma;
+        // önceki animasyonu iptal edip son bilinen konumdan yeni konuma yumuşak geç.
+        activeDriverMarkerAnimator?.cancel()
+        val previousPoint = marker.position
+        if (isFirstDriverPosition || previousPoint == null) {
+            marker.position = point
+        } else {
+            activeDriverMarkerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1000L
+                interpolator = LinearInterpolator()
+                addUpdateListener { animation ->
+                    val fraction = animation.animatedValue as Float
+                    val latitudeNow = previousPoint.latitude +
+                        (point.latitude - previousPoint.latitude) * fraction
+                    val longitudeNow = previousPoint.longitude +
+                        (point.longitude - previousPoint.longitude) * fraction
+                    marker.position = GeoPoint(latitudeNow, longitudeNow)
+                    mapView.invalidate()
+                }
+                start()
+            }
+        }
 
         val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
         val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
@@ -2274,6 +2571,8 @@ class MainActivity : Activity() {
             pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
             drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
         } else {
+            driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+            driverApproachRouteHalo = null
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
             driverApproachRouteLine = null
             approachRouteRequestId++
@@ -2340,13 +2639,26 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != approachRouteRequestId) return@runOnUiThread
                     driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+                    driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+                    val halo = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.argb(225, 255, 255, 255)
+                        outlinePaint.strokeWidth = dp(12).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(25, 118, 255)
-                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
+                    driverApproachRouteHalo = halo
                     driverApproachRouteLine = line
+                    mapView.overlays.add(halo)
                     mapView.overlays.add(line)
                     mapView.invalidate()
                 }
