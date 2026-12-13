@@ -6,7 +6,7 @@ permissions:
 
 on:
   push:
-    branches: [ main, feature/mersigo-inapp-updates-payment-dec13, integration/mersigo-payment-updater-map-dec13 ]
+    branches: [ main, feature/mersigo-inapp-updates-payment-dec13, integration/mersigo-payment-updater-map-dec13, fix/show-multiple-active-rides ]
   workflow_dispatch:
     inputs:
       publish_release:
