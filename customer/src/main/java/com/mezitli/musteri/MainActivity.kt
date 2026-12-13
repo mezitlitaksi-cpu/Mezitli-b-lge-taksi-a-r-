@@ -999,6 +999,7 @@ class MainActivity : Activity() {
                 val now = System.currentTimeMillis()
                 val staleIds = publicDriverLocationTimes.filterValues { now - it > 90000L }.keys.toList()
                 staleIds.forEach { id ->
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
