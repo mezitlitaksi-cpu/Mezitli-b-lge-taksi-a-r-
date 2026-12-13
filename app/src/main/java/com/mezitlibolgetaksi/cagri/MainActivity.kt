@@ -1366,7 +1366,46 @@ class MainActivity : Activity() {
                 val active = snapshot.documents.filter { ride ->
                     ride.getString("status") in listOf("accepted", "arrived", "inProgress")
                 }
-                if (active.size > 1) {
+
+                // Bir yolculuk zaten devam ediyorsa, yalnızca ondan ÖNCE kabul edilmiş
+                // veya varış bildirimi verilmiş eski kayıtları güvenli biçimde iptal et.
+                // Başlangıç zamanı ya da eski kaydın zamanı yoksa otomatik işlem yapma.
+                val inProgressRide = active.singleOrNull { it.getString("status") == "inProgress" }
+                val inProgressStartedAt = inProgressRide?.getDate("startedAt")
+                val staleRideIds = if (inProgressRide != null && inProgressStartedAt != null) {
+                    active.filter { ride ->
+                        if (ride.id == inProgressRide.id) return@filter false
+                        val status = ride.getString("status")
+                        if (status !in listOf("accepted", "arrived")) return@filter false
+                        val previousPhaseAt = if (status == "arrived") {
+                            ride.getDate("driverArrivedAt")
+                                ?: ride.getDate("acceptedAt")
+                                ?: ride.getDate("createdAt")
+                        } else {
+                            ride.getDate("acceptedAt")
+                                ?: ride.getDate("createdAt")
+                        }
+                        previousPhaseAt != null && previousPhaseAt.before(inProgressStartedAt)
+                    }.map { it.id }.toSet()
+                } else {
+                    emptySet()
+                }
+                if (staleRideIds.isNotEmpty()) {
+                    staleRideIds.forEach { staleId ->
+                        FirebaseFirestore.getInstance().collection("rideRequests")
+                            .document(staleId)
+                            .update(
+                                mapOf(
+                                    "status" to "cancelled",
+                                    "cancelledAt" to FieldValue.serverTimestamp(),
+                                    "cancelledBy" to "driver"
+                                )
+                            )
+                    }
+                    firebaseStatus.text = "${staleRideIds.size} eski yolculuk kaydı iptal edildi. Devam eden yolculuk korunuyor."
+                }
+                val currentActive = active.filterNot { it.id in staleRideIds }
+                if (currentActive.size > 1) {
                     // Birden fazla açık kayıt varsa hiçbirini otomatik seçme.
                     // Sürücüye kayıtları ayırt edebileceği bilgileri göster ve açık seçimini iste.
                     firebaseStatus.text = "Birden fazla açık yolculuk var. Devam etmek için doğru kaydı seç."
@@ -1380,7 +1419,7 @@ class MainActivity : Activity() {
                         isFillViewport = true
                         addView(listContent)
                     }
-                    active.forEachIndexed { index, ride ->
+                    currentActive.forEachIndexed { index, ride ->
                         val statusLabel = when (ride.getString("status")) {
                             "accepted" -> "Kabul edildi"
                             "arrived" -> "Alış noktasına ulaşıldı"
@@ -1427,7 +1466,7 @@ class MainActivity : Activity() {
                     // Seçimden sonra pencere kapansın.
                     for (i in 0 until listContent.childCount) {
                         listContent.getChildAt(i).setOnClickListener { view ->
-                            val selected = active.getOrNull(i) ?: return@setOnClickListener
+                            val selected = currentActive.getOrNull(i) ?: return@setOnClickListener
                             if (activeRideId != null || activeRideListener != null) return@setOnClickListener
                             activeRideId = selected.id
                             observeActiveRide(selected.reference)
@@ -1442,7 +1481,7 @@ class MainActivity : Activity() {
                     )
                     return@addOnSuccessListener
                 }
-                val ride = active.singleOrNull() ?: return@addOnSuccessListener
+                val ride = currentActive.singleOrNull() ?: return@addOnSuccessListener
                 activeRideId = ride.id
                 observeActiveRide(ride.reference)
                 firebaseStatus.text = "Açık yolculuk yeniden yüklendi."
