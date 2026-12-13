@@ -119,6 +119,7 @@ class MainActivity : Activity() {
     private lateinit var completedRideFareValue: TextView
     private var pendingRidesListener: ListenerRegistration? = null
     private var pendingRideListeningStartedAtMillis: Long? = null
+    private val pendingRideAnimators = mutableListOf<android.animation.ObjectAnimator>()
     private var activeRideListener: ListenerRegistration? = null
     private var paymentMethodChangeListener: ListenerRegistration? = null
     private var finalFareProposalListener: ListenerRegistration? = null
@@ -2396,6 +2397,9 @@ class MainActivity : Activity() {
                     firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
                     return@addSnapshotListener
                 }
+                // Stop animations from removed cards before rebuilding the list.
+                pendingRideAnimators.forEach { it.cancel() }
+                pendingRideAnimators.clear()
                 // Never render cached or late-arriving ride snapshots while offline
                 // or while this device has no validated internet connection.
                 if (!driverOnline || !hasValidatedInternetConnection()) {
@@ -2407,14 +2411,17 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
-                // Show all still-pending requests while this approved driver is online.
-                // Do not require the request to be newer than the driver's online session:
-                // that hid valid passenger calls created just before the driver connected.
+                // Ignore old pending requests left behind from earlier sessions.
+                // Keep a 2-minute grace period for a passenger request created just
+                // before the driver switched online.
+                val sessionCutoff = (pendingRideListeningStartedAtMillis
+                    ?: System.currentTimeMillis()) - 2 * 60 * 1000L
+                val nowMillis = System.currentTimeMillis()
                 val documents = snapshot?.documents.orEmpty().filter { ride ->
                     val targetDriver = ride.getString("targetDriverId")
                     if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
-                    val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 15 * 60 * 1000L
+                    val createdAt = ride.getTimestamp("createdAt")?.toDate()?.time
+                    createdAt != null && createdAt >= sessionCutoff && createdAt <= nowMillis + 60_000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
@@ -2463,8 +2470,9 @@ class MainActivity : Activity() {
                     val customerName = ride.getString("customerName")?.takeIf { it.isNotBlank() } ?: "İsimsiz yolcu"
                     val pickupLat = (lat as? Number)?.toDouble()
                     val pickupLon = (lon as? Number)?.toDouble()
-                    if (pickupLat != null && pickupLon != null) {
-                        val marker = Marker(mapView).apply {
+                    val activeMap = mapView
+                    if (pickupLat != null && pickupLon != null && activeMap != null) {
+                        val marker = Marker(activeMap).apply {
                             position = GeoPoint(pickupLat, pickupLon)
                             title = "Yeni müşteri çağrısı"
                             snippet = "Varış: $destination"
@@ -2472,10 +2480,10 @@ class MainActivity : Activity() {
                             icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
                         }
                         customerMarkers[ride.id] = marker
-                        mapView?.overlays?.add(marker)
+                        activeMap.overlays.add(marker)
                         if (customerMarkers.size == 1) {
-                            mapView?.controller?.animateTo(marker.position)
-                            mapView?.controller?.setZoom(16.5)
+                            activeMap.controller?.animateTo(marker.position)
+                            activeMap.controller?.setZoom(16.5)
                         }
                     }
                     val info = TextView(this).apply {
@@ -2549,12 +2557,15 @@ class MainActivity : Activity() {
                         }
                     }
                     ridesContainer.addView(acceptButton, genislik(MATCH, dp(58), dp(9)))
-                    android.animation.ObjectAnimator.ofFloat(acceptButton, View.ALPHA, 1f, 0.78f, 1f).apply {
+                    val pulseAnimator = android.animation.ObjectAnimator.ofFloat(
+                        acceptButton, View.ALPHA, 1f, 0.78f, 1f
+                    ).apply {
                         duration = 900L
                         repeatCount = android.animation.ValueAnimator.INFINITE
                         repeatMode = android.animation.ValueAnimator.REVERSE
-                        start()
                     }
+                    pendingRideAnimators.add(pulseAnimator)
+                    pulseAnimator.start()
 
                     val reject = Button(this).apply {
                         text = "ÇAĞRIYI REDDET"
@@ -4020,6 +4031,8 @@ class MainActivity : Activity() {
         driverDocListener?.remove()
         completedRidesSummaryListener?.remove()
         pendingRidesListener?.remove()
+        pendingRideAnimators.forEach { it.cancel() }
+        pendingRideAnimators.clear()
         activeRideListener?.remove()
         paymentMethodChangeListener?.remove()
         finalFareProposalListener?.remove()
