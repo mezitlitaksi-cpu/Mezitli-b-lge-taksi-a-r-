@@ -1,72 +1,13 @@
-name: Android APK Build
+name: Eski Android APK derlemesi (devre dışı)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - fix/soft-ride-alert-background
-    paths:
-      - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
-      - app/src/main/java/com/mezitlibolgetaksi/cagri/DriverMessagingService.kt
-      - .github/workflows/android-apk.yml
-
-permissions:
-  contents: read
 
 jobs:
-  build:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - name: Kaynak kodu indir
-        uses: actions/checkout@v4
-
-      - name: Java 17 kur
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Gradle 8.9 kur
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Sürücü ve müşteri APK'larını oluştur
-        run: gradle :app:assembleDebug :customer:assembleDebug --stacktrace
-
-      - name: Sürücü APK'sını kalıcı anahtarla imzala
-        shell: bash
-        env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
-          SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
+      - name: Eski V13/V12 derlemesini engelle
         run: |
-          set -euo pipefail
-          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 GitHub Actions secret eksik"; exit 1; }
-          test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
-          printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
-          SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
-          mv "$SIGNED_APK" "$INPUT_APK"
-          "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
-          rm -f "$KEYSTORE"
-
-      - name: APK dosyalarını sürüm adıyla hazırla
-        shell: bash
-        run: |
-          set -euo pipefail
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
-          mv customer/build/outputs/apk/debug/customer-debug.apk customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
-
-      - name: APK dosyalarını yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: MERSIGO-Surucu-v13-Yolcu-v12
-          path: |
-            app/build/outputs/apk/debug/MERSIGO-Surucu-v13.apk
-            customer/build/outputs/apk/debug/MERSIGO-Yolcu-v12.apk
-          if-no-files-found: error
-          retention-days: 7
+          echo "::error::Bu eski iş akışı devre dışı bırakıldı. Güncel MERSİGO APK'ları için 'Android APK Oluştur' iş akışını kullanın."
+          exit 1
