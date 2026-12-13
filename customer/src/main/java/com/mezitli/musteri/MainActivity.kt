@@ -115,6 +115,8 @@ class MainActivity : Activity() {
     private var lastDriverCancellationNotifiedId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
+    private var activeDriverMarkerAnimator: ValueAnimator? = null
+    private var driverApproachRouteHalo: Polyline? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
@@ -2173,6 +2175,10 @@ class MainActivity : Activity() {
         driverMarker = null
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
+        activeDriverMarkerAnimator?.cancel()
+        activeDriverMarkerAnimator = null
+        driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+        driverApproachRouteHalo = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
         driverApproachRouteLine = null
         approachRouteRequestId++
@@ -2308,7 +2314,28 @@ class MainActivity : Activity() {
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
-        marker.position = point
+        // Canlı GPS güncellemelerinde sürücü işaretçisini bir anda sıçratma;
+        // önceki animasyonu iptal edip son bilinen konumdan yeni konuma yumuşak geç.
+        activeDriverMarkerAnimator?.cancel()
+        val previousPoint = marker.position
+        if (isFirstDriverPosition || previousPoint == null) {
+            marker.position = point
+        } else {
+            activeDriverMarkerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1000L
+                interpolator = LinearInterpolator()
+                addUpdateListener { animation ->
+                    val fraction = animation.animatedValue as Float
+                    val latitudeNow = previousPoint.latitude +
+                        (point.latitude - previousPoint.latitude) * fraction
+                    val longitudeNow = previousPoint.longitude +
+                        (point.longitude - previousPoint.longitude) * fraction
+                    marker.position = GeoPoint(latitudeNow, longitudeNow)
+                    mapView.invalidate()
+                }
+                start()
+            }
+        }
 
         val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
         val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
@@ -2382,13 +2409,26 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != approachRouteRequestId) return@runOnUiThread
                     driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+                    driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+                    val halo = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.argb(225, 255, 255, 255)
+                        outlinePaint.strokeWidth = dp(12).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(25, 118, 255)
-                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
+                    driverApproachRouteHalo = halo
                     driverApproachRouteLine = line
+                    mapView.overlays.add(halo)
                     mapView.overlays.add(line)
                     mapView.invalidate()
                 }
