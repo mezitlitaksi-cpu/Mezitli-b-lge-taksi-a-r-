@@ -24,21 +24,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradle önbelleğini hazırla
+      - name: Gradle 8.9 kur
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
 
       - name: Yolcu çalışma zamanı bağımlılık ağacını al
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew :customer:dependencies --configuration debugRuntimeClasspath --console=plain | tee customer-dependencies.txt
+          gradle :customer:dependencies --configuration debugRuntimeClasspath --console=plain | tee customer-dependencies.txt
 
       - name: MapLibre bağımlılık kaynağını araştır
         shell: bash
         run: |
           set +e
-          ./gradlew :customer:dependencyInsight --dependency maplibre --configuration debugRuntimeClasspath --console=plain | tee maplibre-dependency-insight.txt
-          ./gradlew :customer:dependencyInsight --dependency mapbox --configuration debugRuntimeClasspath --console=plain | tee mapbox-dependency-insight.txt
+          gradle :customer:dependencyInsight --dependency maplibre --configuration debugRuntimeClasspath --console=plain | tee maplibre-dependency-insight.txt
+          gradle :customer:dependencyInsight --dependency mapbox --configuration debugRuntimeClasspath --console=plain | tee mapbox-dependency-insight.txt
           set -e
           echo '--- Depodaki yerel native/aar dosyaları ---'
           find . -type f \( -iname '*.aar' -o -iname '*.jar' -o -iname 'libmaplibre.so' \) -not -path './.git/*' -print
