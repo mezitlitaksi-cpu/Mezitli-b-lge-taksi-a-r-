@@ -3,7 +3,7 @@ name: Android APK Oluştur
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, mersigo-harita-gelistirme ]
   workflow_dispatch:
 
 jobs:
