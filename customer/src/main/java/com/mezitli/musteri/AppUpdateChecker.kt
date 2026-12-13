@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -120,15 +121,17 @@ object AppUpdateChecker {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         try {
                             if (expectedSha256.isNotBlank()) {
-                                val actual = manager.openDownloadedFile(id).use { input ->
-                                    val digest = MessageDigest.getInstance("SHA-256")
-                                    val buffer = ByteArray(8192)
-                                    while (true) {
-                                        val count = input.read(buffer)
-                                        if (count <= 0) break
-                                        digest.update(buffer, 0, count)
+                                val actual = manager.openDownloadedFile(id).use { descriptor ->
+                                    FileInputStream(descriptor.fileDescriptor).use { input ->
+                                        val digest = MessageDigest.getInstance("SHA-256")
+                                        val buffer = ByteArray(8192)
+                                        while (true) {
+                                            val count = input.read(buffer)
+                                            if (count <= 0) break
+                                            digest.update(buffer, 0, count)
+                                        }
+                                        digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
                                     }
-                                    digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
                                 }
                                 if (!actual.equals(expectedSha256, ignoreCase = true)) {
                                     Toast.makeText(activity, "Güvenlik kontrolü başarısız. APK kurulmayacak.", Toast.LENGTH_LONG).show()
