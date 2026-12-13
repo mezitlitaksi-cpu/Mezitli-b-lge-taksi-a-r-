@@ -38,9 +38,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 13' app/build.gradle.kts
-          grep -q 'versionName = "3.0"' app/build.gradle.kts
           grep -q 'versionCode = 14' app/build.gradle.kts
+          grep -q 'versionName = "3.0"' app/build.gradle.kts
           grep -q 'versionCode = 13' customer/build.gradle.kts
           grep -q 'versionName = "2.3"' customer/build.gradle.kts
 
