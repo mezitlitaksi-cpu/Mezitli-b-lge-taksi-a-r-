@@ -42,7 +42,7 @@ object AppUpdateChecker {
                 connection.disconnect()
                 val release = JSONObject(payload)
                 val assets = release.optJSONArray("assets") ?: return@Thread
-                val currentVersion = activity.packageManager.getPackageInfo(activity.packageName, 0).longVersionCode
+                val currentVersion = activity.packageManager.getPackageInfo(activity.packageName, 0).versionCode.toLong()
                 var selected: JSONObject? = null
                 var selectedVersion = currentVersion
                 for (index in 0 until assets.length()) {
@@ -128,7 +128,7 @@ object AppUpdateChecker {
                                         if (count <= 0) break
                                         digest.update(buffer, 0, count)
                                     }
-                                    digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+                                    digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
                                 }
                                 if (!actual.equals(expectedSha256, ignoreCase = true)) {
                                     Toast.makeText(activity, "Güvenlik kontrolü başarısız. APK kurulmayacak.", Toast.LENGTH_LONG).show()
