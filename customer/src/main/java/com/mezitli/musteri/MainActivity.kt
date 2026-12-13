@@ -152,8 +152,12 @@ class MainActivity : Activity() {
         publicDriverMarkers.values.forEach { mapView.overlays.remove(it) }
         publicDriverMarkers.clear()
         publicDriverLocationTimes.clear()
+        activeDriverMarkerAnimator?.cancel()
+        activeDriverMarkerAnimator = null
         driverMarker?.let { mapView.overlays.remove(it) }
         driverMarker = null
+        driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+        driverApproachRouteHalo = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
         driverApproachRouteLine = null
         super.onDestroy()
@@ -2343,6 +2347,8 @@ class MainActivity : Activity() {
             pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
             drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
         } else {
+            driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+            driverApproachRouteHalo = null
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
             driverApproachRouteLine = null
             approachRouteRequestId++
