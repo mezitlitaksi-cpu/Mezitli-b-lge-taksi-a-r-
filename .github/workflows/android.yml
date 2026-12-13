@@ -139,7 +139,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
 
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v14.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-V14-TEŞHİS.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v13.apk
 
           for APK in dist/*.apk; do
@@ -169,4 +169,4 @@ jobs:
         run: |
           set -euo pipefail
           TAG="mersigo-v14-v13-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" dist/*.apk --title "$TAG" --notes "MERSİGO sürücü V14 ve yolcu V13. APK imzaları ve paket bilgileri doğrulandı."
+          gh release create "$TAG" dist/*.apk --title "$TAG" --notes "MERSİGO sürücü V14 teşhis ve yolcu V13. APK imzaları ve paket bilgileri doğrulandı."
