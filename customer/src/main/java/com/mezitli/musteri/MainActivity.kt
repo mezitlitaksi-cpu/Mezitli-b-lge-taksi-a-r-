@@ -2,6 +2,8 @@ package com.mersigo.yolcu
 
 import android.Manifest
 import android.app.Activity
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -100,6 +102,7 @@ class MainActivity : Activity() {
     private var rideListener: ListenerRegistration? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private val publicDriverMarkerAnimators = mutableMapOf<String, ValueAnimator>()
     private var selectedDriverId: String? = null
     private val publicDriverLocationTimes = mutableMapOf<String, Long>()
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
@@ -927,7 +930,7 @@ class MainActivity : Activity() {
                         publicDriverMarkers[doc.id] = this
                         mapView.overlays.add(this)
                     }
-                    marker.position = GeoPoint(lat, lon)
+                    animatePublicDriverMarker(doc.id, marker, GeoPoint(lat, lon))
                     publicDriverLocationTimes[doc.id] = updatedAt
                 }
                 val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
@@ -936,6 +939,7 @@ class MainActivity : Activity() {
                         selectedDriverId = null
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -949,6 +953,43 @@ class MainActivity : Activity() {
         publicDriverLocationsListener = null
         driverMarkerExpiryRunnable?.let { driverMarkerExpiryHandler.removeCallbacks(it) }
         driverMarkerExpiryRunnable = null
+        publicDriverMarkerAnimators.values.toList().forEach { it.cancel() }
+        publicDriverMarkerAnimators.clear()
+    }
+
+    // Canlı sürücü konumunu ani sıçrama yerine kısa ve akıcı bir geçişle göster.
+    private fun animatePublicDriverMarker(id: String, marker: Marker, target: GeoPoint) {
+        val start = marker.position ?: target
+        val distance = FloatArray(1)
+        Location.distanceBetween(start.latitude, start.longitude, target.latitude, target.longitude, distance)
+        publicDriverMarkerAnimators.remove(id)?.cancel()
+        if (distance[0] < 2f) {
+            marker.position = target
+            return
+        }
+
+        lateinit var animator: ValueAnimator
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100L
+            interpolator = LinearInterpolator()
+            addUpdateListener { update ->
+                val fraction = update.animatedValue as Float
+                marker.position = GeoPoint(
+                    start.latitude + (target.latitude - start.latitude) * fraction,
+                    start.longitude + (target.longitude - start.longitude) * fraction
+                )
+                if (::mapView.isInitialized) mapView.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (publicDriverMarkerAnimators[id] === animator) {
+                        publicDriverMarkerAnimators.remove(id)
+                    }
+                }
+            })
+        }
+        publicDriverMarkerAnimators[id] = animator
+        animator.start()
     }
 
     private fun scheduleDriverMarkerExpiry() {
