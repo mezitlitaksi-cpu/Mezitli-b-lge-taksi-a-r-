@@ -1367,7 +1367,34 @@ class MainActivity : Activity() {
                     ride.getString("status") in listOf("accepted", "arrived", "inProgress")
                 }
                 if (active.size > 1) {
-                    firebaseStatus.text = "Birden fazla açık yolculuk bulundu. Güvenlik için otomatik seçim yapılmadı."
+                    // Birden fazla açık kayıt varsa hiçbirini otomatik seçme.
+                    // Sürücüye kayıtları ayırt edebileceği bilgileri göster ve açık seçimini iste.
+                    val labels = active.map { ride ->
+                        val statusLabel = when (ride.getString("status")) {
+                            "accepted" -> "Kabul edildi"
+                            "arrived" -> "Alış noktasına ulaşıldı"
+                            "inProgress" -> "Yolculuk devam ediyor"
+                            else -> ride.getString("status") ?: "Bilinmiyor"
+                        }
+                        val destination = ride.getString("destination")
+                            ?: ride.getString("destinationAddress")
+                            ?: "Varış noktası belirtilmemiş"
+                        val createdAt = ride.getTimestamp("createdAt")?.toDate()?.toString()
+                            ?: "Tarih yok"
+                        "$statusLabel • $destination\nBelge: ${ride.id}\nOluşturulma: $createdAt"
+                    }.toTypedArray()
+                    firebaseStatus.text = "Birden fazla açık yolculuk var. Devam etmek için doğru kaydı seç."
+                    AlertDialog.Builder(this)
+                        .setTitle("Açık yolculuk seç")
+                        .setItems(labels) { _, which ->
+                            val selectedRide = active.getOrNull(which) ?: return@setItems
+                            if (activeRideId != null || activeRideListener != null) return@setItems
+                            activeRideId = selectedRide.id
+                            observeActiveRide(selectedRide.reference)
+                            firebaseStatus.text = "Seçilen açık yolculuk yüklendi."
+                        }
+                        .setNegativeButton("ŞİMDİ DEĞİL", null)
+                        .show()
                     return@addOnSuccessListener
                 }
                 val ride = active.singleOrNull() ?: return@addOnSuccessListener
