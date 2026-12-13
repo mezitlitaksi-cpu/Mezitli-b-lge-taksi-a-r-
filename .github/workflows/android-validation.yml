@@ -3,6 +3,8 @@ name: MERSİGO Android Kod Derleme Kontrolü
 on:
   push:
     branches:
+      - main
+      - integration/mersigo-payment-updater-map-dec13
       - feature/mersigo-payment-foundation
     paths:
       - "app/**"
