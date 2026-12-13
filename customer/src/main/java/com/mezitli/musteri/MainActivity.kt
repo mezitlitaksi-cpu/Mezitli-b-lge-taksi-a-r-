@@ -2,6 +2,8 @@ package com.mersigo.yolcu
 
 import android.Manifest
 import android.app.Activity
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -108,6 +110,7 @@ class MainActivity : Activity() {
     private var lastShownFinalFareProposalId: String? = null
     private var publicDriverLocationsListener: ListenerRegistration? = null
     private val publicDriverMarkers = mutableMapOf<String, Marker>()
+    private val publicDriverMarkerAnimators = mutableMapOf<String, ValueAnimator>()
     private var selectedDriverId: String? = null
     private val publicDriverLocationTimes = mutableMapOf<String, Long>()
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
@@ -122,6 +125,8 @@ class MainActivity : Activity() {
     private var lastDriverCancellationNotifiedId: String? = null
     private var lastDriverArrivalNotifiedId: String? = null
     private var driverMarker: Marker? = null
+    private var activeDriverMarkerAnimator: ValueAnimator? = null
+    private var driverApproachRouteHalo: Polyline? = null
     private var pickupMarker: Marker? = null
     private var destinationMarker: Marker? = null
     private var mapSelectionMode = "destination"
@@ -180,6 +185,19 @@ class MainActivity : Activity() {
         ensureCustomerSession()
     }
 
+    private fun configureTransparentSystemBars() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
     // Uber-style map-first home: the map fills the screen and the ride controls float above it.
     // Fresh map-first rider experience: bright, minimal and teal-accented.
     // New Yandex Go-inspired rider home: map-first, compact top controls and a focused booking dock.
@@ -192,9 +210,7 @@ class MainActivity : Activity() {
         val mapBackdrop = Color.rgb(8, 15, 28)
         nightMapMode = getSharedPreferences("map_theme", MODE_PRIVATE).getBoolean("night", true)
 
-        window.statusBarColor = surface
-        window.navigationBarColor = surface
-        window.decorView.systemUiVisibility = 0
+        configureTransparentSystemBars()
 
         val currentLanguage = getSharedPreferences("app_language", MODE_PRIVATE).getString("code", "tr") ?: "tr"
         val root = FrameLayout(this).apply {
@@ -340,6 +356,20 @@ class MainActivity : Activity() {
         })
         menuButton.setOnClickListener {
             menuPanel.visibility = if (menuPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        // Sistem çubuğu alanları şeffaf kalırken üstteki uygulama düğmelerini saat/simge alanının altına taşı.
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val topInset = insets.systemWindowInsetTop
+            (menuButton.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.topMargin = dp(12) + topInset
+                menuButton.layoutParams = params
+            }
+            (menuPanel.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.topMargin = dp(72) + topInset
+                menuPanel.layoutParams = params
+            }
+            insets
         }
 
         val locateButton = TextView(this).apply {
@@ -944,7 +974,7 @@ class MainActivity : Activity() {
                         publicDriverMarkers[doc.id] = this
                         mapView.overlays.add(this)
                     }
-                    marker.position = GeoPoint(lat, lon)
+                    animatePublicDriverMarker(doc.id, marker, GeoPoint(lat, lon))
                     publicDriverLocationTimes[doc.id] = updatedAt
                 }
                 val removedIds = publicDriverMarkers.keys.filter { it !in visibleIds }
@@ -953,6 +983,7 @@ class MainActivity : Activity() {
                         selectedDriverId = null
                         rideStatusLabel.text = "Seçtiğin taksi çevrimdışı oldu. Haritadan başka taksi seç."
                     }
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -966,6 +997,43 @@ class MainActivity : Activity() {
         publicDriverLocationsListener = null
         driverMarkerExpiryRunnable?.let { driverMarkerExpiryHandler.removeCallbacks(it) }
         driverMarkerExpiryRunnable = null
+        publicDriverMarkerAnimators.values.toList().forEach { it.cancel() }
+        publicDriverMarkerAnimators.clear()
+    }
+
+    // Canlı sürücü konumunu ani sıçrama yerine kısa ve akıcı bir geçişle göster.
+    private fun animatePublicDriverMarker(id: String, marker: Marker, target: GeoPoint) {
+        val start = marker.position ?: target
+        val distance = FloatArray(1)
+        Location.distanceBetween(start.latitude, start.longitude, target.latitude, target.longitude, distance)
+        publicDriverMarkerAnimators.remove(id)?.cancel()
+        if (distance[0] < 2f) {
+            marker.position = target
+            return
+        }
+
+        lateinit var animator: ValueAnimator
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100L
+            interpolator = LinearInterpolator()
+            addUpdateListener { update ->
+                val fraction = update.animatedValue as Float
+                marker.position = GeoPoint(
+                    start.latitude + (target.latitude - start.latitude) * fraction,
+                    start.longitude + (target.longitude - start.longitude) * fraction
+                )
+                if (::mapView.isInitialized) mapView.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (publicDriverMarkerAnimators[id] === animator) {
+                        publicDriverMarkerAnimators.remove(id)
+                    }
+                }
+            })
+        }
+        publicDriverMarkerAnimators[id] = animator
+        animator.start()
     }
 
     private fun scheduleDriverMarkerExpiry() {
@@ -975,6 +1043,7 @@ class MainActivity : Activity() {
                 val now = System.currentTimeMillis()
                 val staleIds = publicDriverLocationTimes.filterValues { now - it > 90000L }.keys.toList()
                 staleIds.forEach { id ->
+                    publicDriverMarkerAnimators.remove(id)?.cancel()
                     publicDriverMarkers.remove(id)?.let { mapView.overlays.remove(it) }
                     publicDriverLocationTimes.remove(id)
                 }
@@ -2334,6 +2403,10 @@ class MainActivity : Activity() {
         driverMarker = null
         routeLine?.let { mapView.overlays.remove(it) }
         routeLine = null
+        activeDriverMarkerAnimator?.cancel()
+        activeDriverMarkerAnimator = null
+        driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+        driverApproachRouteHalo = null
         driverApproachRouteLine?.let { mapView.overlays.remove(it) }
         driverApproachRouteLine = null
         approachRouteRequestId++
@@ -2469,7 +2542,28 @@ class MainActivity : Activity() {
             mapView.overlays.add(newMarker)
             driverMarker = newMarker
         }
-        marker.position = point
+        // Canlı GPS güncellemelerinde sürücü işaretçisini bir anda sıçratma;
+        // önceki animasyonu iptal edip son bilinen konumdan yeni konuma yumuşak geç.
+        activeDriverMarkerAnimator?.cancel()
+        val previousPoint = marker.position
+        if (isFirstDriverPosition || previousPoint == null) {
+            marker.position = point
+        } else {
+            activeDriverMarkerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1000L
+                interpolator = LinearInterpolator()
+                addUpdateListener { animation ->
+                    val fraction = animation.animatedValue as Float
+                    val latitudeNow = previousPoint.latitude +
+                        (point.latitude - previousPoint.latitude) * fraction
+                    val longitudeNow = previousPoint.longitude +
+                        (point.longitude - previousPoint.longitude) * fraction
+                    marker.position = GeoPoint(latitudeNow, longitudeNow)
+                    mapView.invalidate()
+                }
+                start()
+            }
+        }
 
         val pickupLat = (pickup?.get("latitude") as? Number)?.toDouble()
         val pickupLon = (pickup?.get("longitude") as? Number)?.toDouble()
@@ -2477,6 +2571,8 @@ class MainActivity : Activity() {
             pickupLat in -90.0..90.0 && pickupLon in -180.0..180.0) {
             drawDriverApproachRoute(latitude, longitude, pickupLat, pickupLon)
         } else {
+            driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+            driverApproachRouteHalo = null
             driverApproachRouteLine?.let { mapView.overlays.remove(it) }
             driverApproachRouteLine = null
             approachRouteRequestId++
@@ -2543,13 +2639,26 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId != approachRouteRequestId) return@runOnUiThread
                     driverApproachRouteLine?.let { mapView.overlays.remove(it) }
+                    driverApproachRouteHalo?.let { mapView.overlays.remove(it) }
+                    val halo = Polyline().apply {
+                        setPoints(points)
+                        outlinePaint.color = Color.argb(225, 255, 255, 255)
+                        outlinePaint.strokeWidth = dp(12).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        outlinePaint.isAntiAlias = true
+                    }
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(25, 118, 255)
-                        outlinePaint.strokeWidth = dp(7).toFloat()
+                        outlinePaint.strokeWidth = dp(6).toFloat()
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
+                    driverApproachRouteHalo = halo
                     driverApproachRouteLine = line
+                    mapView.overlays.add(halo)
                     mapView.overlays.add(line)
                     mapView.invalidate()
                 }
