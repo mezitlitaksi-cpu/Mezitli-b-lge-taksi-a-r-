@@ -1,0 +1,34 @@
+name: MERSIGO Map Code Validation
+
+on:
+  push:
+    branches:
+      - mersigo-harita-gelistirme
+    paths:
+      - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
+      - customer/src/main/java/com/mezitli/musteri/MainActivity.kt
+      - .github/workflows/map-validation.yml
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Sürücü ve yolcu Kotlin kodlarını derle
+        run: gradle :app:compileDebugKotlin :customer:compileDebugKotlin --stacktrace
