@@ -3,6 +3,8 @@ name: MERSİGO Ödeme ve Firestore Testleri
 on:
   push:
     branches:
+      - main
+      - integration/mersigo-payment-updater-map-dec13
       - feature/mersigo-payment-foundation
     paths:
       - "firestore.rules"
