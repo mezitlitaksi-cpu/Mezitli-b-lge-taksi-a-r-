@@ -6,7 +6,7 @@ permissions:
 
 on:
   push:
-    branches: [ main, feature/mersigo-inapp-updates-payment-dec13, integration/mersigo-payment-updater-map-dec13, feature/maplibre-migration-dec13 ]
+    branches: [ main, feature/mersigo-inapp-updates-payment-dec13, integration/mersigo-payment-updater-map-dec13, feature/maplibre-migration-dec13, diagnostic/v14-startup-anr ]
   workflow_dispatch:
     inputs:
       publish_release:
