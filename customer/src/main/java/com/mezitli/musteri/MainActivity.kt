@@ -165,6 +165,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Handler(Looper.getMainLooper()).postDelayed({ AppUpdateChecker.check(this) }, 8000L)
         configureTransparentSystemBars()
         buildScreen()
         ensureCustomerCancellationChannel()
