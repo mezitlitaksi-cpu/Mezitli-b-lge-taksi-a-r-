@@ -1,0 +1,107 @@
+name: MERSIGO Harita APK Build
+
+on:
+  push:
+    branches:
+      - mersigo-harita-gelistirme
+    paths:
+      - .github/workflows/mersigo-map-apk.yml
+      - app/src/main/java/com/mezitlibolgetaksi/cagri/MainActivity.kt
+      - customer/src/main/java/com/mezitli/musteri/MainActivity.kt
+      - app/build.gradle.kts
+      - customer/build.gradle.kts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Kaynak kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Sürücü ve yolcu APK'larını oluştur
+        run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true :app:assembleDebug :customer:assembleDebug --stacktrace
+
+      - name: Sürücü APK'sını mevcut kalıcı anahtarla imzala ve doğrula
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KS_B64" || { echo "SURUCU_KEYSTORE_BASE64 secret eksik"; exit 1; }
+          test -n "$KS_PASS" || { echo "SURUCU_KEYSTORE_PASSWORD secret eksik"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/surucu.jks"
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          EXPECTED_SHA256="c01587398fb900fc612171dc98316a317ed8631ee122ce5be23216d15699d992"
+          ACTUAL_SHA256="$(sha256sum "$KEYSTORE" | awk '{print $1}')"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256" || { echo "Sürücü keystore SHA-256 eşleşmiyor"; exit 1; }
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          INPUT="app/build/outputs/apk/debug/app-debug.apk"
+          OUTPUT="app/build/outputs/apk/debug/app-signed.apk"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias mersigo-surucu --out "$OUTPUT" "$INPUT"
+          mv "$OUTPUT" "$INPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT"
+          rm -f "$KEYSTORE"
+
+      - name: Yolcu APK'sını mevcut kalıcı anahtarla imzala ve doğrula
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.YOLCU_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.YOLCU_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KS_B64" || { echo "YOLCU_KEYSTORE_BASE64 secret eksik"; exit 1; }
+          test -n "$KS_PASS" || { echo "YOLCU_KEYSTORE_PASSWORD secret eksik"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/yolcu.jks"
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          INPUT="customer/build/outputs/apk/debug/customer-debug.apk"
+          OUTPUT="customer/build/outputs/apk/debug/customer-signed.apk"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias mersigo-yolcu --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --out "$OUTPUT" "$INPUT"
+          mv "$OUTPUT" "$INPUT"
+          "$APKSIGNER" verify --verbose --print-certs "$INPUT"
+          rm -f "$KEYSTORE"
+
+      - name: Paket, sürüm ve imza kontrolleri
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app/build/outputs/apk/debug/app-debug.apk dist/ 2>/dev/null || cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v13.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v13.apk
+          test -s dist/MERSIGO-Surucu-v13.apk
+          test -s dist/MERSIGO-Yolcu-v13.apk
+          "$APKSIGNER" verify --verbose --print-certs dist/MERSIGO-Surucu-v13.apk
+          "$APKSIGNER" verify --verbose --print-certs dist/MERSIGO-Yolcu-v13.apk
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "package: name='com.mersigo.yolcu'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v13.apk | grep -q "versionCode='13'"
+          "$AAPT" dump badging dist/MERSIGO-Yolcu-v13.apk | grep -q "versionCode='13'"
+          sha256sum dist/*.apk
+
+      - name: APK dosyalarını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MERSIGO-Harita-APK
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
