@@ -1640,18 +1640,18 @@ class MainActivity : Activity() {
             override fun onLocationChanged(location: Location) {
                 lastDriverLocation = location
                 updateNavigationVoice(location)
-                val point = GeoPoint(location.latitude, location.longitude)
                 if (navigationGuidanceActive) runOnUiThread { checkAndRecalculateOffRoute(location) }
                 runOnUiThread {
                     myLocationOverlay?.enableMyLocation()
                     myLocationOverlay?.enableFollowLocation()
+                    // Kamera takibini MyLocationNewOverlay yönetir; aynı GPS anında
+                    // ikinci animateTo çağrısı kamera hareketini titretebiliyordu.
                     // Harita kuzey-yukarı sabit kalır; mavi ok pusulaya göre döner.
                     val displayLocation = Location(location)
                     displayLocation.bearing = compassHeading ?: navigationBearing(location) ?: location.bearing
                     myLocationOverlay?.onLocationChanged(displayLocation, null)
                     mapView?.setMapOrientation(0f)
                     if (activeRideCameraFocused) updateActiveRouteProgress(location)
-                    mapView?.controller?.animateTo(point)
                     mapView?.invalidate()
                 }
                 val ref = driverUid?.let { FirebaseFirestore.getInstance().collection("drivers").document(it) } ?: return
