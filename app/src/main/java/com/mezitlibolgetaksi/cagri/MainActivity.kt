@@ -1369,37 +1369,77 @@ class MainActivity : Activity() {
                 if (active.size > 1) {
                     // Birden fazla açık kayıt varsa hiçbirini otomatik seçme.
                     // Sürücüye kayıtları ayırt edebileceği bilgileri göster ve açık seçimini iste.
-                    val labels = active.map { ride ->
+                    firebaseStatus.text = "Birden fazla açık yolculuk var. Devam etmek için doğru kaydı seç."
+                    val density = resources.displayMetrics.density
+                    fun dp(value: Int) = (value * density).toInt()
+                    val listContent = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(4), dp(16), dp(4))
+                    }
+                    val scroll = ScrollView(this).apply {
+                        isFillViewport = true
+                        addView(listContent)
+                    }
+                    active.forEachIndexed { index, ride ->
                         val statusLabel = when (ride.getString("status")) {
                             "accepted" -> "Kabul edildi"
                             "arrived" -> "Alış noktasına ulaşıldı"
                             "inProgress" -> "Yolculuk devam ediyor"
-                            else -> ride.getString("status") ?: "Bilinmiyor"
+                            else -> ride.get("status")?.toString() ?: "Bilinmiyor"
                         }
-                        // Firestore alanlarının türü eski kayıtlarda farklı olabilir.
-                        // getString/getTimestamp tür uyuşmazlığında uygulamayı kapatabilir;
-                        // bu nedenle seçim ekranında güvenli metin dönüşümü kullan.
+                        // Uzun adresleri ve kayıt kimliklerini sınırlı satırda göster.
                         val destination = (ride.get("destination") ?: ride.get("destinationAddress"))
-                            ?.toString()
-                            ?.takeIf { it.isNotBlank() }
+                            ?.toString()?.takeIf { it.isNotBlank() }
                             ?: "Varış noktası belirtilmemiş"
-                        val createdAt = ride.get("createdAt")?.toString()
-                            ?.takeIf { it.isNotBlank() }
-                            ?: "Tarih yok"
-                        "$statusLabel • $destination\nBelge: ${ride.id}\nOluşturulma: $createdAt"
-                    }.toTypedArray()
-                    firebaseStatus.text = "Birden fazla açık yolculuk var. Devam etmek için doğru kaydı seç."
-                    AlertDialog.Builder(this)
-                        .setTitle("Açık yolculuk seç")
-                        .setItems(labels) { _, which ->
-                            val selectedRide = active.getOrNull(which) ?: return@setItems
-                            if (activeRideId != null || activeRideListener != null) return@setItems
-                            activeRideId = selectedRide.id
-                            observeActiveRide(selectedRide.reference)
-                            firebaseStatus.text = "Seçilen açık yolculuk yüklendi."
+                        val row = TextView(this).apply {
+                            text = "$statusLabel\n$destination\nKayıt: ${ride.id}"
+                            textSize = 14f
+                            setTextColor(Color.WHITE)
+                            setLineSpacing(dp(3).toFloat(), 1f)
+                            maxLines = 4
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            background = GradientDrawable().apply {
+                                setColor(Color.rgb(31, 48, 70))
+                                cornerRadius = dp(12).toFloat()
+                                setStroke(dp(1), Color.rgb(246, 190, 79))
+                            }
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener {
+                                if (activeRideId != null || activeRideListener != null) return@setOnClickListener
+                                activeRideId = ride.id
+                                observeActiveRide(ride.reference)
+                                firebaseStatus.text = "Seçilen açık yolculuk yüklendi."
+                                (parent as? View)?.let { (it.parent as? View)?.let { _ -> } }
+                            }
                         }
+                        listContent.addView(row, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = dp(8) })
+                    }
+                    val chooser = AlertDialog.Builder(this)
+                        .setTitle("Açık yolculuk seç")
+                        .setView(scroll)
                         .setNegativeButton("ŞİMDİ DEĞİL", null)
-                        .show()
+                        .create()
+                    listContent.tag = chooser
+                    // Seçimden sonra pencere kapansın.
+                    for (i in 0 until listContent.childCount) {
+                        listContent.getChildAt(i).setOnClickListener { view ->
+                            val selected = active.getOrNull(i) ?: return@setOnClickListener
+                            if (activeRideId != null || activeRideListener != null) return@setOnClickListener
+                            activeRideId = selected.id
+                            observeActiveRide(selected.reference)
+                            firebaseStatus.text = "Seçilen açık yolculuk yüklendi."
+                            chooser.dismiss()
+                        }
+                    }
+                    chooser.show()
+                    chooser.window?.setLayout(
+                        (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                        dp(520).coerceAtMost((resources.displayMetrics.heightPixels * 0.72f).toInt())
+                    )
                     return@addOnSuccessListener
                 }
                 val ride = active.singleOrNull() ?: return@addOnSuccessListener
