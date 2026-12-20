@@ -1,10 +1,51 @@
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { onValueDeleted } = require("firebase-functions/v2/database");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 
 initializeApp();
+
+// Sunucu tarafında eski bekleyen çağrıları otomatik temizle.
+// Sürücü uygulaması kapalı olsa bile her dakika çalışır; iki dakikayı aşan
+// çağrılar artık bildirim kuyruğunda tutulmaz ve başka sürücüye aktarılmaz.
+exports.expireStalePendingRides = onSchedule("every 1 minutes", async () => {
+  const db = getFirestore();
+  const cutoff = Date.now() - 2 * 60 * 1000;
+  const snapshot = await db.collection("rideRequests")
+    .where("status", "==", "pending")
+    .get();
+
+  let batch = db.batch();
+  let writes = 0;
+  let expiredCount = 0;
+
+  for (const doc of snapshot.docs) {
+    const ride = doc.data() || {};
+    const createdAt = ride.createdAt?.toMillis?.() || 0;
+    if (!createdAt || createdAt > cutoff) continue;
+
+    batch.update(doc.ref, {
+      status: "expired",
+      expiredAt: FieldValue.serverTimestamp(),
+      expirationReason: "stale_timeout"
+    });
+    writes++;
+    expiredCount++;
+
+    if (writes >= 450) {
+      await batch.commit();
+      batch = db.batch();
+      writes = 0;
+    }
+  }
+
+  if (writes > 0) await batch.commit();
+  if (expiredCount > 0) {
+    console.log("Expired stale pending rides", { count: expiredCount });
+  }
+});
 
 exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
   { document: "rideRequests/{rideId}" },
@@ -201,6 +242,8 @@ exports.dispatchNextDriverOnRideUnassigned = onDocumentUpdated(
       after.cancelledBy === "driver" &&
       after.rejectedAt != null;
     if (!expired && !rejected) return;
+    // Zaman aşımı nedeniyle otomatik kapatılan eski çağrılar yeniden dağıtılmaz.
+    if (expired && after.expirationReason === "stale_timeout") return;
 
     const rideRef = event.data.after.ref;
     const rideId = String(event.params.rideId);
