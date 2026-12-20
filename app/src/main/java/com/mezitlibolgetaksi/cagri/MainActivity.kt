@@ -194,6 +194,9 @@ class MainActivity : Activity() {
     private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
+    private var driverOnlineSinceMillis: Long? = null
+    private val onlineToggleTimeoutHandler = Handler(Looper.getMainLooper())
+    private var onlineToggleTimeoutRunnable: Runnable? = null
     private var activeRideId: String? = null
     // IncomingRideActivity yolculuğu kabul ettikten sonra MainActivity'ye aktarır.
     private var pendingAcceptedRideId: String? = null
@@ -2008,6 +2011,8 @@ class MainActivity : Activity() {
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
+            driverOnlineSinceMillis = snapshot.getTimestamp("onlineSince")?.toDate()?.time
+            if (!driverOnline) driverOnlineSinceMillis = null
             startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
@@ -2033,7 +2038,15 @@ class MainActivity : Activity() {
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
                     pendingRideListeningStartedAtMillis = null
+                    driverOnlineSinceMillis = null
+                    pendingRideIds.clear()
+                    hasLoadedPendingRideSnapshot = false
+                    alertedRideIds.clear()
                     ridesContainer.removeAllViews()
+                    customerMarkers.values.forEach { mapView?.overlays?.remove(it) }
+                    customerMarkers.clear()
+                    mapView?.invalidate()
+                    stopIncomingRideRingtone()
                 }
             }
         }
@@ -2314,10 +2327,27 @@ class MainActivity : Activity() {
         }
         val next = !driverOnline
         onlineButton.isEnabled = false
-                FirebaseFirestore.getInstance().collection("drivers").document(uid)
-            .update("isOnline", next)
+        onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
+        val timeout = Runnable {
+            onlineButton.isEnabled = true
+            firebaseStatus.text = "Durum güncellemesi gecikti. Bağlantıyı kontrol edip tekrar deneyebilirsin."
+        }
+        onlineToggleTimeoutRunnable = timeout
+        onlineToggleTimeoutHandler.postDelayed(timeout, 12_000L)
+        val statusUpdate = if (next) mapOf<String, Any>(
+            "isOnline" to true,
+            "onlineSince" to FieldValue.serverTimestamp()
+        ) else mapOf<String, Any>(
+            "isOnline" to false,
+            "onlineSince" to FieldValue.delete()
+        )
+        FirebaseFirestore.getInstance().collection("drivers").document(uid)
+            .update(statusUpdate)
             .addOnSuccessListener {
+                onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
+                onlineToggleTimeoutRunnable = null
                 driverOnline = next
+                driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
                 playOnlineStatusTone(next)
                 onlineButton.isEnabled = true
                 onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
@@ -2333,6 +2363,8 @@ class MainActivity : Activity() {
                 }
             }
             .addOnFailureListener { error ->
+                onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
+                onlineToggleTimeoutRunnable = null
                 onlineButton.isEnabled = true
                 onlineButton.contentDescription = if (driverOnline) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
                 onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
@@ -3410,8 +3442,9 @@ class MainActivity : Activity() {
 
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
-        // Only show calls created after this driver session became online.
-        pendingRideListeningStartedAtMillis = System.currentTimeMillis()
+        // The server-written onlineSince value defines this exact online session.
+        val onlineSinceMillis = driverOnlineSinceMillis ?: return
+        pendingRideListeningStartedAtMillis = onlineSinceMillis
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
             .whereEqualTo("targetDriverId", driverUid)
@@ -3431,9 +3464,7 @@ class MainActivity : Activity() {
                     return@addSnapshotListener
                 }
                 ridesContainer.removeAllViews()
-                // Show all still-pending requests while this approved driver is online.
-                // Do not require the request to be newer than the driver's online session:
-                // that hid valid passenger calls created just before the driver connected.
+                // Only requests created after this online session began are eligible.
                 val pendingDocuments = snapshot?.documents.orEmpty()
                 val nowMillis = System.currentTimeMillis()
                 // Yolcu uygulaması kapalı olsa bile, sürücü çevrimiçiyken iki dakikayı
@@ -3455,7 +3486,9 @@ class MainActivity : Activity() {
                     val targetDriver = ride.getString("targetDriverId")
                     if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
                     val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null && createdAt.toDate().time >= nowMillis - 120_000L
+                    createdAt != null &&
+                        createdAt.toDate().time >= onlineSinceMillis &&
+                        createdAt.toDate().time >= nowMillis - 120_000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
@@ -5323,7 +5356,7 @@ class MainActivity : Activity() {
         if (isFinishing && driverOnline) {
             driverUid?.let { uid ->
                 FirebaseFirestore.getInstance().collection("drivers").document(uid)
-                    .update("isOnline", false)
+                    .update(mapOf("isOnline" to false, "onlineSince" to FieldValue.delete()))
             }
             presenceRef?.removeValue()
             clearPublicDriverLocation()
