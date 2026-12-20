@@ -5033,6 +5033,7 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // V19: OSM HTTP diagnostics are initiated manually from Settings only.
     // OSM sunucusunun uygulama kimliğiyle verdiği HTTP yanıtını kullanıcı isteğiyle tek sefer ölçer.
     // Önbelleği atlamaz, sahte başlık veya Referer eklemez.
     private fun haritaBaglantisiniKontrolEt() {
