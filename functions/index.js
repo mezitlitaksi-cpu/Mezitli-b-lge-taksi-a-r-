@@ -229,19 +229,24 @@ exports.expireStalePendingRides = onSchedule("every 1 minutes", async () => {
 
   if (snapshot.empty) return null;
 
-  const batch = db.batch();
-  let expiredCount = 0;
-  for (const rideDoc of snapshot.docs) {
-    const ride = rideDoc.data();
-    if (ride.status !== "pending") continue;
-    batch.update(rideDoc.ref, {
-      status: "expired",
-      expiredAt: FieldValue.serverTimestamp(),
-      expirationReason: "pending_timeout_2_minutes"
-    });
-    expiredCount++;
-  }
+  // Transactional recheck prevents a driver accepting the ride at the
+  // same moment as this scheduled expiry job from being overwritten.
+  const results = await Promise.all(snapshot.docs.map((rideDoc) =>
+    db.runTransaction(async (transaction) => {
+      const current = await transaction.get(rideDoc.ref);
+      if (!current.exists) return false;
+      const ride = current.data();
+      if (ride.status !== "pending" || !ride.createdAt) return false;
+      if (ride.createdAt.toDate().getTime() > cutoff.getTime()) return false;
 
-  if (expiredCount > 0) await batch.commit();
+      transaction.update(rideDoc.ref, {
+        status: "expired",
+        expiredAt: FieldValue.serverTimestamp(),
+        expirationReason: "pending_timeout_2_minutes"
+      });
+      return true;
+    })
+  ));
+  const expiredCount = results.filter(Boolean).length;
   return { expiredCount };
 });
