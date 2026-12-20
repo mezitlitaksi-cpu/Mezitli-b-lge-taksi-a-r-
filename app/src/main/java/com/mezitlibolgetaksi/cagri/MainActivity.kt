@@ -77,15 +77,10 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import org.json.JSONArray
 import org.json.JSONObject
-import org.osmdroid.config.Configuration
-import org.osmdroid.util.GeoPoint as OsmGeoPoint
-import org.osmdroid.views.MapView as OsmMapView
-import org.osmdroid.views.overlay.Marker as OsmMarker
-import org.osmdroid.views.overlay.Overlay
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.tileprovider.tilesource.XYTileSource
+
+private typealias OsmGeoPoint = GeoPoint
+private typealias OsmMapView = MapView
+private typealias OsmMarker = Marker
 
 class MainActivity : Activity() {
 
@@ -393,12 +388,7 @@ class MainActivity : Activity() {
         nightMapMode = false
         mapThemePrefs.edit().putBoolean("night", false).putBoolean("mersigo_dark_map_v1", true).apply()
 
-        // OSMF native-app identification: send our own stable application User-Agent.
-        // Do not add a fabricated Referer or manually spoof X-Requested-With.
-        Configuration.getInstance().apply {
-            userAgentValue = "MERSIGO-Driver/2.11.3 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)"
-            additionalHttpRequestProperties.remove("X-Requested-With")
-        }
+        // MapLibre renders the OpenFreeMap vector style; no OSM raster tile requests are made.
         mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
@@ -1741,8 +1731,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyMapTheme() {
-        // CARTO now requires an API key; use public OpenStreetMap tiles.
-        mapView?.setTileSource(XYTileSource("OpenStreetMap", 0, 19, 256, ".png", arrayOf("https://tile.openstreetmap.org/")))
+        // OpenFreeMap Liberty is configured by MapLibreCompat during map initialization.
         mapView?.invalidate()
     }
 
