@@ -148,6 +148,11 @@ class MainActivity : Activity() {
     // Camera follow is deliberately throttled to avoid restarting animations on every GPS fix.
     private var lastDriverCameraLocation: Location? = null
     private var lastDriverCameraMoveAtMillis = 0L
+    // GPS fixes arrive discretely; animate the rendered vehicle/camera between fixes.
+    private var renderedDriverLocation: Location? = null
+    private var driverMotionAnimator: ValueAnimator? = null
+    private var renderedDriverBearing: Float? = null
+    private var lastRouteProgressRenderAtMillis = 0L
     // Keep local GPS/arrival checks frequent, but throttle remote location writes.
     private var lastPublicLocationSyncAtMillis = 0L
     private var lastRideLocationSyncAtMillis = 0L
@@ -2348,7 +2353,6 @@ class MainActivity : Activity() {
                 lastDriverLocation = Location(location)
                 updateNavigationVoice(location)
                 runOnUiThread { updateNavigationBanner(location) }
-                val point = GeoPoint(location.latitude, location.longitude)
                 runOnUiThread {
                     val navigating = rideFocusModeActive
                     val nowForCamera = System.currentTimeMillis()
@@ -2356,31 +2360,20 @@ class MainActivity : Activity() {
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
                     val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
                     val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
-                    // Kullanıcı haritayı sürüklediyse GPS kamerası haritayı tekrar merkeze çekmez.
-                    // Takip, yalnızca "Konumuma git" düğmesine basıldığında yeniden açılır.
-                    // Aktif sürüşte kamera her GPS yön/konum güncellemesini takip eder.
-                    // Böylece araç, yön oku ve güzergâh aynı hareket ekseninde kalır.
                     val shouldMoveCamera = cameraFixIsUsable && (navigating || !userRecentlyMovedMap) && (
                         previousCameraFix == null ||
-                        distanceFromCamera >= (if (navigating) 2f else 12f) ||
+                        distanceFromCamera >= (if (navigating) 1f else 12f) ||
                         nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 900L else 3000L
                     )
-                    // Navigasyonda harita, araç yönünün ters açısına döner; böylece rota,
-                    // GPS oku ve ekranın üst yönü tek eksende sabit kalır.
-                    if (navigating) {
-                        val heading = navigationBearing(location)
-                        mapView?.setMapOrientation(-heading)
-                    } else {
-                        mapView?.setMapOrientation(0f)
-                    }
-                    if (activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
                     if (shouldMoveCamera) {
-                        mapView?.controller?.animateTo(point)
-                        if (activeRoutePoints.size >= 2) mapView?.controller?.setZoom(if (navigating) 18.0 else 17.5)
-                        lastDriverCameraLocation = Location(location)
-                        lastDriverCameraMoveAtMillis = nowForCamera
+                        animateDriverMapMotion(location)
+                        if (activeRoutePoints.size >= 2) {
+                            mapView?.controller?.setZoom(if (navigating) 18.0 else 17.5)
+                        }
+                    } else {
+                        if (navigating && activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
+                        mapView?.invalidate()
                     }
-                    mapView?.invalidate()
                 }
                 val uid = driverUid ?: return
                 val syncNow = System.currentTimeMillis()
@@ -2442,7 +2435,7 @@ class MainActivity : Activity() {
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
                 manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener)
+                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
                 gpsUpdatesStarted = true
             }
         } catch (_: SecurityException) {
@@ -2938,6 +2931,55 @@ class MainActivity : Activity() {
             return smoothedDriverBearing ?: location.bearing
         }
         return driverCompassAzimuth
+    }
+
+    // GPS noktaları arasındaki hareketi kare kare yumuşatır; her yeni fix önceki
+    // kamera animasyonunu kesip sıçrama oluşturmaz.
+    private fun animateDriverMapMotion(target: Location) {
+        val map = mapView ?: return
+        val from = renderedDriverLocation ?: lastDriverCameraLocation ?: target
+        driverMotionAnimator?.cancel()
+        val startLat = from.latitude
+        val startLon = from.longitude
+        val endLat = target.latitude
+        val endLon = target.longitude
+        val startHeading = renderedDriverBearing ?: navigationBearing(target)
+        val endHeading = navigationBearing(target)
+        val headingDelta = ((endHeading - startHeading + 540f) % 360f) - 180f
+        val duration = (target.time - from.time).coerceIn(450L, 1100L)
+        driverMotionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = duration
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                val frame = Location(target).apply {
+                    latitude = startLat + (endLat - startLat) * fraction
+                    longitude = startLon + (endLon - startLon) * fraction
+                    bearing = (startHeading + headingDelta * fraction + 360f) % 360f
+                }
+                renderedDriverLocation = frame
+                lastDriverLocation = Location(frame)
+                renderedDriverBearing = frame.bearing
+                if (rideFocusModeActive) map.setMapOrientation(-frame.bearing)
+                map.controller.setCenter(GeoPoint(frame.latitude, frame.longitude))
+                val frameTime = System.currentTimeMillis()
+                if (rideFocusModeActive && activeRoutePoints.size >= 2 &&
+                    frameTime - lastRouteProgressRenderAtMillis >= 70L) {
+                    lastRouteProgressRenderAtMillis = frameTime
+                    updateSingleRouteDirectionArrow(frame)
+                }
+                map.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    renderedDriverLocation = Location(target)
+                    lastDriverLocation = Location(target)
+                    renderedDriverBearing = endHeading
+                    lastDriverCameraLocation = Location(target)
+                    lastDriverCameraMoveAtMillis = System.currentTimeMillis()
+                }
+            })
+            start()
+        }
     }
 
     // GPS noktasını tek ana güzergâha oturtur; rota dışındaki sıçramaları yok sayar.
