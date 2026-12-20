@@ -72,8 +72,14 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (driverApproved(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["isOnline", "location", "latitude", "longitude", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
-          && request.resource.data.isOnline is bool);
+            .hasOnly(["isOnline", "onlineSince", "location", "latitude", "longitude", "locationUpdatedAt", "fcmTokens", "fcmTokenUpdatedAt"])
+          && request.resource.data.isOnline is bool
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["onlineSince"])
+            || (request.resource.data.isOnline == true
+              && request.resource.data.onlineSince is timestamp
+              && request.resource.data.onlineSince == request.time)
+            || (request.resource.data.isOnline == false
+              && !("onlineSince" in request.resource.data))));
       allow delete: if isAdmin();
     }
 
