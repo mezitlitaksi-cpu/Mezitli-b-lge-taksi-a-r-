@@ -394,9 +394,12 @@ class MainActivity : Activity() {
         } else {
             nightMapMode = mapThemePrefs.getBoolean("night", true)
         }
-        // OpenStreetMap tile policy: identify the app with a stable, app-specific User-Agent.
-        // osmdroid's generic default agent can be rejected by the public tile service.
-        Configuration.getInstance().userAgentValue = "MERSIGO-Driver/1.0"
+        // OSMF requires every native app request to carry a stable, identifiable app User-Agent.
+        // Include the project contact URL and an app-id header; native apps must NOT send Referer.
+        Configuration.getInstance().apply {
+            setUserAgentValue("MERSIGO-Driver/2.11.1 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)")
+            additionalHttpRequestProperties["X-Requested-With"] = "com.mezitlibolgetaksi.surucu.yeni"
+        }
         mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
