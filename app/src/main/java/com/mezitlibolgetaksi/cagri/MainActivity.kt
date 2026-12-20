@@ -4501,9 +4501,45 @@ class MainActivity : Activity() {
 
     private fun acceptRide(rideRef: com.google.firebase.firestore.DocumentReference) {
         val uid = driverUid ?: return
+        firebaseStatus.text = "Sürücü bilgileri hazırlanıyor..."
+        // Yolcu uygulaması özel drivers belgesini okuyamaz. Önce yalnızca
+        // herkese gösterilmesi uygun profil alanlarını ayrı belgeye aktar.
+        FirebaseFirestore.getInstance().collection("drivers").document(uid).get()
+            .addOnSuccessListener { profile ->
+                val publicName = listOf("displayName", "name", "fullName")
+                    .firstNotNullOfOrNull { profile.getString(it)?.takeIf(String::isNotBlank) }.orEmpty()
+                val publicPlate = listOf("plateNumber", "plate", "vehiclePlate", "licensePlate")
+                    .firstNotNullOfOrNull { profile.getString(it)?.takeIf(String::isNotBlank) }.orEmpty()
+                val publicVehicle = listOf("vehicleModel", "vehicle", "carModel")
+                    .firstNotNullOfOrNull { profile.getString(it)?.takeIf(String::isNotBlank) }.orEmpty()
+                val publicPhoto = listOf("photoUrl", "photoURL", "profileImageUrl", "avatarUrl", "imageUrl")
+                    .firstNotNullOfOrNull { profile.getString(it)?.takeIf { value -> value.startsWith("https://") } }.orEmpty()
+                val publicData = hashMapOf<String, Any>(
+                    "displayName" to publicName,
+                    "plateNumber" to publicPlate,
+                    "vehicleModel" to publicVehicle,
+                    "photoUrl" to publicPhoto,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                FirebaseFirestore.getInstance().collection("publicDriverProfiles").document(uid)
+                    .set(publicData)
+                    .addOnSuccessListener {
+                        completeRideAcceptance(rideRef, uid)
+                    }
+                    .addOnFailureListener { error ->
+                        firebaseStatus.text = "Sürücü kartı hazırlanamadı: ${error.localizedMessage}"
+                    }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Sürücü bilgileri alınamadı: ${error.localizedMessage}"
+            }
+    }
+
+    private fun completeRideAcceptance(
+        rideRef: com.google.firebase.firestore.DocumentReference,
+        uid: String
+    ) {
         firebaseStatus.text = "Yolculuk kabul ediliyor..."
-        // Firestore güvenlik kuralları kabul sırasında yalnızca driverId,
-        // status ve acceptedAt alanlarının değişmesine izin verir.
         rideRef.update(
             mapOf(
                 "driverId" to uid,
@@ -4515,8 +4551,6 @@ class MainActivity : Activity() {
             activeRideId = rideRef.id
             saveActiveDriverRide(rideRef.id)
             observeActiveRide(rideRef)
-
-            // Kabul sonrası ilk aktif aşama alış konumuna navigasyondur.
             startDriverLocationUpdates()
             val currentFix = try {
                 val manager = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -4534,8 +4568,6 @@ class MainActivity : Activity() {
             if (currentFix != null) {
                 lastDriverLocation = currentFix
                 sendDriverLocationToRide(rideRef.id, currentFix)
-                // Kabul anında sürücü zaten alış noktasının 100 m içindeyse
-                // bir sonraki GPS hareketini beklemeden varış kontrolünü başlat.
                 checkPickupArrivalProximity(rideRef.id, currentFix)
                 firebaseStatus.text = "Yolculuk kabul edildi. Alış konumuna git aşaması açıldı."
             } else {
