@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 18' app/build.gradle.kts
+          grep -q 'versionCode = 19' app/build.gradle.kts
           grep -q 'versionName = "2.11.3"' app/build.gradle.kts
           grep -q 'versionCode = 15' customer/build.gradle.kts
           grep -q 'versionName = "2.7.0"' customer/build.gradle.kts
@@ -130,7 +130,7 @@ jobs:
           done
           "$AAPT" dump badging dist/MERSIGO-Surucu-v19.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v15.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v19.apk | grep -q "versionCode='18'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v19.apk | grep -q "versionCode='19'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v15.apk | grep -q "versionCode='15'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
