@@ -2415,11 +2415,12 @@ class MainActivity : Activity() {
                                     val expiringRef = FirebaseFirestore.getInstance().collection("rideRequests").document(expiringRideId)
                                     expiringRef.get().addOnSuccessListener { latest ->
                                         if (latest.exists() && latest.getString("status") == "pending" && currentRideId == expiringRideId) {
+                                            // İki dakika yanıt gelmezse çağrıyı yolcu iptali sayma;
+                                            // sunucu sıradaki uygun sürücüyü arayabilsin.
                                             expiringRef.update(
                                                 mapOf(
-                                                    "status" to "cancelled",
-                                                    "cancelledAt" to FieldValue.serverTimestamp(),
-                                                    "cancelledBy" to "customer"
+                                                    "status" to "expired",
+                                                    "expiredAt" to FieldValue.serverTimestamp()
                                                 )
                                             )
                                         }
@@ -2471,33 +2472,29 @@ class MainActivity : Activity() {
                             clearCancelledRideUi("Yolculuk tamamlandı.")
                         }
                         "expired" -> {
-                            clearCancelledRideUi("Çağrının süresi doldu. Yeni bir taksi çağırabilirsin.")
+                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                            pendingRideExpiryRunnable = null
+                            rideStatusLabel.text = "İlk sürücü yanıt vermedi. Yakındaki başka bir taksi aranıyor..."
+                            cancelRideButton.visibility = View.VISIBLE
+                        }
+                        "noDriversAvailable" -> {
+                            clearCancelledRideUi("Şu anda uygun çevrimiçi taksi bulunamadı. Biraz sonra tekrar deneyebilirsin.")
                         }
                         "cancelled" -> {
                             pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
                             pendingRideExpiryRunnable = null
                             val cancelledBy = snapshot.getString("cancelledBy")
                             val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
-                            if (cancelledBy == "driver" && lastDriverCancellationNotifiedId != snapshot.id) {
-                                lastDriverCancellationNotifiedId = snapshot.id
-                                showDriverCancellationNotification(snapshot.id, rejectedByDriver)
-                                android.app.AlertDialog.Builder(this)
-                                    .setTitle(
-                                        if (rejectedByDriver) "⚠ SÜRÜCÜ ÇAĞRIYI REDDETTİ"
-                                        else "⚠ SÜRÜCÜ YOLCULUĞU İPTAL ETTİ"
-                                    )
-                                    .setMessage(
-                                        if (rejectedByDriver) "Sürücü şu an çağrını kabul edemedi. Yeni bir taksi çağırabilirsin."
-                                        else "Sürücü yolculuğu iptal etti. Yeni bir taksi çağırabilirsin."
-                                    )
-                                    .setCancelable(false)
-                                    .setPositiveButton("TAMAM", null)
-                                    .show()
+                            if (cancelledBy == "driver" && rejectedByDriver) {
+                                if (lastDriverCancellationNotifiedId != snapshot.id) {
+                                    lastDriverCancellationNotifiedId = snapshot.id
+                                    showDriverCancellationNotification(snapshot.id, true)
+                                }
+                                rideStatusLabel.text = "Sürücü bu çağrıyı kabul edemedi. Yakındaki başka bir taksi aranıyor..."
+                                cancelRideButton.visibility = View.VISIBLE
+                            } else {
+                                clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
                             }
-                            clearCancelledRideUi(
-                                if (rejectedByDriver) "Sürücü çağrıyı reddetti. Yeni taksi çağırabilirsin."
-                                else "Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin."
-                            )
                         }
                     }
                     if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
