@@ -1099,6 +1099,7 @@ class MainActivity : Activity() {
                     return@addOnSuccessListener
                 }
                 activeRideId = rideId
+                saveActiveDriverRide(rideId)
                 observeActiveRide(rideRef)
                 startDriverLocationUpdates()
                 firebaseStatus.text = when (status) {
@@ -1110,6 +1111,51 @@ class MainActivity : Activity() {
             }
             .addOnFailureListener { error ->
                 firebaseStatus.text = "Kabul edilen yolculuk yüklenemedi: ${error.localizedMessage}"
+            }
+    }
+
+    private fun saveActiveDriverRide(rideId: String) {
+        getSharedPreferences("driver_active_ride", MODE_PRIVATE)
+            .edit()
+            .putString("ride_id", rideId)
+            .apply()
+    }
+
+    private fun clearSavedActiveDriverRide(rideId: String? = null) {
+        val preferences = getSharedPreferences("driver_active_ride", MODE_PRIVATE)
+        val savedRideId = preferences.getString("ride_id", null)
+        if (rideId == null || savedRideId == rideId) {
+            preferences.edit().remove("ride_id").apply()
+        }
+    }
+
+    private fun restoreActiveDriverRide() {
+        val uid = driverUid ?: return
+        val savedRideId = getSharedPreferences("driver_active_ride", MODE_PRIVATE)
+            .getString("ride_id", null) ?: return
+        val rideRef = FirebaseFirestore.getInstance()
+            .collection("rideRequests").document(savedRideId)
+        rideRef.get()
+            .addOnSuccessListener { ride ->
+                val status = ride.getString("status")
+                if (!ride.exists() ||
+                    ride.getString("driverId") != uid ||
+                    status !in listOf("accepted", "arrived", "inProgress")) {
+                    clearSavedActiveDriverRide(savedRideId)
+                    return@addOnSuccessListener
+                }
+                activeRideId = savedRideId
+                observeActiveRide(rideRef)
+                if (hasLocationPermission()) startDriverLocationUpdates()
+                firebaseStatus.text = when (status) {
+                    "arrived" -> "Aktif yolculuk geri yüklendi. Yolculuğu başlatabilirsin."
+                    "inProgress" -> "Devam eden yolculuk geri yüklendi."
+                    else -> "Kabul edilen yolculuk geri yüklendi. Alış konumuna git adımı hazır."
+                }
+                rideFocusDockScroll?.post { rideFocusDockScroll?.fullScroll(View.FOCUS_DOWN) }
+            }
+            .addOnFailureListener { error ->
+                firebaseStatus.text = "Aktif yolculuk yeniden yüklenemedi: ${error.localizedMessage}"
             }
     }
 
@@ -1769,6 +1815,7 @@ class MainActivity : Activity() {
                     return@addOnSuccessListener
                 }
                 observeDriverProfile(driverRef)
+                restoreActiveDriverRide()
                 loadAcceptedRideFromNotification()
             }
             .addOnFailureListener { error ->
@@ -3421,6 +3468,7 @@ class MainActivity : Activity() {
                 renderActiveRide(snapshot, rideRef)
             }
             if (status == "completed" || status == "cancelled") {
+                clearSavedActiveDriverRide(rideRef.id)
                 activeRideId = null
                 activeRideListener?.remove()
                 activeRideListener = null
@@ -3457,6 +3505,7 @@ class MainActivity : Activity() {
         }
         activeRideContainer.removeAllViews()
         activeRideContainer.visibility = View.GONE
+        clearSavedActiveDriverRide(rideRef.id)
         activeRideId = null
         setRideFocusMode(false)
         firebaseStatus.text = "Yolculuk iptal edildi. Eski yolculuk bilgileri temizlendi."
@@ -4397,6 +4446,7 @@ class MainActivity : Activity() {
         ).addOnSuccessListener {
             stopIncomingRideRingtone()
             activeRideId = rideRef.id
+            saveActiveDriverRide(rideRef.id)
             observeActiveRide(rideRef)
 
             // Kabul sonrası ilk aktif aşama alış konumuna navigasyondur.
