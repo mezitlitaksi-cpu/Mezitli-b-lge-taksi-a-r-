@@ -160,6 +160,7 @@ class MapView(context: Context) : FrameLayout(context) {
         val p = nativeMap?.cameraPosition?.target ?: LatLng(36.745, 34.535)
         return GeoPoint(p.latitude, p.longitude)
     }
+    val zoomLevelDouble: Double get() = nativeMap?.cameraPosition?.zoom ?: 16.5
     private val nativeView: NativeMapView
     @Volatile private var userHasDraggedMap = false
     fun wasRecentlyTouched(): Boolean = userHasDraggedMap
