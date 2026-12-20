@@ -42,6 +42,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Yolcuya yalnızca sürücünün yolculuk sırasında paylaşılmasına izin verilen
+    // profil alanları açılır; e-posta, telefon ve hesap/onay bilgileri paylaşılmaz.
+    match /publicDriverProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && driverApproved(uid)
+        && request.resource.data.keys().hasOnly([
+          "displayName", "plateNumber", "vehicleModel", "photoUrl", "updatedAt"
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.plateNumber is string
+        && request.resource.data.vehicleModel is string
+        && request.resource.data.photoUrl is string;
+      allow delete: if isAdmin();
+    }
+
     match /drivers/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
