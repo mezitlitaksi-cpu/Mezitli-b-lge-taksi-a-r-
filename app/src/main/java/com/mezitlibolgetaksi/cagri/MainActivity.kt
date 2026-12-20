@@ -1680,14 +1680,16 @@ class MainActivity : Activity() {
     private fun refreshRoadSafetyPoints() {
         val map = mapView ?: return
         if (map.zoomLevelDouble < 14.0) return
-        // OSMDroid sürümümüzde MapView.boundingBox mövcud deyil.
-        // Görünən ekranın künclərini coğrafi koordinata çevirerek sınırları hesapla.
-        val topLeft = try { map.projection.fromPixels(0, 0) } catch (_: Exception) { return }
-        val bottomRight = try { map.projection.fromPixels(map.width, map.height) } catch (_: Exception) { return }
-        val latNorth = maxOf(topLeft.latitude, bottomRight.latitude)
-        val latSouth = minOf(topLeft.latitude, bottomRight.latitude)
-        val lonEast = maxOf(topLeft.longitude, bottomRight.longitude)
-        val lonWest = minOf(topLeft.longitude, bottomRight.longitude)
+        // OSMDroid MapView sürümünde ekran sınırlarını döndüren API yerine
+        // harita merkezini ve yakınlaştırma seviyesine göre güvenli sorgu alanını kullan.
+        val center = try { map.mapCenter } catch (_: Exception) { return }
+        val centerLat = center.latitude
+        val centerLon = center.longitude
+        val span = (0.02 / Math.pow(2.0, (map.zoomLevelDouble - 14.0).coerceIn(0.0, 8.0))).coerceAtLeast(0.001)
+        val latNorth = centerLat + span
+        val latSouth = centerLat - span
+        val lonEast = centerLon + span
+        val lonWest = centerLon - span
         val key = String.format(Locale.US, "%.3f,%.3f,%.3f,%.3f",
             latNorth, lonEast, latSouth, lonWest)
         if (key == lastRoadSafetyBoundsKey && roadSafetyPoints.isNotEmpty()) return
