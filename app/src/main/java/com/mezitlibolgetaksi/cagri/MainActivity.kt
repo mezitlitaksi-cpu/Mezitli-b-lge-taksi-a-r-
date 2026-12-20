@@ -3277,7 +3277,7 @@ class MainActivity : Activity() {
         val requestId = ++activeRouteRequestId
         Thread {
             try {
-                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true&alternatives=false"
+                val url = "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=geojson&steps=true&alternatives=3"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -3289,6 +3289,20 @@ class MainActivity : Activity() {
                 if (routes.length() == 0) return@Thread
                 val route = routes.getJSONObject(0)
                 val coordinates = route.getJSONObject("geometry").getJSONArray("coordinates")
+                // OSRM alternatiflerini ana rotadan ayrı tut; yalnız alternatif yollar sarı çizilir.
+                val alternativeRoutePoints = mutableListOf<List<GeoPoint>>()
+                for (routeIndex in 1 until routes.length()) {
+                    val alternativeCoordinates = routes.getJSONObject(routeIndex)
+                        .optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                    val alternativePoints = ArrayList<GeoPoint>(alternativeCoordinates.length())
+                    for (pointIndex in 0 until alternativeCoordinates.length()) {
+                        val pair = alternativeCoordinates.optJSONArray(pointIndex) ?: continue
+                        if (pair.length() >= 2) {
+                            alternativePoints.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                        }
+                    }
+                    if (alternativePoints.size >= 2) alternativeRoutePoints.add(alternativePoints)
+                }
                 val parsedInstructions = mutableListOf<NavigationInstruction>()
                 val legs = route.optJSONArray("legs")
                 if (legs != null) {
@@ -3332,6 +3346,19 @@ class MainActivity : Activity() {
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.clear()
+                    // Ana güzergâh dışındaki OSRM alternatifleri sarı, ana rota mavi gösterilir.
+                    alternativeRoutePoints.forEach { alternativePoints ->
+                        val alternativeLine = Polyline().apply {
+                            setPoints(alternativePoints)
+                            outlinePaint.color = Color.rgb(255, 193, 7)
+                            outlinePaint.strokeWidth = dp(4).toFloat()
+                            outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                            outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                            outlinePaint.isAntiAlias = true
+                        }
+                        activeAlternativeRouteLines.add(alternativeLine)
+                        mapView?.overlays?.add(alternativeLine)
+                    }
                     // Güzergâh tek katmanlı, kesintisiz mavi çizgi olarak gösterilir; siyah halo/kenarlık yoktur.
                     val line = Polyline().apply {
                         setPoints(points)
