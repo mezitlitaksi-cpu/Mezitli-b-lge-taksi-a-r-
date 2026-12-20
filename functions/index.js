@@ -17,31 +17,25 @@ exports.expireStalePendingRides = onSchedule("every 1 minutes", async () => {
     .where("status", "==", "pending")
     .get();
 
-  let batch = db.batch();
-  let writes = 0;
   let expiredCount = 0;
-
   for (const doc of snapshot.docs) {
-    const ride = doc.data() || {};
-    const createdAt = ride.createdAt?.toMillis?.() || 0;
-    if (!createdAt || createdAt > cutoff) continue;
-
-    batch.update(doc.ref, {
-      status: "expired",
-      expiredAt: FieldValue.serverTimestamp(),
-      expirationReason: "stale_timeout"
+    const didExpire = await db.runTransaction(async (transaction) => {
+      const latest = await transaction.get(doc.ref);
+      if (!latest.exists) return false;
+      const ride = latest.data() || {};
+      const createdAt = ride.createdAt?.toMillis?.() || 0;
+      // Çağrı sorgudan sonra kabul/iptal edildiyse ona dokunma.
+      if (ride.status !== "pending" || !createdAt || createdAt > cutoff) return false;
+      transaction.update(doc.ref, {
+        status: "expired",
+        expiredAt: FieldValue.serverTimestamp(),
+        expirationReason: "stale_timeout"
+      });
+      return true;
     });
-    writes++;
-    expiredCount++;
-
-    if (writes >= 450) {
-      await batch.commit();
-      batch = db.batch();
-      writes = 0;
-    }
+    if (didExpire) expiredCount++;
   }
 
-  if (writes > 0) await batch.commit();
   if (expiredCount > 0) {
     console.log("Expired stale pending rides", { count: expiredCount });
   }
