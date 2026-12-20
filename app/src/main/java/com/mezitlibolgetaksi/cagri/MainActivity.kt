@@ -75,6 +75,15 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import org.json.JSONArray
+import org.json.JSONObject
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Overlay
+import org.osmdroid.views.overlay.CopyrightOverlay
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 
 class MainActivity : Activity() {
 
@@ -84,6 +93,11 @@ class MainActivity : Activity() {
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
     private var mapView: MapView? = null
+    private data class RoadSafetyPoint(val latitude: Double, val longitude: Double, val camera: Boolean)
+    private val roadSafetyPoints = mutableListOf<RoadSafetyPoint>()
+    private val roadSafetyHandler = Handler(Looper.getMainLooper())
+    private var lastRoadSafetyBoundsKey: String? = null
+    private var roadSafetyRefreshRunnable: Runnable? = null
     private var liveCompassView: LiveCompassView? = null
     private val compassSensorManager by lazy { getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager }
     private var driverCompassAzimuth = 0f
@@ -386,6 +400,49 @@ class MainActivity : Activity() {
         // ok haritanın ortasında yapay biçimde kalmaz. Harita kuzey-yukarıdır,
         // bu nedenle okun ucu daima ekranın üstünü (kuzeyi) gösterir.
         mapView?.overlays?.add(object : Overlay() {
+            private val safetyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val safetyTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = dp(10).toFloat()
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            private val safetyPoint = Point()
+            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+                if (shadow || map.zoomLevelDouble < 14.0) return
+                val snapshot = synchronized(roadSafetyPoints) { roadSafetyPoints.toList() }
+                snapshot.forEach { item ->
+                    map.projection.toPixels(GeoPoint(item.latitude, item.longitude), safetyPoint)
+                    if (safetyPoint.x < -30 || safetyPoint.y < -30 ||
+                        safetyPoint.x > map.width + 30 || safetyPoint.y > map.height + 30) return@forEach
+                    val cx = safetyPoint.x.toFloat()
+                    val cy = safetyPoint.y.toFloat()
+                    if (item.camera) {
+                        safetyPaint.color = Color.rgb(30, 116, 220)
+                        canvas.drawCircle(cx, cy, dp(11).toFloat(), safetyPaint)
+                        safetyPaint.color = Color.WHITE
+                        safetyPaint.style = Paint.Style.STROKE
+                        safetyPaint.strokeWidth = dp(1.8).toFloat()
+                        canvas.drawRoundRect(cx-dp(6), cy-dp(4), cx+dp(5), cy+dp(4), dp(2).toFloat(), dp(2).toFloat(), safetyPaint)
+                        canvas.drawCircle(cx+dp(5), cy-dp(3), dp(2).toFloat(), safetyPaint)
+                        safetyPaint.style = Paint.Style.FILL
+                        canvas.drawCircle(cx, cy, dp(1.8).toFloat(), safetyPaint)
+                    } else {
+                        safetyPaint.color = Color.WHITE
+                        canvas.drawRoundRect(cx-dp(5), cy-dp(12), cx+dp(5), cy+dp(12), dp(3).toFloat(), dp(3).toFloat(), safetyPaint)
+                        safetyPaint.color = Color.rgb(40, 45, 54)
+                        canvas.drawRoundRect(cx-dp(4), cy-dp(11), cx+dp(4), cy+dp(11), dp(2).toFloat(), dp(2).toFloat(), safetyPaint)
+                        safetyPaint.color = Color.RED
+                        canvas.drawCircle(cx, cy-dp(6), dp(2.4).toFloat(), safetyPaint)
+                        safetyPaint.color = Color.YELLOW
+                        canvas.drawCircle(cx, cy, dp(2.4).toFloat(), safetyPaint)
+                        safetyPaint.color = Color.GREEN
+                        canvas.drawCircle(cx, cy+dp(6), dp(2.4).toFloat(), safetyPaint)
+                    }
+                }
+            }
+        })
+        mapView?.overlays?.add(object : Overlay() {
             private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             private val screenPoint = Point()
 
@@ -413,6 +470,13 @@ class MainActivity : Activity() {
             setAlignRight(false)
         })
         root.addView(mapView!!, FrameLayout.LayoutParams(-1, -1))
+        refreshRoadSafetyPoints()
+        roadSafetyRefreshRunnable = object : Runnable {
+            override fun run() {
+                refreshRoadSafetyPoints()
+                roadSafetyHandler.postDelayed(this, 180_000L)
+            }
+        }.also { roadSafetyHandler.postDelayed(it, 180_000L) }
 
         // Harita yakınlaştırma/uzaklaştırma tuşları: çoklu dokunma kapalıyken ayrı kontrol.
         val mapZoomControls = LinearLayout(this).apply {
@@ -1597,6 +1661,61 @@ class MainActivity : Activity() {
                 }
             }
             dialog.show()
+    }
+
+    // Kavşak sinyalleri ve trafik denetim kameraları OSM/Overpass verisinden alınır.
+    // Yalnızca haritanın görünen alanı sorgulanır; kayıt bulunmayan noktalar uydurulmaz.
+    private fun refreshRoadSafetyPoints() {
+        val map = mapView ?: return
+        if (map.zoomLevelDouble < 14.0) return
+        val bounds = try { map.boundingBox } catch (_: Exception) { return }
+        val key = String.format(Locale.US, "%.3f,%.3f,%.3f,%.3f",
+            bounds.latNorth, bounds.lonEast, bounds.latSouth, bounds.lonWest)
+        if (key == lastRoadSafetyBoundsKey && roadSafetyPoints.isNotEmpty()) return
+        lastRoadSafetyBoundsKey = key
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                val query = "[out:json][timeout:20];(node[highway=traffic_signals](" +
+                    bounds.latSouth + "," + bounds.lonWest + "," + bounds.latNorth + "," + bounds.lonEast +
+                    ");node[highway=speed_camera](" + bounds.latSouth + "," + bounds.lonWest + "," +
+                    bounds.latNorth + "," + bounds.lonEast + ");node[man_made=surveillance][surveillance=traffic](" +
+                    bounds.latSouth + "," + bounds.lonWest + "," + bounds.latNorth + "," + bounds.lonEast +
+                    "););out body;"
+                val url = URL("https://overpass-api.de/api/interpreter?data=" +
+                    java.net.URLEncoder.encode(query, "UTF-8"))
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12_000
+                    readTimeout = 22_000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "MERSIGO-Driver/1.0 (OpenStreetMap map features)")
+                }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val elements = JSONObject(body).optJSONArray("elements") ?: JSONArray()
+                val found = mutableListOf<RoadSafetyPoint>()
+                for (index in 0 until elements.length()) {
+                    val item = elements.optJSONObject(index) ?: continue
+                    val tags = item.optJSONObject("tags") ?: JSONObject()
+                    val camera = tags.optString("highway") == "speed_camera" ||
+                        (tags.optString("man_made") == "surveillance" &&
+                            tags.optString("surveillance") == "traffic")
+                    val lat = item.optDouble("lat", Double.NaN)
+                    val lon = item.optDouble("lon", Double.NaN)
+                    if (lat.isFinite() && lon.isFinite()) found.add(RoadSafetyPoint(lat, lon, camera))
+                }
+                runOnUiThread {
+                    synchronized(roadSafetyPoints) {
+                        roadSafetyPoints.clear()
+                        roadSafetyPoints.addAll(found)
+                    }
+                    mapView?.invalidate()
+                }
+            } catch (_: Exception) {
+                // Ağ veya Overpass erişimi yoksa mevcut harita ve sürüş akışı etkilenmez.
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 
     private fun applyMapTheme() {
@@ -5099,6 +5218,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        roadSafetyRefreshRunnable?.let { roadSafetyHandler.removeCallbacks(it) }
         stopDriverLocationUpdates()
         // Uygulama gerçekten kapatılırken çevrimiçi durumunu kapat.
         // onDestroy her zorla durdurma/çökme senaryosunda çalışmayabilir;
