@@ -3213,27 +3213,17 @@ class MainActivity : Activity() {
                     activeRouteLineHalo?.let { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.forEach { mapView?.overlays?.remove(it) }
                     activeAlternativeRouteLines.clear()
-                    // Yalnızca ana mavi güzergâh çizilir; alternatif çizgiler/işaretler gösterilmez.
-                    // Main route remains the prominent blue navigation line.
-                    val halo = Polyline().apply {
-                        setPoints(points)
-                        outlinePaint.color = Color.argb(185, 7, 12, 20)
-                        outlinePaint.strokeWidth = dp(6).toFloat()
-                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                        outlinePaint.isAntiAlias = true
-                    }
+                    // Güzergâh tek katmanlı, kesintisiz mavi çizgi olarak gösterilir; siyah halo/kenarlık yoktur.
                     val line = Polyline().apply {
                         setPoints(points)
                         outlinePaint.color = Color.rgb(46, 139, 255)
-                        outlinePaint.strokeWidth = dp(3).toFloat()
+                        outlinePaint.strokeWidth = dp(5).toFloat()
                         outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                         outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                         outlinePaint.isAntiAlias = true
                     }
-                    activeRouteLineHalo = halo
+                    activeRouteLineHalo = null
                     activeRouteLine = line
-                    mapView?.overlays?.add(halo)
                     mapView?.overlays?.add(line)
                     addRouteDirectionArrows(points, activeRouteArrowMarkers)
                     if (points.size >= 2) {
