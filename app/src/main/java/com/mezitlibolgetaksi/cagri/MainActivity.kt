@@ -2982,31 +2982,49 @@ class MainActivity : Activity() {
         }
     }
 
-    // GPS noktasını tek ana güzergâha oturtur; rota dışındaki sıçramaları yok sayar.
+    // Rota ilerlemesini en yakın noktaya değil, en yakın çizgi parçasına oturt.
+    // Böylece GPS animasyonu sırasında mavi çizginin başlangıcı da kesintisiz kayar.
     private fun updateSingleRouteDirectionArrow(location: Location) {
-        // Güzergâh üzerindeki yön işaretleri kaldırıldı; adım bilgisi navigasyon çubuğunda gösterilir.
         clearRouteDirectionArrows(activeRouteArrowMarkers)
-
-        // Araç ilerledikçe arkasında kalan mavi rota bölümünü hem sürücü haritasından kaldır.
         val points = activeRoutePoints
         if (points.size < 3) return
-        val first = (lastSnappedRouteIndex - 2).coerceAtLeast(0)
-        val last = (lastSnappedRouteIndex + 100).coerceAtMost(points.lastIndex)
-        var nearest = -1
+
+        val first = (lastSnappedRouteIndex - 1).coerceAtLeast(0)
+        val last = (lastSnappedRouteIndex + 100).coerceAtMost(points.lastIndex - 1)
+        val cosLat = kotlin.math.cos(Math.toRadians(location.latitude)).coerceAtLeast(0.01)
+        var nearestSegment = -1
         var nearestDistance = Float.MAX_VALUE
-        val candidate = Location("driver-route-progress-point")
+        var projectedLat = location.latitude
+        var projectedLon = location.longitude
+
         for (i in first..last) {
-            candidate.latitude = points[i].latitude
-            candidate.longitude = points[i].longitude
-            val distance = candidate.distanceTo(location)
+            val a = points[i]
+            val b = points[i + 1]
+            val ax = (a.longitude - location.longitude) * 111_320.0 * cosLat
+            val ay = (a.latitude - location.latitude) * 110_540.0
+            val bx = (b.longitude - location.longitude) * 111_320.0 * cosLat
+            val by = (b.latitude - location.latitude) * 110_540.0
+            val dx = bx - ax
+            val dy = by - ay
+            val lengthSquared = dx * dx + dy * dy
+            val t = if (lengthSquared <= 0.0001) 0.0
+                else (-(ax * dx + ay * dy) / lengthSquared).coerceIn(0.0, 1.0)
+            val px = ax + dx * t
+            val py = ay + dy * t
+            val distance = kotlin.math.hypot(px, py).toFloat()
             if (distance < nearestDistance) {
                 nearestDistance = distance
-                nearest = i
+                nearestSegment = i
+                projectedLat = location.latitude + py / 110_540.0
+                projectedLon = location.longitude + px / (111_320.0 * cosLat)
             }
         }
-        if (nearest < 0 || nearestDistance > 65f) return
-        lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearest)
-        val remaining = points.drop(lastSnappedRouteIndex.coerceAtMost(points.lastIndex - 1))
+        if (nearestSegment < 0 || nearestDistance > 65f) return
+        lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearestSegment)
+        val startIndex = lastSnappedRouteIndex.coerceAtMost(points.lastIndex - 1)
+        val remaining = ArrayList<GeoPoint>(points.size - startIndex)
+        remaining.add(GeoPoint(projectedLat, projectedLon))
+        remaining.addAll(points.drop(startIndex + 1))
         if (remaining.size >= 2) {
             activeRouteLine?.setPoints(remaining)
             activeRouteLineHalo?.setPoints(remaining)
