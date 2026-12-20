@@ -35,6 +35,9 @@ jobs:
           echo "Sürücü sürümü: V15 / 2.10.0"
           echo "Yolcu sürümü: V14 / 2.6.0"
 
+      - name: Cloud Functions JavaScript sözdizimini doğrula
+        run: node --check functions/index.js
+
       - name: İki uygulamayı derle
         run: gradle -Pandroid.useAndroidX=true -Pandroid.enableJetifier=true assembleDebug
 
