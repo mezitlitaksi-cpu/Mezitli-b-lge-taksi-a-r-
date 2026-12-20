@@ -2019,8 +2019,8 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
-            // Yazma sürerken Firestore'un eski/cache snapshot'ı iyimser UI durumunu
-            // geri çevirmesin. Durum yalnızca yazma tamamlandıktan sonra senkronlanır.
+            // Yerel yazma sunucuya ulaşana kadar eski/cache durumunu ekrana geri uygulama.
+            if (snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
             if (onlineToggleInProgress) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
@@ -2370,9 +2370,13 @@ class MainActivity : Activity() {
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
             if (requestId == onlineToggleRequestId && onlineToggleInProgress) {
-                // Zaman aşımı yalnızca bilgi verir. İlk Firestore yazımı sonuçlanmadan
-                // ikinci yazımı başlatmak isteklerin ters sırada uygulanmasına yol açabilir.
-                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Durum doğrulanana kadar tekrar istek gönderilmedi."
+                // Sunucu yavaşsa düğmeyi süresiz kilitleme. Firestore yerel yazma kuyruğu
+                // istek sırasını korur; sonraki dokunuş son seçimi yeni bir yazma olarak kuyruğa alır.
+                onlineToggleInProgress = false
+                onlineToggleTimeoutRunnable = null
+                onlineButton.isEnabled = true
+                onlineButton.isClickable = true
+                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Seçimin beklemede; düğme yeniden kullanılabilir."
             }
         }
         onlineToggleTimeoutRunnable = timeout
