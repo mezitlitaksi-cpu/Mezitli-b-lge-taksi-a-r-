@@ -2019,6 +2019,9 @@ class MainActivity : Activity() {
                 return@addSnapshotListener
             }
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
+            // Yazma sürerken Firestore'un eski/cache snapshot'ı iyimser UI durumunu
+            // geri çevirmesin. Durum yalnızca yazma tamamlandıktan sonra senkronlanır.
+            if (onlineToggleInProgress) return@addSnapshotListener
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
             driverOnlineSinceMillis = snapshot.getTimestamp("onlineSince")?.toDate()?.time
@@ -2331,6 +2334,10 @@ class MainActivity : Activity() {
     }
 
     private fun toggleDriverOnline() {
+        if (onlineToggleInProgress) {
+            firebaseStatus.text = "Durum değişikliği sunucudan yanıt bekliyor. Aynı anda ikinci istek gönderilmedi."
+            return
+        }
         val uid = driverUid
         if (uid.isNullOrBlank()) {
             firebaseStatus.text = "Sürücü hesabı yükleniyor. Birkaç saniye sonra tekrar deneyin."
@@ -2362,14 +2369,14 @@ class MainActivity : Activity() {
 
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
-            if (requestId == onlineToggleRequestId) {
-                // İstek sunucuda beklese bile kullanıcı tekrar dokunabilsin.
-                onlineToggleInProgress = false
-                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Düğme yeniden kullanılabilir."
+            if (requestId == onlineToggleRequestId && onlineToggleInProgress) {
+                // Zaman aşımı yalnızca bilgi verir. İlk Firestore yazımı sonuçlanmadan
+                // ikinci yazımı başlatmak isteklerin ters sırada uygulanmasına yol açabilir.
+                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Durum doğrulanana kadar tekrar istek gönderilmedi."
             }
         }
         onlineToggleTimeoutRunnable = timeout
-        onlineToggleTimeoutHandler.postDelayed(timeout, 2_500L)
+        onlineToggleTimeoutHandler.postDelayed(timeout, 8_000L)
 
         val statusUpdate = if (next) mapOf<String, Any>(
             "isOnline" to true,
