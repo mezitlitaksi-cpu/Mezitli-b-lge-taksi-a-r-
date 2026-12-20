@@ -1217,8 +1217,8 @@ class MainActivity : Activity() {
                     val lon = (doc.get("longitude") as? Number)?.toDouble() ?: return@forEach
                     // Bazı cihazlarda ilk sunucu zaman damgası ilk anlık görüntüde henüz gelmeyebilir.
                     // Konumu geçerli ve çevrimiçi kaydı olan taksiyi bu nedenle haritadan düşürme.
-                    // Only show a taxi when its public location has the same fresh
-                    // server timestamp required by the ride-request security rules.
+                    // Only show taxis whose server timestamp is still inside the 90-second
+                    // eligibility window enforced again when the passenger sends a request.
                     val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: return@forEach
                     if ((now - updatedAt).coerceAtLeast(0L) > 90000L ||
                         lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
