@@ -1,5 +1,6 @@
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { onValueDeleted } = require("firebase-functions/v2/database");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -136,9 +137,12 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
     if (!before || !after) return;
-    if (before.status === "cancelled" ||
-        after.status !== "cancelled" ||
-        after.cancelledBy !== "customer") return;
+    const customerCancelled =
+      before.status !== "cancelled" &&
+      after.status === "cancelled" &&
+      after.cancelledBy === "customer";
+    const expired = before.status !== "expired" && after.status === "expired";
+    if (!customerCancelled && !expired) return;
 
     const rideId = String(event.params.rideId);
     const driversSnapshot = await getFirestore().collection("drivers")
@@ -209,3 +213,35 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     await db.collection("publicDriverLocations").doc(uid).delete();
   }
 );
+
+
+// Bekleyen taksi çağrılarını sunucu tarafında iki dakika sonra kapat.
+// Kabul edilmiş veya başlamış yolculuklara kesinlikle dokunulmaz.
+exports.expireStalePendingRides = onSchedule("every 1 minutes", async () => {
+  const db = getFirestore();
+  const cutoff = new Date(Date.now() - 2 * 60 * 1000);
+  const snapshot = await db.collection("rideRequests")
+    .where("status", "==", "pending")
+    .where("createdAt", "<=", cutoff)
+    .orderBy("createdAt", "asc")
+    .limit(500)
+    .get();
+
+  if (snapshot.empty) return null;
+
+  const batch = db.batch();
+  let expiredCount = 0;
+  for (const rideDoc of snapshot.docs) {
+    const ride = rideDoc.data();
+    if (ride.status !== "pending") continue;
+    batch.update(rideDoc.ref, {
+      status: "expired",
+      expiredAt: FieldValue.serverTimestamp(),
+      expirationReason: "pending_timeout_2_minutes"
+    });
+    expiredCount++;
+  }
+
+  if (expiredCount > 0) await batch.commit();
+  return { expiredCount };
+});
