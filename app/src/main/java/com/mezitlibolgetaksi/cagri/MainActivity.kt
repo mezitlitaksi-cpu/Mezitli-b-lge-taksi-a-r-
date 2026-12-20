@@ -191,6 +191,9 @@ class MainActivity : Activity() {
     private lateinit var completedRideFareValue: TextView
     private var pendingRidesListener: ListenerRegistration? = null
     private var pendingRideListeningStartedAtMillis: Long? = null
+    private val pendingRideRetryHandler = Handler(Looper.getMainLooper())
+    private var pendingRideRetryRunnable: Runnable? = null
+    private var pendingRideRetryAttempt = 0
     private var activeRideListener: ListenerRegistration? = null
     private var driverUid: String? = null
     private var driverOnline = false
@@ -2413,6 +2416,7 @@ class MainActivity : Activity() {
                     // atlarsa çağrı dinleyicisi hiç kurulmayabilir. Başarılı çevrimiçi
                     // yazımından sonra sunucudaki oturum zamanını okuyup dinleyiciyi
                     // burada kesin olarak başlat.
+                    cancelPendingRideListenerRetry()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
                     pendingRideListeningStartedAtMillis = null
@@ -3548,8 +3552,44 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun schedulePendingRideListenerRetry(error: com.google.firebase.firestore.FirebaseFirestoreException) {
+        pendingRidesListener?.remove()
+        pendingRidesListener = null
+        if (!driverOnline) return
+        when (error.code) {
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED,
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAUTHENTICATED,
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.INVALID_ARGUMENT,
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION -> {
+                // Yetki, oturum veya eksik indeks hatalarını tekrar tekrar sorgulama.
+                firebaseStatus.text = "Çağrı bağlantısı kurulamadı: ${error.localizedMessage}"
+                return
+            }
+            else -> Unit
+        }
+        pendingRideRetryRunnable?.let { pendingRideRetryHandler.removeCallbacks(it) }
+        val delayMillis = (5_000L shl pendingRideRetryAttempt.coerceIn(0, 4)).coerceAtMost(60_000L)
+        pendingRideRetryAttempt = (pendingRideRetryAttempt + 1).coerceAtMost(5)
+        pendingRideRetryRunnable = Runnable {
+            pendingRideRetryRunnable = null
+            if (!driverOnline || pendingRidesListener != null) return@Runnable
+            if (!hasValidatedInternetConnection()) {
+                schedulePendingRideListenerRetry(error)
+                return@Runnable
+            }
+            listenForPendingRides()
+        }.also { pendingRideRetryHandler.postDelayed(it, delayMillis) }
+    }
+
+    private fun cancelPendingRideListenerRetry() {
+        pendingRideRetryRunnable?.let { pendingRideRetryHandler.removeCallbacks(it) }
+        pendingRideRetryRunnable = null
+        pendingRideRetryAttempt = 0
+    }
+
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
+        cancelPendingRideListenerRetry()
         // The server-written onlineSince value defines this exact online session.
         val onlineSinceMillis = driverOnlineSinceMillis ?: return
         pendingRideListeningStartedAtMillis = onlineSinceMillis
@@ -3558,9 +3598,13 @@ class MainActivity : Activity() {
             .whereEqualTo("targetDriverId", driverUid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    firebaseStatus.text = "Çağrılar alınamadı: ${error.localizedMessage}"
+                    firebaseStatus.text = "Çağrı bağlantısı yenileniyor: ${error.localizedMessage}"
+                    schedulePendingRideListenerRetry(error)
                     return@addSnapshotListener
                 }
+                pendingRideRetryAttempt = 0
+                pendingRideRetryRunnable?.let { pendingRideRetryHandler.removeCallbacks(it) }
+                pendingRideRetryRunnable = null
                 // Never render cached or late-arriving ride snapshots while offline
                 // or while this device has no validated internet connection.
                 if (!driverOnline || !hasValidatedInternetConnection()) {
@@ -5478,6 +5522,7 @@ class MainActivity : Activity() {
         driverDocListener?.remove()
         completedRidesSummaryListener?.remove()
         dailySummaryClockRunnable?.let { dailySummaryClockHandler.removeCallbacks(it) }
+        cancelPendingRideListenerRetry()
         pendingRidesListener?.remove()
         activeRideListener?.remove()
         driverChatUnreadListener?.remove()
