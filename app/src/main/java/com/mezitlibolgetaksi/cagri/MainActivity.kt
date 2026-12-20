@@ -569,7 +569,11 @@ class MainActivity : Activity() {
             minWidth = 0
             setPadding(0, 0, 0, 0)
             isAllCaps = false
-            isEnabled = false
+            // Profil belgesi geç yüklenirse düğme sonsuza kadar kilitli kalmasın.
+            // Yetki kontrolünü Firestore kuralları yine sunucu tarafında yapar.
+            isEnabled = true
+            isClickable = true
+            isFocusable = true
             background = onlineStatusBackground(kirmizi)
             elevation = dp(9).toFloat()
             contentDescription = "Çevrimdışı. Durumu değiştirmek için dokun."
@@ -2005,7 +2009,11 @@ class MainActivity : Activity() {
         driverDocListener?.remove()
         driverDocListener = driverRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                firebaseStatus.text = "Sürücü durumu okunamadı: ${error.localizedMessage}"
+                // Profil dinleyicisi hata verse bile düğmeyi kilitli bırakma.
+                // Çevrimiçi/çevrimdışı yazma isteği sunucu güvenlik kurallarından geçer.
+                onlineButton.isEnabled = true
+                onlineButton.isClickable = true
+                firebaseStatus.text = "Sürücü durumu okunamadı. Tekrar deneyebilirsin: ${error.localizedMessage}"
                 return@addSnapshotListener
             }
             if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
@@ -2333,6 +2341,7 @@ class MainActivity : Activity() {
         }
         val next = !driverOnline
         onlineButton.isEnabled = false
+        firebaseStatus.text = if (next) "Çevrimiçi bağlantısı kuruluyor..." else "Çevrimdışı yapılıyor..."
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
             onlineButton.isEnabled = true
