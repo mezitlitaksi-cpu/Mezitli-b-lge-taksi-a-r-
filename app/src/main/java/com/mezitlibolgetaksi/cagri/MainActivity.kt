@@ -495,19 +495,9 @@ class MainActivity : Activity() {
             topMargin = dp(13)
         })
 
-        // Sağ üstte pusula ve yolcu mesaj kısayolu; mesaj rozeti okunmamış mesaj sayısını gösterir.
-        val driverCompassButton = LiveCompassView(this).apply {
-            elevation = dp(9).toFloat()
-            contentDescription = "Gerçek pusula. Haritayı kuzeye hizalamak için dokun."
-            liveCompassView = this
-            setOnClickListener {
-                mapView?.setMapOrientation(0f)
-                mapView?.invalidate()
-            }
-        }
-        root.addView(driverCompassButton, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, dp(12), dp(12), 0)
-        })
+        // Sağ üstteki çift pusula görünümünü önlemek için özel beyaz pusula kaldırıldı.
+        // Haritanın kendi siyah pusula göstergesi korunur.
+        liveCompassView = null
         val driverMessageFrame = FrameLayout(this).apply {
             clipChildren = false
             clipToPadding = false
