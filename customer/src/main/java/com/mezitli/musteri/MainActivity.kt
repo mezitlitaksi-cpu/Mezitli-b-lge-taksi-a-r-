@@ -850,16 +850,26 @@ class MainActivity : Activity() {
             topMargin = dp(9)
         })
         cancelRideButton = Button(this).apply {
-            text = "YOLCULUĞU İPTAL ET"
-            textSize = 11f
+            text = "✕   YOLCULUĞU İPTAL ET"
+            textSize = 13f
             isAllCaps = false
-            setTextColor(Color.rgb(29, 43, 61))
-            background = GradientDrawable().apply { setColor(Color.rgb(255, 246, 246)); cornerRadius = dp(13).toFloat(); setStroke(dp(1), Color.rgb(246, 218, 219)) }
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            includeFontPadding = false
+            letterSpacing = 0.025f
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            setTextColor(Color.rgb(190, 65, 76))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(255, 241, 242))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(250, 211, 215))
+            }
+            elevation = dp(2).toFloat()
             visibility = View.GONE
             setOnClickListener { confirmCustomerCancellation() }
         }
-        dock.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(40)).apply {
-            topMargin = dp(7)
+        dock.addView(cancelRideButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(9)
         })
 
         val dockScroll = android.widget.ScrollView(this).apply {
