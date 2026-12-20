@@ -198,6 +198,7 @@ class MainActivity : Activity() {
     private val onlineToggleTimeoutHandler = Handler(Looper.getMainLooper())
     private var onlineToggleTimeoutRunnable: Runnable? = null
     private var onlineToggleInProgress = false
+    private var onlineToggleRequestId = 0
     private var activeRideId: String? = null
     // IncomingRideActivity yolculuğu kabul ettikten sonra MainActivity'ye aktarır.
     private var pendingAcceptedRideId: String? = null
@@ -2335,10 +2336,6 @@ class MainActivity : Activity() {
             firebaseStatus.text = "Sürücü hesabı yükleniyor. Birkaç saniye sonra tekrar deneyin."
             return
         }
-        if (onlineToggleInProgress) {
-            firebaseStatus.text = "Durum değişikliği tamamlanıyor..."
-            return
-        }
         val previous = driverOnline
         val previousSinceMillis = driverOnlineSinceMillis
         val next = !previous
@@ -2352,22 +2349,27 @@ class MainActivity : Activity() {
             return
         }
 
-        // UI durumunu anında güncelle; Firestore yanıtı beklenirken düğmeyi kilitleme.
+        // Her dokunuş yeni bir istek oluşturur. Ağ gecikmesi düğmeyi kilitlemez.
+        val requestId = ++onlineToggleRequestId
         onlineToggleInProgress = true
         driverOnline = next
         driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
         onlineButton.isEnabled = true
+        onlineButton.isClickable = true
         onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
         onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
         firebaseStatus.text = if (next) "Çevrimiçi yapılıyor..." else "Çevrimdışı yapılıyor..."
 
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
-            // İstek devam ederken ikinci yazmanın yarışa girmesini önle; düğme görsel olarak açık kalır.
-            firebaseStatus.text = "Sunucu yanıtı bekleniyor. Bağlantı yavaş olabilir..."
+            if (requestId == onlineToggleRequestId) {
+                // İstek sunucuda beklese bile kullanıcı tekrar dokunabilsin.
+                onlineToggleInProgress = false
+                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Düğme yeniden kullanılabilir."
+            }
         }
         onlineToggleTimeoutRunnable = timeout
-        onlineToggleTimeoutHandler.postDelayed(timeout, 8_000L)
+        onlineToggleTimeoutHandler.postDelayed(timeout, 2_500L)
 
         val statusUpdate = if (next) mapOf<String, Any>(
             "isOnline" to true,
@@ -2379,6 +2381,7 @@ class MainActivity : Activity() {
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update(statusUpdate)
             .addOnSuccessListener {
+                if (requestId != onlineToggleRequestId) return@addOnSuccessListener
                 onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
                 onlineToggleTimeoutRunnable = null
                 onlineToggleInProgress = false
@@ -2395,13 +2398,14 @@ class MainActivity : Activity() {
                 }
             }
             .addOnFailureListener { error ->
+                if (requestId != onlineToggleRequestId) return@addOnFailureListener
                 onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
                 onlineToggleTimeoutRunnable = null
                 onlineToggleInProgress = false
-                // Sunucu reddederse önceki doğrulanmış duruma geri dön.
                 driverOnline = previous
                 driverOnlineSinceMillis = previousSinceMillis
                 onlineButton.isEnabled = true
+                onlineButton.isClickable = true
                 onlineButton.contentDescription = if (previous) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
                 onlineButton.background = onlineStatusBackground(if (previous) yesil else kirmizi)
                 firebaseStatus.text = "Durum kaydedilemedi. Önceki duruma dönüldü: ${error.localizedMessage ?: "Bağlantıyı kontrol edin"}"
