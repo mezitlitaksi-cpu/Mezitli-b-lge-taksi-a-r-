@@ -2012,7 +2012,13 @@ class MainActivity : Activity() {
             val approval = snapshot.getString("approvalStatus") ?: "pending"
             driverOnline = snapshot.getBoolean("isOnline") == true
             driverOnlineSinceMillis = snapshot.getTimestamp("onlineSince")?.toDate()?.time
-            if (!driverOnline) driverOnlineSinceMillis = null
+            if (!driverOnline) {
+                driverOnlineSinceMillis = null
+            } else if (driverOnlineSinceMillis == null) {
+                // Migrate already-online driver profiles safely: the server timestamp
+                // becomes the start of a fresh session, excluding every older request.
+                driverRef.update("onlineSince", FieldValue.serverTimestamp())
+            }
             startFloatingBubbleService()
             initializeDriverPresence(driverUid ?: return@addSnapshotListener)
             if (driverOnline) publishDriverPresenceOnline()
