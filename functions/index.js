@@ -1,6 +1,5 @@
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { onValueDeleted } = require("firebase-functions/v2/database");
-const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -213,40 +212,3 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     await db.collection("publicDriverLocations").doc(uid).delete();
   }
 );
-
-
-// Bekleyen taksi çağrılarını sunucu tarafında iki dakika sonra kapat.
-// Kabul edilmiş veya başlamış yolculuklara kesinlikle dokunulmaz.
-exports.expireStalePendingRides = onSchedule("every 1 minutes", async () => {
-  const db = getFirestore();
-  const cutoff = new Date(Date.now() - 2 * 60 * 1000);
-  const snapshot = await db.collection("rideRequests")
-    .where("status", "==", "pending")
-    .where("createdAt", "<=", cutoff)
-    .orderBy("createdAt", "asc")
-    .limit(500)
-    .get();
-
-  if (snapshot.empty) return null;
-
-  // Transactional recheck prevents a driver accepting the ride at the
-  // same moment as this scheduled expiry job from being overwritten.
-  const results = await Promise.all(snapshot.docs.map((rideDoc) =>
-    db.runTransaction(async (transaction) => {
-      const current = await transaction.get(rideDoc.ref);
-      if (!current.exists) return false;
-      const ride = current.data();
-      if (ride.status !== "pending" || !ride.createdAt) return false;
-      if (ride.createdAt.toDate().getTime() > cutoff.getTime()) return false;
-
-      transaction.update(rideDoc.ref, {
-        status: "expired",
-        expiredAt: FieldValue.serverTimestamp(),
-        expirationReason: "pending_timeout_2_minutes"
-      });
-      return true;
-    })
-  ));
-  const expiredCount = results.filter(Boolean).length;
-  return { expiredCount };
-});
