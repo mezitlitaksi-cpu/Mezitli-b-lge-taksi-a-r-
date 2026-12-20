@@ -1198,11 +1198,13 @@ class MainActivity : Activity() {
     }
 
     private fun startPublicDriverMapListener() {
-        if (currentRideId != null || publicDriverLocationsListener != null || !::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
+        if (publicDriverLocationsListener != null || !::mapView.isInitialized || FirebaseAuth.getInstance().currentUser == null) return
         publicDriverLocationsListener = FirebaseFirestore.getInstance().collection("publicDriverLocations")
             .whereEqualTo("isOnline", true)
             .addSnapshotListener { snapshot, error ->
-                if (currentRideId != null) {
+                // Çağrı beklemedeyken çevrimiçi sürücülerin canlı konumlarını göstermeye devam et.
+                // Kabul/varış/yolculuk aşamasında genel taksi katmanını temizle.
+                if (currentRideId != null && currentRideStatus != "pending") {
                     clearPublicDriverMapMarkers()
                     return@addSnapshotListener
                 }
@@ -2379,10 +2381,10 @@ class MainActivity : Activity() {
         batch.commit()
             .addOnSuccessListener {
                 currentRideId = rideRef.id
+                currentRideStatus = "pending"
                 getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().putString("ride_id", rideRef.id).apply()
-                // Çağrı oluşturuldu: diğer çevrimiçi taksileri haritadan kaldır ve canlı listeyi durdur.
-                stopPublicDriverMapListener()
-                clearPublicDriverMapMarkers()
+                // Çağrı beklerken canlı sürücü konum dinleyicisini ve harita işaretçilerini koru.
+                if (publicDriverLocationsListener == null) startPublicDriverMapListener()
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
                 attachPassengerRideListener(rideRef.id)
             }
