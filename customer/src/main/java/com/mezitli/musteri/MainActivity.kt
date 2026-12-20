@@ -2462,7 +2462,7 @@ class MainActivity : Activity() {
         }
         driverInfoNameLabel?.text = "Sürücü bilgisi yükleniyor..."
         driverInfoMetaLabel?.text = "Araç ve plaka bilgisi alınıyor"
-        FirebaseFirestore.getInstance().collection("drivers").document(driverId).get()
+        FirebaseFirestore.getInstance().collection("publicDriverProfiles").document(driverId).get()
             .addOnSuccessListener { profile ->
                 if (currentRideId == null) return@addOnSuccessListener
                 driverInfoNameLabel?.text = listOf("displayName", "name", "fullName")
