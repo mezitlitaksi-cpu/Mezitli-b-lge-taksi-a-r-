@@ -1881,6 +1881,7 @@ class MainActivity : Activity() {
         val auth = FirebaseAuth.getInstance()
         val existing = auth.currentUser
         if (existing != null) {
+            restoreActivePassengerRide(existing.uid)
             startPublicDriverMapListener()
             loadPassengerProfile(existing.uid)
             return
@@ -1888,6 +1889,7 @@ class MainActivity : Activity() {
         auth.signInAnonymously()
             .addOnSuccessListener { result ->
                 val uid = result.user?.uid ?: return@addOnSuccessListener
+                restoreActivePassengerRide(uid)
                 startPublicDriverMapListener()
                 loadPassengerProfile(uid)
             }
@@ -2375,154 +2377,192 @@ class MainActivity : Activity() {
         batch.commit()
             .addOnSuccessListener {
                 currentRideId = rideRef.id
+                getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().putString("ride_id", rideRef.id).apply()
                 // Çağrı oluşturuldu: diğer çevrimiçi taksileri haritadan kaldır ve canlı listeyi durdur.
                 stopPublicDriverMapListener()
                 clearPublicDriverMapMarkers()
                 rideStatusLabel.text = "Taksi aranıyor. Sürücü yanıtı bekleniyor..."
-                rideListener?.remove()
-                rideListener = rideRef.addSnapshotListener { snapshot, error ->
-                    if (error != null) {
-                        rideStatusLabel.text = "Çağrı durumu alınamadı: ${error.localizedMessage}"
-                        return@addSnapshotListener
-                    }
-                    if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
-                    val previousRideStatus = currentRideStatus
-                    val rideStatus = snapshot.getString("status")
-                    currentRideStatus = rideStatus
-                    mapView.setRotateGesturesEnabled(rideStatus == "inProgress")
-                    updatePassengerNavigationBanner(rideStatus)
-                    if (rideStatus in listOf("accepted", "arrived", "inProgress", "completed")) {
-                        watchPassengerChatUnread(snapshot.id)
-                    } else if (rideStatus in listOf("pending", "cancelled")) {
-                        chatUnreadListener?.remove()
-                        chatUnreadListener = null
-                        chatUnreadRideId = null
-                        updatePassengerMessageBadge(0)
-                    }
-                    when (rideStatus) {
-                        "pending" -> {
-                            driverInfoCard.visibility = View.GONE
-                            rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
-                            cancelRideButton.visibility = View.VISIBLE
-                            // Ücretsiz Spark planı: bekleyen çağrı yolcu cihazında iki dakika sonra iptal edilir.
-                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
-                            val createdAtMillis = snapshot.getTimestamp("createdAt")?.toDate()?.time
-                            if (createdAtMillis != null) {
-                                val delayMillis = (createdAtMillis + 120_000L - System.currentTimeMillis()).coerceAtLeast(0L)
-                                val expiringRideId = snapshot.id
-                                pendingRideExpiryRunnable = Runnable {
-                                    if (currentRideId != expiringRideId || currentRideStatus != "pending") return@Runnable
-                                    val expiringRef = FirebaseFirestore.getInstance().collection("rideRequests").document(expiringRideId)
-                                    expiringRef.get().addOnSuccessListener { latest ->
-                                        if (latest.exists() && latest.getString("status") == "pending" && currentRideId == expiringRideId) {
-                                            // İki dakika yanıt gelmezse çağrıyı yolcu iptali sayma;
-                                            // sunucu sıradaki uygun sürücüyü arayabilsin.
-                                            expiringRef.update(
-                                                mapOf(
-                                                    "status" to "expired",
-                                                    "expiredAt" to FieldValue.serverTimestamp()
-                                                )
-                                            )
-                                        }
-                                    }
-                                }.also { pendingRideExpiryHandler.postDelayed(it, delayMillis) }
-                            }
-                            cancelRideButton.post {
-                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
-                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
-                            }
-                        }
-                        "accepted" -> {
-                            driverInfoCard.visibility = View.VISIBLE
-                            rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
-                            cancelRideButton.visibility = View.VISIBLE
-                            cancelRideButton.post {
-                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
-                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
-                            }
-                        }
-                        "arrived" -> {
-                            driverInfoCard.visibility = View.VISIBLE
-                            if (lastDriverArrivalNotifiedId != snapshot.id) {
-                                lastDriverArrivalNotifiedId = snapshot.id
-                                showDriverArrivedNotification(snapshot.id)
-                            }
-                            rideStatusLabel.text = "Taksin geldi! Seni bekliyor."
-                            cancelRideButton.visibility = View.VISIBLE
-                            cancelRideButton.post {
-                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
-                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
-                            }
-                        }
-                        "inProgress" -> {
-                            driverInfoCard.visibility = View.VISIBLE
-                            rideStatusLabel.text = "Yolculuğun başladı."
-                            cancelRideButton.visibility = View.VISIBLE
-                            cancelRideButton.post {
-                                (cancelRideButton.parent?.parent as? android.widget.ScrollView)
-                                    ?.smoothScrollTo(0, cancelRideButton.bottom)
-                            }
-                        }
-                        "completed" -> {
-                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
-                            pendingRideExpiryRunnable = null
-                            val completedRideId = snapshot.id
-                            val driverId = snapshot.getString("driverId").orEmpty()
-                            if (driverId.isNotBlank()) showRideRatingPrompt(completedRideId, driverId, "driver")
-                            clearCancelledRideUi("Yolculuk tamamlandı.")
-                        }
-                        "expired" -> {
-                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
-                            pendingRideExpiryRunnable = null
-                            rideStatusLabel.text = "İlk sürücü yanıt vermedi. Yakındaki başka bir taksi aranıyor..."
-                            cancelRideButton.visibility = View.VISIBLE
-                        }
-                        "noDriversAvailable" -> {
-                            clearCancelledRideUi("Şu anda uygun çevrimiçi taksi bulunamadı. Biraz sonra tekrar deneyebilirsin.")
-                        }
-                        "cancelled" -> {
-                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
-                            pendingRideExpiryRunnable = null
-                            val cancelledBy = snapshot.getString("cancelledBy")
-                            val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
-                            if (cancelledBy == "driver" && rejectedByDriver) {
-                                if (lastDriverCancellationNotifiedId != snapshot.id) {
-                                    lastDriverCancellationNotifiedId = snapshot.id
-                                    showDriverCancellationNotification(snapshot.id, true)
-                                }
-                                rideStatusLabel.text = "Sürücü bu çağrıyı kabul edemedi. Yakındaki başka bir taksi aranıyor..."
-                                cancelRideButton.visibility = View.VISIBLE
-                            } else {
-                                clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
-                            }
-                        }
-                    }
-                    if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
-                        val liveDriverLocation = snapshot.get("driverLocation") as? Map<*, *>
-                        updateDriverMarker(
-                            liveDriverLocation,
-                            snapshot.get("pickup") as? Map<*, *>,
-                            rideStatus == "accepted",
-                            rideStatus == "inProgress"
-                        )
-                        if (rideStatus == "inProgress" && previousRideStatus != "inProgress") {
-                            val driverLat = (liveDriverLocation?.get("latitude") as? Number)?.toDouble()
-                            val driverLon = (liveDriverLocation?.get("longitude") as? Number)?.toDouble()
-                            if (driverLat != null && driverLon != null &&
-                                driverLat in -90.0..90.0 && driverLon in -180.0..180.0) {
-                                val rideStartFocus = GeoPoint(driverLat, driverLon)
-                                mapView.post {
-                                    mapView.controller.animateTo(rideStartFocus)
-                                    mapView.controller.setZoom(16.5)
-                                }
-                            }
-                        }
-                    }
-                }
+                attachPassengerRideListener(rideRef.id)
             }
             .addOnFailureListener { error ->
                 rideStatusLabel.text = "Çağrı gönderilemedi: ${error.localizedMessage ?: "Bağlantını kontrol et"}"
             }
+    }
+
+    private fun restoreActivePassengerRide(uid: String) {
+        val savedRideId = getSharedPreferences("passenger_active_ride", MODE_PRIVATE)
+            .getString("ride_id", null) ?: return
+        FirebaseFirestore.getInstance().collection("rideRequests").document(savedRideId).get()
+            .addOnSuccessListener { ride ->
+                if (!ride.exists() || ride.getString("customerId") != uid) {
+                    getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().remove("ride_id").apply()
+                    return@addOnSuccessListener
+                }
+                val status = ride.getString("status")
+                if (status !in listOf("pending", "accepted", "arrived", "inProgress", "expired")) {
+                    getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().remove("ride_id").apply()
+                    return@addOnSuccessListener
+                }
+                currentRideId = savedRideId
+                currentRideStatus = status
+                stopPublicDriverMapListener()
+                clearPublicDriverMapMarkers()
+                attachPassengerRideListener(savedRideId)
+                rideStatusLabel.text = when (status) {
+                    "pending", "expired" -> "Aktif taksi çağrın yeniden bağlandı."
+                    "accepted" -> "Taksi kabul edildi. Sürücün yola çıkıyor."
+                    "arrived" -> "Taksin geldi! Seni bekliyor."
+                    else -> "Yolculuğun devam ediyor."
+                }
+            }
+            .addOnFailureListener { error ->
+                android.util.Log.w("PassengerRideRestore", "Active ride restore failed", error)
+                rideStatusLabel.text = "Aktif yolculuk bilgisi alınamadı. İnternet bağlantını kontrol et."
+            }
+    }
+
+    private fun attachPassengerRideListener(rideId: String) {
+        val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
+        rideListener?.remove()
+        rideListener = rideRef.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    rideStatusLabel.text = "Çağrı durumu alınamadı: ${error.localizedMessage}"
+                    return@addSnapshotListener
+                }
+                if (snapshot == null || !snapshot.exists()) return@addSnapshotListener
+                val previousRideStatus = currentRideStatus
+                val rideStatus = snapshot.getString("status")
+                currentRideStatus = rideStatus
+                mapView.setRotateGesturesEnabled(rideStatus == "inProgress")
+                updatePassengerNavigationBanner(rideStatus)
+                if (rideStatus in listOf("accepted", "arrived", "inProgress", "completed")) {
+                    watchPassengerChatUnread(snapshot.id)
+                } else if (rideStatus in listOf("pending", "cancelled")) {
+                    chatUnreadListener?.remove()
+                    chatUnreadListener = null
+                    chatUnreadRideId = null
+                    updatePassengerMessageBadge(0)
+                }
+                when (rideStatus) {
+                    "pending" -> {
+                        driverInfoCard.visibility = View.GONE
+                        rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
+                        cancelRideButton.visibility = View.VISIBLE
+                        // Ücretsiz Spark planı: bekleyen çağrı yolcu cihazında iki dakika sonra iptal edilir.
+                        pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                        val createdAtMillis = snapshot.getTimestamp("createdAt")?.toDate()?.time
+                        if (createdAtMillis != null) {
+                            val delayMillis = (createdAtMillis + 120_000L - System.currentTimeMillis()).coerceAtLeast(0L)
+                            val expiringRideId = snapshot.id
+                            pendingRideExpiryRunnable = Runnable {
+                                if (currentRideId != expiringRideId || currentRideStatus != "pending") return@Runnable
+                                val expiringRef = FirebaseFirestore.getInstance().collection("rideRequests").document(expiringRideId)
+                                expiringRef.get().addOnSuccessListener { latest ->
+                                    if (latest.exists() && latest.getString("status") == "pending" && currentRideId == expiringRideId) {
+                                        // İki dakika yanıt gelmezse çağrıyı yolcu iptali sayma;
+                                        // sunucu sıradaki uygun sürücüyü arayabilsin.
+                                        expiringRef.update(
+                                            mapOf(
+                                                "status" to "expired",
+                                                "expiredAt" to FieldValue.serverTimestamp()
+                                            )
+                                        )
+                                    }
+                                }
+                            }.also { pendingRideExpiryHandler.postDelayed(it, delayMillis) }
+                        }
+                        cancelRideButton.post {
+                            (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                ?.smoothScrollTo(0, cancelRideButton.bottom)
+                        }
+                    }
+                    "accepted" -> {
+                        driverInfoCard.visibility = View.VISIBLE
+                        rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
+                        cancelRideButton.visibility = View.VISIBLE
+                        cancelRideButton.post {
+                            (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                ?.smoothScrollTo(0, cancelRideButton.bottom)
+                        }
+                    }
+                    "arrived" -> {
+                        driverInfoCard.visibility = View.VISIBLE
+                        if (lastDriverArrivalNotifiedId != snapshot.id) {
+                            lastDriverArrivalNotifiedId = snapshot.id
+                            showDriverArrivedNotification(snapshot.id)
+                        }
+                        rideStatusLabel.text = "Taksin geldi! Seni bekliyor."
+                        cancelRideButton.visibility = View.VISIBLE
+                        cancelRideButton.post {
+                            (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                ?.smoothScrollTo(0, cancelRideButton.bottom)
+                        }
+                    }
+                    "inProgress" -> {
+                        driverInfoCard.visibility = View.VISIBLE
+                        rideStatusLabel.text = "Yolculuğun başladı."
+                        cancelRideButton.visibility = View.VISIBLE
+                        cancelRideButton.post {
+                            (cancelRideButton.parent?.parent as? android.widget.ScrollView)
+                                ?.smoothScrollTo(0, cancelRideButton.bottom)
+                        }
+                    }
+                    "completed" -> {
+                        pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                        pendingRideExpiryRunnable = null
+                        val completedRideId = snapshot.id
+                        val driverId = snapshot.getString("driverId").orEmpty()
+                        if (driverId.isNotBlank()) showRideRatingPrompt(completedRideId, driverId, "driver")
+                        clearCancelledRideUi("Yolculuk tamamlandı.")
+                    }
+                    "expired" -> {
+                        pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                        pendingRideExpiryRunnable = null
+                        rideStatusLabel.text = "İlk sürücü yanıt vermedi. Yakındaki başka bir taksi aranıyor..."
+                        cancelRideButton.visibility = View.VISIBLE
+                    }
+                    "noDriversAvailable" -> {
+                        clearCancelledRideUi("Şu anda uygun çevrimiçi taksi bulunamadı. Biraz sonra tekrar deneyebilirsin.")
+                    }
+                    "cancelled" -> {
+                        pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                        pendingRideExpiryRunnable = null
+                        val cancelledBy = snapshot.getString("cancelledBy")
+                        val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
+                        if (cancelledBy == "driver" && rejectedByDriver) {
+                            if (lastDriverCancellationNotifiedId != snapshot.id) {
+                                lastDriverCancellationNotifiedId = snapshot.id
+                                showDriverCancellationNotification(snapshot.id, true)
+                            }
+                            rideStatusLabel.text = "Sürücü bu çağrıyı kabul edemedi. Yakındaki başka bir taksi aranıyor..."
+                            cancelRideButton.visibility = View.VISIBLE
+                        } else {
+                            clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
+                        }
+                    }
+                }
+                if (rideStatus in listOf("accepted", "arrived", "inProgress")) {
+                    val liveDriverLocation = snapshot.get("driverLocation") as? Map<*, *>
+                    updateDriverMarker(
+                        liveDriverLocation,
+                        snapshot.get("pickup") as? Map<*, *>,
+                        rideStatus == "accepted",
+                        rideStatus == "inProgress"
+                    )
+                    if (rideStatus == "inProgress" && previousRideStatus != "inProgress") {
+                        val driverLat = (liveDriverLocation?.get("latitude") as? Number)?.toDouble()
+                        val driverLon = (liveDriverLocation?.get("longitude") as? Number)?.toDouble()
+                        if (driverLat != null && driverLon != null &&
+                            driverLat in -90.0..90.0 && driverLon in -180.0..180.0) {
+                            val rideStartFocus = GeoPoint(driverLat, driverLon)
+                            mapView.post {
+                                mapView.controller.animateTo(rideStartFocus)
+                                mapView.controller.setZoom(16.5)
+                            }
+                        }
+                    }
+                }
+                }
     }
 
     private fun ensureCustomerCancellationChannel() {
@@ -2751,6 +2791,7 @@ class MainActivity : Activity() {
         driverInfoCard.visibility = View.GONE
         currentRideId = null
         currentRideStatus = null
+        getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().remove("ride_id").apply()
         if (::mapView.isInitialized) mapView.setRotateGesturesEnabled(false)
         selectedDriverId = null
         clearPublicDriverMapMarkers()
