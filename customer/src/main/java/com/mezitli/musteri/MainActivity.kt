@@ -117,6 +117,9 @@ class MainActivity : Activity() {
     private lateinit var rideStatusLabel: TextView
     private lateinit var cancelRideButton: Button
     private lateinit var driverInfoCard: LinearLayout
+    private var driverInfoNameLabel: TextView? = null
+    private var driverInfoMetaLabel: TextView? = null
+    private var bookingPromptView: View? = null
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
     private var chatUnreadListener: ListenerRegistration? = null
@@ -833,10 +836,12 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, 0, 0)
         }
         driverDetails.addView(label("SÜRÜCÜNÜZ", 9f, gold, true))
-        driverDetails.addView(label("MERSİGO SÜRÜCÜ", 16f, Color.rgb(29, 43, 61), true).apply {
+        driverInfoNameLabel = label("Sürücü bilgisi yükleniyor...", 16f, Color.rgb(29, 43, 61), true).apply {
             setPadding(0, dp(3), 0, dp(3))
-        })
-        driverDetails.addView(label("Yolculuk bilgileri güvenle korunur", 11f, muted, true))
+        }
+        driverDetails.addView(driverInfoNameLabel)
+        driverInfoMetaLabel = label("Araç ve plaka bilgisi bekleniyor", 11f, muted, true)
+        driverDetails.addView(driverInfoMetaLabel)
         driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
         dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(9)
@@ -912,6 +917,7 @@ class MainActivity : Activity() {
             }
         })
         dock.addView(bookingHeader, 0)
+        bookingPromptView = bookingPrompt
         root.addView(bookingPrompt, FrameLayout.LayoutParams(dp(190), dp(64), Gravity.BOTTOM or Gravity.START).apply {
             setMargins(dp(14), 0, 0, dp(140))
         })
@@ -2421,6 +2427,33 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun showPassengerRidePanel() {
+        val scroll = cancelRideButton.parent?.parent as? android.widget.ScrollView
+        scroll?.visibility = View.VISIBLE
+        bookingPromptView?.visibility = View.GONE
+        cancelRideButton.post { scroll?.post { scroll.fullScroll(View.FOCUS_DOWN) } }
+    }
+
+    private fun loadPassengerDriverInfo(driverId: String) {
+        if (driverId.isBlank()) return
+        driverInfoNameLabel?.text = "Sürücü bilgisi yükleniyor..."
+        driverInfoMetaLabel?.text = "Araç ve plaka bilgisi alınıyor"
+        FirebaseFirestore.getInstance().collection("drivers").document(driverId).get()
+            .addOnSuccessListener { profile ->
+                if (currentRideId == null) return@addOnSuccessListener
+                driverInfoNameLabel?.text = profile.getString("displayName")
+                    ?.takeIf { it.isNotBlank() } ?: "MERSİGO sürücüsü"
+                val plate = profile.getString("plateNumber") ?: profile.getString("plate")
+                    ?: "Plaka bilgisi paylaşılmadı"
+                val vehicle = profile.getString("vehicleModel") ?: profile.getString("vehicle") ?: ""
+                driverInfoMetaLabel?.text = listOf(vehicle, plate).filter { it.isNotBlank() }.joinToString(" • ")
+            }
+            .addOnFailureListener {
+                driverInfoNameLabel?.text = "MERSİGO sürücüsü"
+                driverInfoMetaLabel?.text = "Sürücü kartı aktif"
+            }
+    }
+
     private fun attachPassengerRideListener(rideId: String) {
         val rideRef = FirebaseFirestore.getInstance().collection("rideRequests").document(rideId)
         rideListener?.remove()
@@ -2446,6 +2479,7 @@ class MainActivity : Activity() {
                 when (rideStatus) {
                     "pending" -> {
                         driverInfoCard.visibility = View.GONE
+                        showPassengerRidePanel()
                         rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                         cancelRideButton.visibility = View.VISIBLE
                         // Ücretsiz Spark planı: bekleyen çağrı yolcu cihazında iki dakika sonra iptal edilir.
@@ -2478,6 +2512,8 @@ class MainActivity : Activity() {
                     }
                     "accepted" -> {
                         driverInfoCard.visibility = View.VISIBLE
+                        showPassengerRidePanel()
+                        loadPassengerDriverInfo(snapshot.getString("driverId").orEmpty())
                         rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                         cancelRideButton.visibility = View.VISIBLE
                         cancelRideButton.post {
@@ -2487,6 +2523,8 @@ class MainActivity : Activity() {
                     }
                     "arrived" -> {
                         driverInfoCard.visibility = View.VISIBLE
+                        showPassengerRidePanel()
+                        loadPassengerDriverInfo(snapshot.getString("driverId").orEmpty())
                         if (lastDriverArrivalNotifiedId != snapshot.id) {
                             lastDriverArrivalNotifiedId = snapshot.id
                             showDriverArrivedNotification(snapshot.id)
@@ -2500,6 +2538,8 @@ class MainActivity : Activity() {
                     }
                     "inProgress" -> {
                         driverInfoCard.visibility = View.VISIBLE
+                        showPassengerRidePanel()
+                        loadPassengerDriverInfo(snapshot.getString("driverId").orEmpty())
                         rideStatusLabel.text = "Yolculuğun başladı."
                         cancelRideButton.visibility = View.VISIBLE
                         cancelRideButton.post {
@@ -2534,8 +2574,16 @@ class MainActivity : Activity() {
                                 lastDriverCancellationNotifiedId = snapshot.id
                                 showDriverCancellationNotification(snapshot.id, true)
                             }
-                            rideStatusLabel.text = "Sürücü bu çağrıyı kabul edemedi. Yakındaki başka bir taksi aranıyor..."
+                            driverInfoCard.visibility = View.GONE
+                            showPassengerRidePanel()
+                            rideStatusLabel.text = "Sürücü çağrıyı kabul edemedi. Yakındaki başka bir taksi aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
+                        } else if (cancelledBy == "driver") {
+                            if (lastDriverCancellationNotifiedId != snapshot.id) {
+                                lastDriverCancellationNotifiedId = snapshot.id
+                                showDriverCancellationNotification(snapshot.id, false)
+                            }
+                            clearCancelledRideUi("Sürücü yolculuğu iptal etti. Yeni taksi çağırabilirsin.")
                         } else {
                             clearCancelledRideUi("Yolculuk iptal edildi. Yeni çağrı oluşturabilirsin.")
                         }
@@ -2798,6 +2846,9 @@ class MainActivity : Activity() {
         startPublicDriverMapListener()
         cancelRideButton.visibility = View.GONE
         cancelRideButton.isEnabled = true
+        val panel = cancelRideButton.parent?.parent as? android.widget.ScrollView
+        panel?.visibility = View.GONE
+        bookingPromptView?.visibility = View.VISIBLE
         rideListener?.remove()
         rideListener = null
 
