@@ -2263,11 +2263,9 @@ class MainActivity : Activity() {
             override fun onLocationChanged(location: Location) {
                 val now = System.currentTimeMillis()
                 if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
-                if (location.hasAccuracy() && location.accuracy > 100f) return
-                if (location.time > 0L && now - location.time > 30_000L) return
-                // Reject network-provider fixes while GPS is available; mixed providers cause marker jitter.
-                if (location.provider == LocationManager.NETWORK_PROVIDER &&
-                    locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) return
+                // Keep a usable coarse/network fix visible while satellite GPS warms up.
+                // Very inaccurate fixes may still center the map, but are not used for arrival checks.
+                if (location.time > 0L && now - location.time > 60_000L) return
                 val previousFix = lastDriverLocation
                 if (previousFix != null) {
                     val elapsed = (location.time - previousFix.time).coerceAtLeast(1L)
@@ -2359,20 +2357,27 @@ class MainActivity : Activity() {
         locationListener = listener
         var gpsUpdatesStarted = false
         var networkUpdatesStarted = false
-        // Use one provider at a time: GPS is primary, network is fallback only when GPS is disabled.
+        // Register both providers: network gives an early coarse fix while satellite GPS warms up.
+        try {
+            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 3f, listener)
+                networkUpdatesStarted = true
+            }
+        } catch (_: SecurityException) {
+            // Permission may have changed while the screen was open.
+        } catch (_: Exception) {
+            // Continue and try satellite GPS independently.
+        }
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
                 manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener)
                 gpsUpdatesStarted = true
-            } else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener)
-                networkUpdatesStarted = true
             }
         } catch (_: SecurityException) {
-            // Konum izni sonradan kaldırılmış olabilir; kurtarma döngüsü yeniden dener.
+            // Fine permission may not be granted; network location can still work.
         } catch (_: Exception) {
-            // Sağlayıcı geçici olarak kullanılamıyorsa kurtarma döngüsü yeniden dener.
+            // Network provider remains active if available.
         }
         if (!gpsUpdatesStarted && !networkUpdatesStarted) {
             locationListener = null
@@ -2380,19 +2385,19 @@ class MainActivity : Activity() {
             return
         }
         try {
-            val gpsEnabled = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-            val last = if (gpsEnabled) {
-                try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
-            } else {
-                try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
-            }?.takeIf {
-                val age = (System.currentTimeMillis() - it.time).coerceAtLeast(0L)
-                age <= 15_000L && (!it.hasAccuracy() || it.accuracy <= 75f)
-            }
+            val gpsLast = try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
+            val networkLast = try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
+            val last = listOfNotNull(gpsLast, networkLast)
+                .filter { (System.currentTimeMillis() - it.time).coerceAtLeast(0L) <= 120_000L }
+                .maxByOrNull { it.time }
             if (last != null) {
-                lastDriverLocation = last
+                lastDriverLocation = Location(last)
                 publishPublicDriverLocation(last)
-                mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                runOnUiThread {
+                    mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                    mapView?.invalidate()
+                    firebaseStatus.text = "Konum alındı. GPS hassasiyeti iyileştiriliyor..."
+                }
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, last)
                     checkPickupArrivalProximity(rideId, last)
