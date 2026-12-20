@@ -2248,7 +2248,7 @@ class MainActivity : Activity() {
     }
 
     private fun createBlueDirectionArrow(): Bitmap {
-        val size = (60 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
+        val size = (51 * resources.displayMetrics.density).toInt().coerceAtLeast(51)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = size / 48f
