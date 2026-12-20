@@ -133,7 +133,19 @@ class MainActivity : Activity() {
             val smoothedAzimuth = (previous + delta * 0.22f + 360f) % 360f
             driverCompassAzimuth = smoothedAzimuth
             liveCompassView?.setAzimuth(smoothedAzimuth)
-            mapView?.postInvalidate()
+            // Yolculuk sırasında araç çok yavaşken/dururken telefonun yönünü takip et.
+            // Hareket halinde kamera yönünü GPS bearing yönetir; böylece pusula-GPS çatışmaz.
+            val currentSpeed = lastDriverLocation?.speed ?: 0f
+            if (rideFocusModeActive && currentSpeed < 1.2f) {
+                mapView?.post {
+                    if (rideFocusModeActive && (lastDriverLocation?.speed ?: 0f) < 1.2f) {
+                        mapView?.setMapOrientation(-smoothedAzimuth)
+                        mapView?.invalidate()
+                    }
+                }
+            } else {
+                mapView?.postInvalidate()
+            }
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
