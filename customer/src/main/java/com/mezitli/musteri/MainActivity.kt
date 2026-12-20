@@ -294,38 +294,18 @@ class MainActivity : Activity() {
         }
         applyMapTheme()
         locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(this), mapView)
-        // Yolcunun mevcut GPS konumunu haritada belirgin mavi konum noktası olarak göster.
-        val blueLocationIcon = Bitmap.createBitmap(dp(36), dp(36), Bitmap.Config.ARGB_8888)
+        // Yolcu GPS konumu: kırmızı pin/ok yerine küçük, sade mavi nokta.
+        val blueLocationIcon = Bitmap.createBitmap(dp(24), dp(24), Bitmap.Config.ARGB_8888)
         Canvas(blueLocationIcon).apply {
             val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             iconPaint.color = Color.WHITE
-            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(15).toFloat(), iconPaint)
+            drawCircle(dp(12).toFloat(), dp(12).toFloat(), dp(11).toFloat(), iconPaint)
             iconPaint.color = Color.rgb(25, 125, 225)
-            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(12).toFloat(), iconPaint)
-            iconPaint.color = Color.WHITE
-            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(4).toFloat(), iconPaint)
+            drawCircle(dp(12).toFloat(), dp(12).toFloat(), dp(8).toFloat(), iconPaint)
         }
         locationOverlay.setPersonIcon(blueLocationIcon)
-        // GPS yönü bilindiğinde MyLocationNewOverlay varsayılan kırmızı yön okunu kullanır.
-        // Aynı konumda mavi navigasyon oku göstererek kırmızı simgeyi tamamen değiştir.
-        val blueNavigationIcon = Bitmap.createBitmap(dp(36), dp(36), Bitmap.Config.ARGB_8888)
-        Canvas(blueNavigationIcon).apply {
-            val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-            iconPaint.color = Color.WHITE
-            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(17).toFloat(), iconPaint)
-            iconPaint.color = Color.rgb(25, 125, 225)
-            drawCircle(dp(18).toFloat(), dp(18).toFloat(), dp(14).toFloat(), iconPaint)
-            iconPaint.color = Color.WHITE
-            val navigationArrow = Path().apply {
-                moveTo(dp(18).toFloat(), dp(5).toFloat())
-                lineTo(dp(25).toFloat(), dp(26).toFloat())
-                lineTo(dp(18).toFloat(), dp(22).toFloat())
-                lineTo(dp(11).toFloat(), dp(26).toFloat())
-                close()
-            }
-            drawPath(navigationArrow, iconPaint)
-        }
-        locationOverlay.setDirectionArrow(blueLocationIcon, blueNavigationIcon)
+        // Yön bilgisi geldiğinde de aynı mavi nokta korunur; ok/pin gösterilmez.
+        locationOverlay.setDirectionArrow(blueLocationIcon, blueLocationIcon)
         // Yolcu haritasında üstte sabit mavi yön oku gösterme; yön işaretleri yalnızca güzergâh çizgisinde kalır.
         mapView.overlays.add(object : Overlay() {
             private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
