@@ -2408,7 +2408,52 @@ class MainActivity : Activity() {
                 onlineToggleTimeoutRunnable = null
                 onlineToggleInProgress = false
                 playOnlineStatusTone(next)
-                firebaseStatus.text = if (next) "Çevrimiçisin. Yeni çağrılar bekleniyor." else "Çevrimdışısın."
+                if (next) {
+                    // Durum belgesi dinleyicisi yazma onayı sırasında eski snapshot'ı
+                    // atlarsa çağrı dinleyicisi hiç kurulmayabilir. Başarılı çevrimiçi
+                    // yazımından sonra sunucudaki oturum zamanını okuyup dinleyiciyi
+                    // burada kesin olarak başlat.
+                    pendingRidesListener?.remove()
+                    pendingRidesListener = null
+                    pendingRideListeningStartedAtMillis = null
+                    pendingRideIds.clear()
+                    hasLoadedPendingRideSnapshot = false
+                    alertedRideIds.clear()
+                    FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                        .get(com.google.firebase.firestore.Source.SERVER)
+                        .addOnSuccessListener { profile ->
+                            if (requestId != onlineToggleRequestId || !driverOnline) return@addOnSuccessListener
+                            if (profile.getString("approvalStatus") != "approved" ||
+                                profile.getBoolean("isOnline") != true) {
+                                firebaseStatus.text = "Sürücü hesabı çevrimiçi olarak doğrulanamadı."
+                                return@addOnSuccessListener
+                            }
+                            driverOnlineSinceMillis = profile.getTimestamp("onlineSince")
+                                ?.toDate()?.time ?: System.currentTimeMillis()
+                            listenForPendingRides()
+                            if (hasLocationPermission()) startDriverLocationUpdates()
+                            firebaseStatus.text = "Çevrimiçisin. Yeni müşteri çağrıları bekleniyor."
+                        }
+                        .addOnFailureListener {
+                            if (requestId != onlineToggleRequestId || !driverOnline) return@addOnFailureListener
+                            // Sunucu okuması geçici olarak başarısız olsa da çağrı
+                            // dinleyicisini kur; Firestore'un oturum zamanı yazımı tamamlandı.
+                            if (driverOnlineSinceMillis == null) driverOnlineSinceMillis = System.currentTimeMillis()
+                            listenForPendingRides()
+                            firebaseStatus.text = "Çevrimiçisin. Çağrı bağlantısı yeniden deneniyor."
+                        }
+                } else {
+                    pendingRidesListener?.remove()
+                    pendingRidesListener = null
+                    pendingRideListeningStartedAtMillis = null
+                    pendingRideIds.clear()
+                    hasLoadedPendingRideSnapshot = false
+                    alertedRideIds.clear()
+                    ridesContainer.removeAllViews()
+                    stopIncomingRideRingtone()
+                    driverOnlineSinceMillis = null
+                    firebaseStatus.text = "Çevrimdışısın."
+                }
             }
             .addOnFailureListener { error ->
                 if (requestId != onlineToggleRequestId) return@addOnFailureListener
