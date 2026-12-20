@@ -396,7 +396,7 @@ class MainActivity : Activity() {
         // OSMF native-app identification: send our own stable application User-Agent.
         // Do not add a fabricated Referer or manually spoof X-Requested-With.
         Configuration.getInstance().apply {
-            userAgentValue = "MERSIGO-Driver/2.11.2 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)"
+            userAgentValue = "MERSIGO-Driver/2.11.3 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)"
             additionalHttpRequestProperties.remove("X-Requested-With")
         }
         mapView = OsmMapView(this).apply {
@@ -5005,7 +5005,8 @@ class MainActivity : Activity() {
         val secenekler = arrayOf(
             "Dil seçimi",
             if (nightMapMode) "Açık harita görünümüne geç" else "Koyu harita görünümüne geç",
-            "İzin ve bildirim durumu"
+            "İzin ve bildirim durumu",
+            "Harita bağlantısını kontrol et"
         )
         AlertDialog.Builder(this)
             .setTitle("Ayarlar")
@@ -5025,12 +5026,61 @@ class MainActivity : Activity() {
                         .setMessage("Rehber erişimi: $rehber\nBildirimler: $bildirim\n\nVarsayılan Telefon uygulamanız değiştirilmeyecek.")
                         .setPositiveButton("KAPAT", null)
                         .show()
+                    3 -> haritaBaglantisiniKontrolEt()
                 }
             }
             .setNegativeButton("KAPAT", null)
             .show()
     }
 
+    // OSM sunucusunun uygulama kimliğiyle verdiği HTTP yanıtını kullanıcı isteğiyle tek sefer ölçer.
+    // Önbelleği atlamaz, sahte başlık veya Referer eklemez.
+    private fun haritaBaglantisiniKontrolEt() {
+        Thread {
+            var connection: HttpURLConnection? = null
+            val resultText = try {
+                val zoom = 17
+                val latitude = 36.745
+                val longitude = 34.535
+                val scale = Math.pow(2.0, zoom.toDouble())
+                val x = kotlin.math.floor((longitude + 180.0) / 360.0 * scale).toInt()
+                val latRad = Math.toRadians(latitude)
+                val y = kotlin.math.floor((1.0 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2.0 * scale).toInt()
+                val url = URL("https://tile.openstreetmap.org/$zoom/$x/$y.png")
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "MERSIGO-Driver/2.11.3 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)")
+                }
+                val code = connection.responseCode
+                val blocked = connection.getHeaderField("x-blocked") ?: "yok"
+                val contentType = connection.contentType ?: "bilinmiyor"
+                val server = connection.getHeaderField("Server") ?: "belirtilmemiş"
+                val stream = if (code >= 400) connection.errorStream else connection.inputStream
+                val body = stream?.use { input ->
+                    val bytes = ByteArray(512)
+                    val count = input.read(bytes).coerceAtLeast(0)
+                    String(bytes, 0, count, Charsets.UTF_8)
+                }.orEmpty()
+                "HTTP: $code\nX-Blocked: $blocked\nİçerik: $contentType\nSunucu: $server" +
+                    if (contentType.contains("text", true) && body.isNotBlank()) "\nYanıt: " + body.take(240) else ""
+            } catch (error: Exception) {
+                "Bağlantı testi başarısız: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "ayrıntı yok"}"
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Harita sunucusu sonucu")
+                        .setMessage(resultText)
+                        .setPositiveButton("KAPAT", null)
+                        .show()
+                }
+            }
+        }.start()
+    }
     // Menü içi pencerelerde ortak MERSİGO premium görünümü.
     // Başlık kimliği kaynaklardan güvenli biçimde bulunur; desteklenmeyen Android ID'lerine bağlanmaz.
     private fun stylePremiumDialog(dialog: android.app.AlertDialog) {
