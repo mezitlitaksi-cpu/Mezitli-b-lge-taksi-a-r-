@@ -74,29 +74,19 @@ jobs:
           test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
-          # Secret metnini yazdırmadan Base64 biçimini ve beklenen dosyayla eşleşmesini doğrula.
           python3 - <<'PY'
-          import os, re, base64, hashlib, sys
+          import os, base64, hashlib, sys
           raw = os.environ['SURUCU_KEYSTORE_BASE64']
           allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
           compact = ''.join(c for c in raw if c in allowed)
-          print('Sürücü Base64 karakter sayısı:', len(compact))
-          remainder = len(compact) % 4
-          if remainder == 1:
+          if len(compact) % 4 == 1:
               print('HATA: Base64 karakter sayısı düzeltilebilir bir uzunlukta değil.')
               sys.exit(1)
-          if remainder:
-              compact += '=' * (4 - remainder)
-              print('Eksik Base64 dolgusu tamamlandı.')
+          compact += '=' * ((4 - len(compact) % 4) % 4)
           try:
               decoded = base64.b64decode(compact, validate=True)
           except Exception as exc:
-              allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
-              invalid = sorted(set(c for c in compact if c not in allowed))
-              count = sum(c not in allowed for c in compact)
               print('Sürücü Base64 biçimi geçersiz:', type(exc).__name__)
-              print('Geçersiz karakter sayısı:', count)
-              print('Geçersiz karakter kodları:', ','.join(str(ord(c)) for c in invalid) or 'yok')
               sys.exit(1)
           digest = hashlib.sha256(decoded).hexdigest()
           print('Çözülen keystore boyutu:', len(decoded), 'bayt')
@@ -150,4 +140,4 @@ jobs:
           path: dist/*.apk
           retention-days: 30
           if-no-files-found: error
-# MERSIGO V14 map-drag anchoring build validation
+# GPS çift sağlayıcı düzeltmesi sonrası derleme tetiklemesi
