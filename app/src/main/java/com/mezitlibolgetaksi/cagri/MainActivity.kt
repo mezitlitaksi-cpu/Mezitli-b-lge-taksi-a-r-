@@ -197,6 +197,7 @@ class MainActivity : Activity() {
     private var driverOnlineSinceMillis: Long? = null
     private val onlineToggleTimeoutHandler = Handler(Looper.getMainLooper())
     private var onlineToggleTimeoutRunnable: Runnable? = null
+    private var onlineToggleInProgress = false
     private var activeRideId: String? = null
     // IncomingRideActivity yolculuğu kabul ettikten sonra MainActivity'ye aktarır.
     private var pendingAcceptedRideId: String? = null
@@ -2329,8 +2330,18 @@ class MainActivity : Activity() {
     }
 
     private fun toggleDriverOnline() {
-        val uid = driverUid ?: return
-        if (!driverOnline && !hasLocationPermission()) {
+        val uid = driverUid
+        if (uid.isNullOrBlank()) {
+            firebaseStatus.text = "Sürücü hesabı yükleniyor. Birkaç saniye sonra tekrar deneyin."
+            return
+        }
+        if (onlineToggleInProgress) {
+            firebaseStatus.text = "Durum değişikliği tamamlanıyor..."
+            return
+        }
+        val previous = driverOnline
+        val next = !previous
+        if (next && !hasLocationPermission()) {
             ensureLocationPermission()
             firebaseStatus.text = "Çevrimiçi olmak için konum izni gerekiyor."
             return
@@ -2339,16 +2350,24 @@ class MainActivity : Activity() {
             firebaseStatus.text = "İnternet bağlantısı yok. Durum değiştirilmedi."
             return
         }
-        val next = !driverOnline
-        onlineButton.isEnabled = false
-        firebaseStatus.text = if (next) "Çevrimiçi bağlantısı kuruluyor..." else "Çevrimdışı yapılıyor..."
+
+        // UI durumunu anında güncelle; Firestore yanıtı beklenirken düğmeyi kilitleme.
+        onlineToggleInProgress = true
+        driverOnline = next
+        driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
+        onlineButton.isEnabled = true
+        onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+        onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
+        firebaseStatus.text = if (next) "Çevrimiçi yapılıyor..." else "Çevrimdışı yapılıyor..."
+
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
-            onlineButton.isEnabled = true
-            firebaseStatus.text = "Durum güncellemesi gecikti. Bağlantıyı kontrol edip tekrar deneyebilirsin."
+            // İstek devam ederken ikinci yazmanın yarışa girmesini önle; düğme görsel olarak açık kalır.
+            firebaseStatus.text = "Sunucu yanıtı bekleniyor. Bağlantı yavaş olabilir..."
         }
         onlineToggleTimeoutRunnable = timeout
-        onlineToggleTimeoutHandler.postDelayed(timeout, 12_000L)
+        onlineToggleTimeoutHandler.postDelayed(timeout, 8_000L)
+
         val statusUpdate = if (next) mapOf<String, Any>(
             "isOnline" to true,
             "onlineSince" to FieldValue.serverTimestamp()
@@ -2361,12 +2380,9 @@ class MainActivity : Activity() {
             .addOnSuccessListener {
                 onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
                 onlineToggleTimeoutRunnable = null
-                driverOnline = next
-                driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
+                onlineToggleInProgress = false
                 playOnlineStatusTone(next)
-                onlineButton.isEnabled = true
-                onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
-                onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
+                firebaseStatus.text = if (next) "Çevrimiçisin. Yeni çağrılar bekleniyor." else "Çevrimdışısın."
                 startFloatingBubbleService()
                 if (next) {
                     publishDriverPresenceOnline()
@@ -2380,10 +2396,14 @@ class MainActivity : Activity() {
             .addOnFailureListener { error ->
                 onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
                 onlineToggleTimeoutRunnable = null
+                onlineToggleInProgress = false
+                // Sunucu reddederse önceki doğrulanmış duruma geri dön.
+                driverOnline = previous
+                driverOnlineSinceMillis = if (previous) driverOnlineSinceMillis else null
                 onlineButton.isEnabled = true
-                onlineButton.contentDescription = if (driverOnline) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
-                onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
-                firebaseStatus.text = "Durum değiştirilemedi: ${error.localizedMessage}"
+                onlineButton.contentDescription = if (previous) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+                onlineButton.background = onlineStatusBackground(if (previous) yesil else kirmizi)
+                firebaseStatus.text = "Durum kaydedilemedi. Önceki duruma dönüldü: ${error.localizedMessage ?: "Bağlantıyı kontrol edin"}"
             }
     }
 
