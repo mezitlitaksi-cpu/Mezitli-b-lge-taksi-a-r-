@@ -876,9 +876,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(13, 27, 46))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(52, 91, 139))
+                setColor(Color.rgb(255, 255, 255))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(229, 235, 242))
             }
             visibility = View.GONE
         }
@@ -3378,9 +3378,9 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(13), dp(11), dp(13), dp(12))
                         background = GradientDrawable().apply {
-                            setColor(Color.rgb(13, 29, 48))
+                            setColor(Color.WHITE)
                             cornerRadius = dp(18).toFloat()
-                            setStroke(dp(1), Color.rgb(218, 166, 45))
+                            setStroke(dp(1), Color.rgb(230, 235, 242))
                         }
                         elevation = dp(4).toFloat()
                     }
@@ -3389,14 +3389,14 @@ class MainActivity : Activity() {
                         textSize = 11f
                         letterSpacing = .12f
                         typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(Color.rgb(255, 198, 65))
+                        setTextColor(Color.rgb(125, 139, 156))
                         gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(MATCH, dp(22)))
                     acceptCard.addView(TextView(this).apply {
                         text = "Yeni yolculuk talebi"
                         textSize = 12f
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        setTextColor(Color.rgb(225, 232, 240))
+                        setTextColor(Color.rgb(39, 52, 69))
                         gravity = Gravity.CENTER
                         setPadding(0, 0, 0, dp(2))
                     }, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -3404,22 +3404,21 @@ class MainActivity : Activity() {
 
                     // Kabul düğmesi kaydırma alanından ayrı, parlak ve doğrudan dokunulabilir.
                     val acceptButton = TextView(this).apply {
-                        text = "✦  KABUL ET  ✦"
+                        text = "Yolculuğu kabul et"
                         gravity = Gravity.CENTER
-                        textSize = 17f
-                        letterSpacing = .08f
-                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(Color.rgb(10, 35, 28))
+                        textSize = 16f
+                        letterSpacing = 0f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(Color.rgb(31, 43, 58))
                         setPadding(dp(12), 0, dp(12), 0)
                         background = GradientDrawable(
                             GradientDrawable.Orientation.LEFT_RIGHT,
                             intArrayOf(Color.rgb(255, 218, 76), Color.rgb(255, 178, 35), Color.rgb(255, 218, 76))
                         ).apply {
-                            cornerRadius = dp(17).toFloat()
-                            setStroke(dp(2), Color.rgb(255, 239, 160))
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(1), Color.rgb(239, 207, 124))
                         }
-                        elevation = dp(12).toFloat()
-                        setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.rgb(255, 190, 45))
+                        elevation = dp(2).toFloat()
                         isClickable = true
                         isFocusable = true
                         contentDescription = "Yolculuğu kabul et"
@@ -3434,12 +3433,7 @@ class MainActivity : Activity() {
                         }
                     }
                     ridesContainer.addView(acceptButton, genislik(MATCH, dp(58), dp(9)))
-                    android.animation.ObjectAnimator.ofFloat(acceptButton, View.ALPHA, 1f, 0.78f, 1f).apply {
-                        duration = 900L
-                        repeatCount = android.animation.ValueAnimator.INFINITE
-                        repeatMode = android.animation.ValueAnimator.REVERSE
-                        start()
-                    }
+                    
 
                     val reject = Button(this).apply {
                         text = "ÇAĞRIYI REDDET"
@@ -4088,21 +4082,21 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(11), dp(9), dp(11), dp(10))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(23, 42, 65))
-                    cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), Color.rgb(42, 66, 96))
+                    setColor(Color.rgb(247, 249, 252))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.rgb(232, 237, 243))
                 }
                 addView(TextView(this@MainActivity).apply {
                     text = label
                     textSize = 9f
                     letterSpacing = 0.06f
-                    setTextColor(Color.rgb(157, 181, 211))
+                    setTextColor(Color.rgb(119, 133, 151))
                     typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = value
                     textSize = 13f
-                    setTextColor(valueColor)
+                    setTextColor(if (valueColor == Color.WHITE) Color.rgb(35, 48, 65) else valueColor)
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     maxLines = 3
                     setPadding(0, dp(4), 0, 0)
