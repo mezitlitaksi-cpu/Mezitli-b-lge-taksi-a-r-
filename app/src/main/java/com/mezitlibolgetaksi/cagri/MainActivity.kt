@@ -77,8 +77,9 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import org.json.JSONArray
 import org.json.JSONObject
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
+import org.osmdroid.views.MapView as OsmMapView
+import org.osmdroid.views.overlay.Marker as OsmMarker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Polyline
@@ -92,7 +93,8 @@ class MainActivity : Activity() {
     private lateinit var durum: TextView
     private lateinit var musteriAra: Button
     private lateinit var mesajGonder: Button
-    private var mapView: MapView? = null
+    private var mapView: OsmMapView? = null
+    private var lastUserMapInteractionAtMillis = 0L
     private data class RoadSafetyPoint(val latitude: Double, val longitude: Double, val camera: Boolean)
     private val roadSafetyPoints = mutableListOf<RoadSafetyPoint>()
     private val roadSafetyHandler = Handler(Looper.getMainLooper())
@@ -215,13 +217,13 @@ class MainActivity : Activity() {
     private val alertedRideIds = mutableSetOf<String>()
     private val pendingRideIds = mutableSetOf<String>()
     private var hasLoadedPendingRideSnapshot = false
-    private val customerMarkers = mutableMapOf<String, Marker>()
-    private var activeDestinationMarker: Marker? = null
-    private var activeStop1Marker: Marker? = null
-    private var activeStop2Marker: Marker? = null
+    private val customerMarkers = mutableMapOf<String, OsmMarker>()
+    private var activeDestinationMarker: OsmMarker? = null
+    private var activeStop1Marker: OsmMarker? = null
+    private var activeStop2Marker: OsmMarker? = null
     private var activeRouteLine: Polyline? = null
     private var activeRouteLineHalo: Polyline? = null
-    private val activeRouteArrowMarkers = mutableListOf<Marker>()
+    private val activeRouteArrowMarkers = mutableListOf<OsmMarker>()
     private val activeAlternativeRouteLines = mutableListOf<Polyline>()
     private var navigationTts: TextToSpeech? = null
     private var googleMapsButton: ImageView? = null
@@ -232,7 +234,7 @@ class MainActivity : Activity() {
     private var navigationGuidanceActive = false
     private val navigationInstructions = mutableListOf<NavigationInstruction>()
     private var activeRouteRequestId = 0
-    private var activeRoutePoints: List<GeoPoint> = emptyList()
+    private var activeRoutePoints: List<OsmGeoPoint> = emptyList()
     private var activeNavigationTargetLat: Double? = null
     private var activeNavigationTargetLon: Double? = null
     private var lastOffRouteCheckAtMillis = 0L
@@ -391,11 +393,18 @@ class MainActivity : Activity() {
         } else {
             nightMapMode = mapThemePrefs.getBoolean("night", true)
         }
-        mapView = MapView(this).apply {
+        mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             controller.setZoom(17.5)
-            controller.setCenter(GeoPoint(36.745, 34.535))
+            controller.setCenter(OsmGeoPoint(36.745, 34.535))
+        }
+        mapView?.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_DOWN ||
+                event.action == android.view.MotionEvent.ACTION_MOVE) {
+                lastUserMapInteractionAtMillis = System.currentTimeMillis()
+            }
+            false
         }
         applyMapTheme()
         val driverLocationArrow = createBlueDirectionArrow()
@@ -404,7 +413,7 @@ class MainActivity : Activity() {
         // kapali tutulur; boylece ikinci/kirmizi konum simgesi cizilmez.
         mapView?.overlays?.add(0, object : Overlay() {
             private val shade = Paint().apply { color = Color.argb(92, 5, 13, 27) }
-            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+            override fun draw(canvas: Canvas, map: OsmMapView, shadow: Boolean) {
                 if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
             }
         })
@@ -420,11 +429,11 @@ class MainActivity : Activity() {
                 textAlign = Paint.Align.CENTER
             }
             private val safetyPoint = Point()
-            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+            override fun draw(canvas: Canvas, map: OsmMapView, shadow: Boolean) {
                 if (shadow || map.zoomLevelDouble < 14.0) return
                 val snapshot = synchronized(roadSafetyPoints) { roadSafetyPoints.toList() }
                 snapshot.forEach { item ->
-                    map.projection.toPixels(GeoPoint(item.latitude, item.longitude), safetyPoint)
+                    map.projection.toPixels(OsmGeoPoint(item.latitude, item.longitude), safetyPoint)
                     if (safetyPoint.x < -30 || safetyPoint.y < -30 ||
                         safetyPoint.x > map.width + 30 || safetyPoint.y > map.height + 30) return@forEach
                     val cx = safetyPoint.x.toFloat()
@@ -434,22 +443,22 @@ class MainActivity : Activity() {
                         canvas.drawCircle(cx, cy, dp(11).toFloat(), safetyPaint)
                         safetyPaint.color = Color.WHITE
                         safetyPaint.style = Paint.Style.STROKE
-                        safetyPaint.strokeWidth = dp(1.8).toFloat()
+                        safetyPaint.strokeWidth = (1.8f * density)
                         canvas.drawRoundRect(cx-dp(6), cy-dp(4), cx+dp(5), cy+dp(4), dp(2).toFloat(), dp(2).toFloat(), safetyPaint)
                         canvas.drawCircle(cx+dp(5), cy-dp(3), dp(2).toFloat(), safetyPaint)
                         safetyPaint.style = Paint.Style.FILL
-                        canvas.drawCircle(cx, cy, dp(1.8).toFloat(), safetyPaint)
+                        canvas.drawCircle(cx, cy, (1.8f * density), safetyPaint)
                     } else {
                         safetyPaint.color = Color.WHITE
                         canvas.drawRoundRect(cx-dp(5), cy-dp(12), cx+dp(5), cy+dp(12), dp(3).toFloat(), dp(3).toFloat(), safetyPaint)
                         safetyPaint.color = Color.rgb(40, 45, 54)
                         canvas.drawRoundRect(cx-dp(4), cy-dp(11), cx+dp(4), cy+dp(11), dp(2).toFloat(), dp(2).toFloat(), safetyPaint)
                         safetyPaint.color = Color.RED
-                        canvas.drawCircle(cx, cy-dp(6), dp(2.4).toFloat(), safetyPaint)
+                        canvas.drawCircle(cx, cy-dp(6), (2.4f * density), safetyPaint)
                         safetyPaint.color = Color.YELLOW
-                        canvas.drawCircle(cx, cy, dp(2.4).toFloat(), safetyPaint)
+                        canvas.drawCircle(cx, cy, (2.4f * density), safetyPaint)
                         safetyPaint.color = Color.GREEN
-                        canvas.drawCircle(cx, cy+dp(6), dp(2.4).toFloat(), safetyPaint)
+                        canvas.drawCircle(cx, cy+dp(6), (2.4f * density), safetyPaint)
                     }
                 }
             }
@@ -458,11 +467,11 @@ class MainActivity : Activity() {
             private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             private val screenPoint = Point()
 
-            override fun draw(canvas: Canvas, map: MapView, shadow: Boolean) {
+            override fun draw(canvas: Canvas, map: OsmMapView, shadow: Boolean) {
                 if (shadow) return
                 val arrow = driverLocationArrowBitmap ?: return
                 val location = lastDriverLocation ?: return
-                val geoPoint = GeoPoint(location.latitude, location.longitude)
+                val geoPoint = OsmGeoPoint(location.latitude, location.longitude)
                 map.projection.toPixels(geoPoint, screenPoint)
                 val left = screenPoint.x - arrow.width / 2f
                 val top = screenPoint.y - arrow.height / 2f
@@ -514,7 +523,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    val currentZoom = mapView?.nativeMap?.cameraPosition?.zoom ?: 16.5
+                    val currentZoom = mapView?.zoomLevelDouble ?: 16.5
                     val targetZoom = (currentZoom + if (zoomIn) 1.0 else -1.0).coerceIn(2.0, 20.0)
                     mapView?.controller?.setZoom(targetZoom)
                     mapView?.invalidate()
@@ -1059,7 +1068,7 @@ class MainActivity : Activity() {
                             val parts = saved[which].split(",")
                             val lat = parts.getOrNull(0)?.toDoubleOrNull()
                             val lon = parts.getOrNull(1)?.toDoubleOrNull()
-                            if (lat != null && lon != null) mapView?.controller?.animateTo(GeoPoint(lat, lon))
+                            if (lat != null && lon != null) mapView?.controller?.animateTo(OsmGeoPoint(lat, lon))
                         }
                     }
                     builder.setPositiveButton("HARİTA MERKEZİNİ KAYDET") { _, _ ->
@@ -2346,8 +2355,8 @@ class MainActivity : Activity() {
             val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             if (last != null) {
-                mapView?.clearUserGesture()
-                mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                lastUserMapInteractionAtMillis = 0L
+                mapView?.controller?.animateTo(OsmGeoPoint(last.latitude, last.longitude))
                 mapView?.controller?.setZoom(17.5)
             } else {
                 firebaseStatus.text = "Konum aranıyor. GPS ve konum hizmetlerini açın."
@@ -2490,7 +2499,7 @@ class MainActivity : Activity() {
                     val previousCameraFix = lastDriverCameraLocation
                     val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
                     val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
-                    val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
+                    val userRecentlyMovedMap = System.currentTimeMillis() - lastUserMapInteractionAtMillis < 8_000L
                     val shouldMoveCamera = cameraFixIsUsable && (navigating || !userRecentlyMovedMap) && (
                         previousCameraFix == null ||
                         distanceFromCamera >= (if (navigating) 1f else 12f) ||
@@ -2590,7 +2599,7 @@ class MainActivity : Activity() {
                 lastDriverLocation = Location(last)
                 publishPublicDriverLocation(last)
                 runOnUiThread {
-                    mapView?.controller?.animateTo(GeoPoint(last.latitude, last.longitude))
+                    mapView?.controller?.animateTo(OsmGeoPoint(last.latitude, last.longitude))
                     mapView?.invalidate()
                     firebaseStatus.text = "Konum alındı. GPS hassasiyeti iyileştiriliyor..."
                 }
@@ -3041,13 +3050,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun clearRouteDirectionArrows(markers: MutableList<Marker>) {
+    private fun clearRouteDirectionArrows(markers: MutableList<OsmMarker>) {
         markers.forEach { mapView?.overlays?.remove(it) }
         markers.clear()
     }
 
     // Tek yön oku: sabit güzergâh boyunca çoğaltılmaz; GPS konumuyla birlikte ilerler.
-    private fun addRouteDirectionArrows(points: List<GeoPoint>, markers: MutableList<Marker>) {
+    private fun addRouteDirectionArrows(points: List<OsmGeoPoint>, markers: MutableList<OsmMarker>) {
         clearRouteDirectionArrows(markers)
         val location = lastDriverLocation ?: return
         updateSingleRouteDirectionArrow(location)
@@ -3091,7 +3100,7 @@ class MainActivity : Activity() {
                 lastDriverLocation = Location(frame)
                 renderedDriverBearing = frame.bearing
                 if (rideFocusModeActive) map.setMapOrientation(-frame.bearing)
-                map.controller.setCenter(GeoPoint(frame.latitude, frame.longitude))
+                map.controller.setCenter(OsmGeoPoint(frame.latitude, frame.longitude))
                 val frameTime = System.currentTimeMillis()
                 if (rideFocusModeActive && activeRoutePoints.size >= 2 &&
                     frameTime - lastRouteProgressRenderAtMillis >= 70L) {
@@ -3153,8 +3162,8 @@ class MainActivity : Activity() {
         if (nearestSegment < 0 || nearestDistance > 65f) return
         lastSnappedRouteIndex = maxOf(lastSnappedRouteIndex, nearestSegment)
         val startIndex = lastSnappedRouteIndex.coerceAtMost(points.lastIndex - 1)
-        val remaining = ArrayList<GeoPoint>(points.size - startIndex)
-        remaining.add(GeoPoint(projectedLat, projectedLon))
+        val remaining = ArrayList<OsmGeoPoint>(points.size - startIndex)
+        remaining.add(OsmGeoPoint(projectedLat, projectedLon))
         remaining.addAll(points.drop(startIndex + 1))
         if (remaining.size >= 2) {
             activeRouteLine?.setPoints(remaining)
@@ -3302,15 +3311,15 @@ class MainActivity : Activity() {
                 val route = routes.getJSONObject(0)
                 val coordinates = route.getJSONObject("geometry").getJSONArray("coordinates")
                 // OSRM alternatiflerini ana rotadan ayrı tut; yalnız alternatif yollar sarı çizilir.
-                val alternativeRoutePoints = mutableListOf<List<GeoPoint>>()
+                val alternativeRoutePoints = mutableListOf<List<OsmGeoPoint>>()
                 for (routeIndex in 1 until routes.length()) {
                     val alternativeCoordinates = routes.getJSONObject(routeIndex)
                         .optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
-                    val alternativePoints = ArrayList<GeoPoint>(alternativeCoordinates.length())
+                    val alternativePoints = ArrayList<OsmGeoPoint>(alternativeCoordinates.length())
                     for (pointIndex in 0 until alternativeCoordinates.length()) {
                         val pair = alternativeCoordinates.optJSONArray(pointIndex) ?: continue
                         if (pair.length() >= 2) {
-                            alternativePoints.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                            alternativePoints.add(OsmGeoPoint(pair.getDouble(1), pair.getDouble(0)))
                         }
                     }
                     if (alternativePoints.size >= 2) alternativeRoutePoints.add(alternativePoints)
@@ -3342,10 +3351,10 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val points = ArrayList<GeoPoint>(coordinates.length())
+                val points = ArrayList<OsmGeoPoint>(coordinates.length())
                 for (i in 0 until coordinates.length()) {
                     val pair = coordinates.getJSONArray(i)
-                    points.add(GeoPoint(pair.getDouble(1), pair.getDouble(0)))
+                    points.add(OsmGeoPoint(pair.getDouble(1), pair.getDouble(0)))
                 }
                 runOnUiThread {
                     if (requestId != activeRouteRequestId) return@runOnUiThread
@@ -3389,7 +3398,7 @@ class MainActivity : Activity() {
                             mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
                         } else {
                             mapView?.post {
-                                mapView?.controller?.animateTo(GeoPoint(startLat, startLon))
+                                mapView?.controller?.animateTo(OsmGeoPoint(startLat, startLon))
                                 mapView?.controller?.setZoom(18.5)
                             }
                         }
@@ -3497,11 +3506,11 @@ class MainActivity : Activity() {
                     val pickupLat = (lat as? Number)?.toDouble()
                     val pickupLon = (lon as? Number)?.toDouble()
                     if (pickupLat != null && pickupLon != null) {
-                        val marker = Marker(mapView!!).apply {
-                            position = GeoPoint(pickupLat, pickupLon)
+                        val marker = OsmMarker(mapView!!).apply {
+                            position = OsmGeoPoint(pickupLat, pickupLon)
                             title = "Yeni müşteri çağrısı"
                             snippet = "Varış: $destination"
-                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                             icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
                         }
                         customerMarkers[ride.id] = marker
@@ -3724,7 +3733,7 @@ class MainActivity : Activity() {
         activeRideId = null
         setRideFocusMode(false)
         firebaseStatus.text = "Yolculuk iptal edildi. Eski yolculuk bilgileri temizlendi."
-        lastDriverLocation?.let { mapView?.controller?.animateTo(GeoPoint(it.latitude, it.longitude)) }
+        lastDriverLocation?.let { mapView?.controller?.animateTo(OsmGeoPoint(it.latitude, it.longitude)) }
         mapView?.invalidate()
     }
 
@@ -3852,7 +3861,6 @@ class MainActivity : Activity() {
 
     private fun setRideFocusMode(enabled: Boolean) {
         rideFocusModeActive = enabled
-        mapView?.setRotateGesturesEnabled(enabled)
         if (!enabled) mapView?.setMapOrientation(0f)
         val normalVisibility = if (enabled) View.GONE else View.VISIBLE
         // Yolculukta çevrimiçi düğmesi gizlenir; başlık ve menü erişilebilir kalır.
@@ -3923,7 +3931,7 @@ class MainActivity : Activity() {
                     distanceResults[0] <= 1800f -> 14.5
                     else -> 13.5
                 }
-                val center = GeoPoint(
+                val center = OsmGeoPoint(
                     (driverFix.latitude + pickupLat) / 2.0,
                     (driverFix.longitude + pickupLon) / 2.0
                 )
@@ -3943,7 +3951,7 @@ class MainActivity : Activity() {
             // Yolculuk başladığında kamerayı rotanın ortasına değil sürücünün gerçek başlangıç konumuna al.
             val startFix = lastDriverLocation ?: lastDriverCameraLocation
             if (startFix != null && startFix.latitude in -90.0..90.0 && startFix.longitude in -180.0..180.0) {
-                val startPoint = GeoPoint(startFix.latitude, startFix.longitude)
+                val startPoint = OsmGeoPoint(startFix.latitude, startFix.longitude)
                 lastDriverCameraLocation = Location(startFix)
                 lastDriverCameraMoveAtMillis = System.currentTimeMillis()
                 mapView?.post {
@@ -4110,7 +4118,7 @@ class MainActivity : Activity() {
                         val routeStartLon = routeStart?.longitude?.takeIf { it in -180.0..180.0 } ?: driverLon ?: lon
                         // Yolculuk başlarken kamerayı güzergâhın ortasına değil, başlangıç/alış
                         // noktasındaki güncel sürücü konumuna kilitle; sonraki GPS noktaları takip eder.
-                        val rideStartPoint = GeoPoint(routeStartLat, routeStartLon)
+                        val rideStartPoint = OsmGeoPoint(routeStartLat, routeStartLon)
                         lastDriverCameraLocation = Location("ride-start").apply {
                             latitude = routeStartLat
                             longitude = routeStartLon
@@ -4126,18 +4134,18 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val pickupMarker = customerMarkers[rideRef.id] ?: Marker(mapView!!).apply {
+            val pickupMarker = customerMarkers[rideRef.id] ?: OsmMarker(mapView!!).apply {
                 title = "Yolcunun alış konumu"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                 icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(0, 157, 145)))
             }.also { customerMarkers[rideRef.id] = it; mapView?.overlays?.add(it) }
-            pickupMarker.position = GeoPoint(lat, lon)
+            pickupMarker.position = OsmGeoPoint(lat, lon)
             if (stop1Lat != null && stop1Lon != null) {
-                val marker1 = activeStop1Marker ?: Marker(mapView!!).apply {
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                val marker1 = activeStop1Marker ?: OsmMarker(mapView!!).apply {
+                    setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
                 }.also { activeStop1Marker = it; mapView?.overlays?.add(it) }
-                marker1.position = GeoPoint(stop1Lat, stop1Lon)
+                marker1.position = OsmGeoPoint(stop1Lat, stop1Lon)
                 marker1.title = "1. Durak"
                 marker1.snippet = snapshot.getString("stop1") ?: "1. durak adresi"
             } else {
@@ -4145,11 +4153,11 @@ class MainActivity : Activity() {
                 activeStop1Marker = null
             }
             if (stop2Lat != null && stop2Lon != null) {
-                val marker2 = activeStop2Marker ?: Marker(mapView!!).apply {
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                val marker2 = activeStop2Marker ?: OsmMarker(mapView!!).apply {
+                    setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(resources, createMapPin(Color.rgb(135, 95, 190)))
                 }.also { activeStop2Marker = it; mapView?.overlays?.add(it) }
-                marker2.position = GeoPoint(stop2Lat, stop2Lon)
+                marker2.position = OsmGeoPoint(stop2Lat, stop2Lon)
                 marker2.title = "2. Durak"
                 marker2.snippet = snapshot.getString("stop2") ?: "2. durak adresi"
             } else {
@@ -4157,10 +4165,10 @@ class MainActivity : Activity() {
                 activeStop2Marker = null
             }
             if (destinationLat != null && destinationLon != null) {
-                val target = GeoPoint(destinationLat, destinationLon)
-                val destinationPin = activeDestinationMarker ?: Marker(mapView!!).apply {
+                val target = OsmGeoPoint(destinationLat, destinationLon)
+                val destinationPin = activeDestinationMarker ?: OsmMarker(mapView!!).apply {
                     title = "Yeni varış noktası"
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                     icon = android.graphics.drawable.BitmapDrawable(
                         resources, createMapPin(Color.rgb(235, 137, 65))
                     )
