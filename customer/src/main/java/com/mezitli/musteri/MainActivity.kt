@@ -820,7 +820,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.rgb(244, 247, 250), 16)
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.rgb(231, 236, 242)) }
             visibility = View.GONE
         }
         val driverPhoto = ImageView(this).apply {
@@ -838,12 +838,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
-        driverDetails.addView(label("SÜRÜCÜNÜZ", 9f, gold, true))
-        driverInfoNameLabel = label("Sürücü bilgisi yükleniyor...", 16f, Color.rgb(29, 43, 61), true).apply {
+        driverDetails.addView(label("SÜRÜCÜNÜZ", 10f, Color.rgb(126, 139, 155), true))
+        driverInfoNameLabel = label("Sürücü bilgisi yükleniyor...", 17f, Color.rgb(28, 39, 54), true).apply {
             setPadding(0, dp(3), 0, dp(3))
         }
         driverDetails.addView(driverInfoNameLabel)
-        driverInfoMetaLabel = label("Araç ve plaka bilgisi bekleniyor", 11f, muted, true)
+        driverInfoMetaLabel = label("Araç ve plaka bilgisi bekleniyor", 12f, Color.rgb(105, 119, 137), false)
         driverDetails.addView(driverInfoMetaLabel)
         driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
         dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
@@ -854,7 +854,7 @@ class MainActivity : Activity() {
             textSize = 11f
             isAllCaps = false
             setTextColor(Color.rgb(29, 43, 61))
-            background = rounded(Color.rgb(195, 64, 68), 12)
+            background = GradientDrawable().apply { setColor(Color.rgb(255, 246, 246)); cornerRadius = dp(13).toFloat(); setStroke(dp(1), Color.rgb(246, 218, 219)) }
             visibility = View.GONE
             setOnClickListener { confirmCustomerCancellation() }
         }
