@@ -5045,7 +5045,7 @@ class MainActivity : Activity() {
                 val scale = Math.pow(2.0, zoom.toDouble())
                 val x = kotlin.math.floor((longitude + 180.0) / 360.0 * scale).toInt()
                 val latRad = Math.toRadians(latitude)
-                val y = kotlin.math.floor((1.0 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2.0 * scale).toInt()
+                val y = kotlin.math.floor((1.0 - kotlin.math.ln(kotlin.math.tan(Math.PI / 4.0 + latRad / 2.0)) / Math.PI) / 2.0 * scale).toInt()
                 val url = URL("https://tile.openstreetmap.org/$zoom/$x/$y.png")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
