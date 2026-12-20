@@ -3120,7 +3120,7 @@ class MainActivity : Activity() {
                     val targetDriver = ride.getString("targetDriverId")
                     if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
                     val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 15 * 60 * 1000L
+                    createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 2 * 60 * 1000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
