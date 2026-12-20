@@ -164,6 +164,17 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["status", "expiredAt"]))
         || (signedIn()
+          && driverApproved(request.auth.uid)
+          && resource.data.status == "pending"
+          && resource.data.targetDriverId == request.auth.uid
+          && request.resource.data.driverId == request.auth.uid
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.cancelledBy == "driver"
+          && request.resource.data.cancelledAt == request.time
+          && request.resource.data.rejectedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["driverId", "status", "cancelledBy", "cancelledAt", "rejectedAt"]))
+        || (signedIn()
           && resource.data.driverId == request.auth.uid
           && (
             resource.data.status in ["accepted", "arrived", "inProgress"]
