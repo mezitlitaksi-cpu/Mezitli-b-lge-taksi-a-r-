@@ -29,7 +29,9 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
     for (const driverDoc of driversSnapshot.docs) {
       if (driverDoc.id !== targetDriverId) continue;
       const driver = driverDoc.data();
-      if (driver.approvalStatus !== "approved") continue;
+      const onlineSince = driver.onlineSince?.toMillis?.();
+      const createdAt = ride.createdAt?.toMillis?.();
+      if (driver.approvalStatus !== "approved" || !onlineSince || !createdAt || createdAt < onlineSince) continue;
       const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
       for (let i = 0; i < tokens.length; i += 500) {
         const batch = tokens.slice(i, i + 500);
@@ -323,7 +325,10 @@ exports.notifyDriverOnRideReassignment = onDocumentUpdated(
     const driverSnap = await driverRef.get();
     if (!driverSnap.exists) return;
     const driver = driverSnap.data() || {};
-    if (driver.approvalStatus !== "approved" || driver.isOnline !== true) return;
+    const onlineSince = driver.onlineSince?.toMillis?.();
+    const createdAt = after.createdAt?.toMillis?.();
+    if (driver.approvalStatus !== "approved" || driver.isOnline !== true ||
+        !onlineSince || !createdAt || createdAt < onlineSince) return;
     const tokens = Array.isArray(driver.fcmTokens)
       ? [...new Set(driver.fcmTokens.filter((token) => typeof token === "string" && token.trim()))]
       : [];
@@ -377,7 +382,10 @@ exports.markDriverOfflineAfterDisconnect = onValueDeleted(
     if (currentPresence.exists()) return;
 
     const db = getFirestore();
-    await db.collection("drivers").doc(uid).update({ isOnline: false });
+    await db.collection("drivers").doc(uid).update({
+      isOnline: false,
+      onlineSince: FieldValue.delete()
+    });
     await db.collection("publicDriverLocations").doc(uid).delete();
   }
 );
