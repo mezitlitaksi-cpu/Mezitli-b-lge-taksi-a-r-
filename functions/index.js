@@ -141,7 +141,12 @@ exports.notifyDriversOnCustomerRideCancellation = onDocumentUpdated(
       after.status === "cancelled" &&
       after.cancelledBy === "customer";
     const expired = before.status !== "expired" && after.status === "expired";
-    if (!customerCancelled && !expired) return;
+    const driverRejectedPendingRide =
+      before.status === "pending" &&
+      after.status === "cancelled" &&
+      after.cancelledBy === "driver" &&
+      after.rejectedAt != null;
+    if (!customerCancelled && !expired && !driverRejectedPendingRide) return;
 
     const rideId = String(event.params.rideId);
     const driversSnapshot = await getFirestore().collection("drivers")
