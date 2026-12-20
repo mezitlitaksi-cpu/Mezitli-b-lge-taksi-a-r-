@@ -388,17 +388,16 @@ class MainActivity : Activity() {
             layoutDirection = if (currentLanguage == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         val mapThemePrefs = getSharedPreferences("map_theme", MODE_PRIVATE)
-        if (!mapThemePrefs.getBoolean("mersigo_dark_map_v1", false)) {
-            nightMapMode = true
-            mapThemePrefs.edit().putBoolean("night", true).putBoolean("mersigo_dark_map_v1", true).apply()
-        } else {
-            nightMapMode = mapThemePrefs.getBoolean("night", true)
-        }
-        // OSMF requires every native app request to carry a stable, identifiable app User-Agent.
-        // Include the project contact URL and an app-id header; native apps must NOT send Referer.
+        // Keep the road map in its clear, readable day style. The previous full-screen
+        // dark overlay reduced contrast and made streets/labels difficult to distinguish.
+        nightMapMode = false
+        mapThemePrefs.edit().putBoolean("night", false).putBoolean("mersigo_dark_map_v1", true).apply()
+
+        // OSMF native-app identification: send our own stable application User-Agent.
+        // Do not add a fabricated Referer or manually spoof X-Requested-With.
         Configuration.getInstance().apply {
-            setUserAgentValue("MERSIGO-Driver/2.11.1 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)")
-            additionalHttpRequestProperties["X-Requested-With"] = "com.mezitlibolgetaksi.surucu.yeni"
+            userAgentValue = "MERSIGO-Driver/2.11.2 (+https://github.com/mezitlitaksi-cpu/Mezitli-b-lge-taksi-a-r-)"
+            additionalHttpRequestProperties.remove("X-Requested-With")
         }
         mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
@@ -418,12 +417,7 @@ class MainActivity : Activity() {
         driverLocationArrowBitmap = driverLocationArrow
         // GPS konumu LocationManager ile izlenir. Haritanin yerlesik konum katmani
         // kapali tutulur; boylece ikinci/kirmizi konum simgesi cizilmez.
-        mapView?.overlays?.add(0, object : Overlay() {
-            private val shade = Paint().apply { color = Color.argb(92, 5, 13, 27) }
-            override fun draw(canvas: Canvas, map: OsmMapView, shadow: Boolean) {
-                if (!shadow && nightMapMode) canvas.drawRect(0f, 0f, map.width.toFloat(), map.height.toFloat(), shade)
-            }
-        })
+        // No full-screen tint: preserve the original tile colours and road-label contrast.
         // Sürücü oku gerçek GPS koordinatına çizilir; harita elle kaydırılsa da
         // ok haritanın ortasında yapay biçimde kalmaz. Harita kuzey-yukarıdır,
         // bu nedenle okun ucu daima ekranın üstünü (kuzeyi) gösterir.
