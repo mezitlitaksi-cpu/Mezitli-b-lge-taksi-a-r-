@@ -114,6 +114,8 @@ class MainActivity : Activity() {
     private var locationListener: LocationListener? = null
     private val driverGpsRecoveryHandler = Handler(Looper.getMainLooper())
     private var driverGpsRecoveryRunnable: Runnable? = null
+    private var driverGpsWatchdogRunnable: Runnable? = null
+    private var lastDriverLocationReceivedAtMillis = 0L
     private lateinit var firebaseStatus: TextView
     private lateinit var onlineButton: Button
     private var adminBadge: TextView? = null
@@ -2262,6 +2264,7 @@ class MainActivity : Activity() {
             }
             override fun onLocationChanged(location: Location) {
                 val now = System.currentTimeMillis()
+                lastDriverLocationReceivedAtMillis = now
                 if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
                 // Keep a usable coarse/network fix visible while satellite GPS warms up.
                 // Very inaccurate fixes may still center the map, but are not used for arrival checks.
@@ -2384,6 +2387,7 @@ class MainActivity : Activity() {
             scheduleDriverGpsRecovery(10_000L)
             return
         }
+        scheduleDriverGpsWatchdog()
         try {
             val gpsLast = try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
             val networkLast = try { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null }
@@ -2452,6 +2456,9 @@ class MainActivity : Activity() {
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid).delete()
     }
     private fun stopDriverLocationUpdates() {
+        driverGpsWatchdogRunnable?.let { driverGpsRecoveryHandler.removeCallbacks(it) }
+        driverGpsWatchdogRunnable = null
+        lastDriverLocationReceivedAtMillis = 0L
         driverGpsRecoveryRunnable?.let { driverGpsRecoveryHandler.removeCallbacks(it) }
         driverGpsRecoveryRunnable = null
         val listener = locationListener
@@ -2459,6 +2466,36 @@ class MainActivity : Activity() {
             try { locationManager?.removeUpdates(listener) } catch (_: Exception) { }
         }
         locationListener = null
+    }
+
+    // GPS sağlayıcısı açık görünse bile Android bazen konum callback'lerini sessizce durdurabilir.
+    // Çevrimiçi sürücüde 45 saniye yeni konum gelmezse sağlayıcıları güvenli biçimde yeniden bağla.
+    private fun scheduleDriverGpsWatchdog() {
+        driverGpsWatchdogRunnable?.let { driverGpsRecoveryHandler.removeCallbacks(it) }
+        val watchdog = object : Runnable {
+            override fun run() {
+                if (!driverOnline || !hasLocationPermission()) {
+                    driverGpsWatchdogRunnable = null
+                    return
+                }
+                val lastFixAt = lastDriverLocationReceivedAtMillis
+                val stale = lastFixAt == 0L || System.currentTimeMillis() - lastFixAt > 45_000L
+                if (stale) {
+                    runOnUiThread {
+                        if (::firebaseStatus.isInitialized) {
+                            firebaseStatus.text = "GPS bağlantısı yenileniyor. Konum hizmetini ve cihazın konum iznini kontrol edin."
+                        }
+                    }
+                    stopDriverLocationUpdates()
+                    startDriverLocationUpdates()
+                    return
+                }
+                driverGpsWatchdogRunnable = this
+                driverGpsRecoveryHandler.postDelayed(this, 20_000L)
+            }
+        }
+        driverGpsWatchdogRunnable = watchdog
+        driverGpsRecoveryHandler.postDelayed(watchdog, 20_000L)
     }
 
     private fun scheduleDriverGpsRecovery(delayMillis: Long = 10_000L) {
