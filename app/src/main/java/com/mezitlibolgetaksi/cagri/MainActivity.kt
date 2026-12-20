@@ -3606,33 +3606,33 @@ class MainActivity : Activity() {
     ) {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(dp(14), dp(9), dp(14), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(22, 39, 58))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(54, 79, 103))
+                setColor(Color.WHITE)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(224, 231, 239))
             }
-            elevation = dp(3).toFloat()
+            elevation = dp(4).toFloat()
         }
         panel.addView(TextView(this).apply {
-            text = "$label   ·   SAĞA KAYDIR"
+            text = "$label   ›   SAĞA KAYDIR"
             gravity = Gravity.CENTER
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            letterSpacing = 0.055f
-            setPadding(0, dp(5), 0, dp(5))
+            textSize = 13f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(36, 52, 70))
+            letterSpacing = 0.035f
+            setPadding(0, dp(3), 0, dp(7))
         }, LinearLayout.LayoutParams(MATCH, dp(27)))
         val slider = android.widget.SeekBar(this).apply {
             max = 100
             progress = 0
-            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb(Color.rgb(69, 160, 205)))
+            thumb = android.graphics.drawable.BitmapDrawable(resources, createArrivalSliderThumb(color))
             thumbOffset = dp(28)
             minHeight = dp(58)
             splitTrack = false
             progressDrawable = GradientDrawable().apply {
-                setColor(Color.rgb(48, 91, 119))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.argb(42, Color.red(color), Color.green(color), Color.blue(color)))
+                cornerRadius = dp(14).toFloat()
             }
             setPadding(dp(28), 0, dp(28), 0)
             contentDescription = "$label işlemini tamamlamak için sağa kaydır"
@@ -4342,19 +4342,19 @@ class MainActivity : Activity() {
             }
         }
         activeRideContainer.addView(Button(this).apply {
-            text = "YOLCULUĞU İPTAL ET"
+            text = "✕   YOLCULUĞU İPTAL ET"
             isAllCaps = false
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             includeFontPadding = false
             gravity = Gravity.CENTER
-            letterSpacing = 0.045f
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            setTextColor(Color.WHITE)
+            letterSpacing = 0.025f
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            setTextColor(Color.rgb(190, 65, 76))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(48, 39, 49))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(116, 77, 86))
+                setColor(Color.rgb(255, 241, 242))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(250, 211, 215))
             }
             elevation = dp(2).toFloat()
             setOnClickListener { confirmDriverCancellation(rideRef) }
