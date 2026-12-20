@@ -214,9 +214,28 @@ exports.dispatchNextDriverOnRideUnassigned = onDocumentUpdated(
     );
     const previousTarget = String(after.targetDriverId || before.targetDriverId || "");
     if (previousTarget) attempted.add(previousTarget);
-    if (attempted.size >= 6) return;
 
     const db = getFirestore();
+    const finishWithoutDriver = async () => {
+      await db.runTransaction(async (transaction) => {
+        const latest = await transaction.get(rideRef);
+        if (!latest.exists) return;
+        const current = latest.data() || {};
+        const stillEligible =
+          current.status === "expired" ||
+          (current.status === "cancelled" && current.cancelledBy === "driver" && current.rejectedAt != null);
+        if (!stillEligible || String(current.targetDriverId || "") !== previousTarget) return;
+        transaction.update(rideRef, {
+          status: "noDriversAvailable",
+          attemptedDriverIds: [...attempted],
+          dispatchFinishedAt: FieldValue.serverTimestamp()
+        });
+      });
+    };
+    if (attempted.size >= 6) {
+      await finishWithoutDriver();
+      return;
+    }
     const drivers = await db.collection("drivers")
       .where("approvalStatus", "==", "approved")
       .get();
@@ -249,7 +268,10 @@ exports.dispatchNextDriverOnRideUnassigned = onDocumentUpdated(
     }
     candidates.sort((a, b) => a.distance - b.distance);
     const next = candidates[0];
-    if (!next) return;
+    if (!next) {
+      await finishWithoutDriver();
+      return;
+    }
 
     let assigned = false;
     await db.runTransaction(async (transaction) => {
