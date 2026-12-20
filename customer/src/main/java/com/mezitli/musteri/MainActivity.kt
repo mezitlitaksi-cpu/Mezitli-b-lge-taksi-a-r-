@@ -19,6 +19,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -119,6 +120,7 @@ class MainActivity : Activity() {
     private lateinit var driverInfoCard: LinearLayout
     private var driverInfoNameLabel: TextView? = null
     private var driverInfoMetaLabel: TextView? = null
+    private var driverPhotoView: ImageView? = null
     private var bookingPromptView: View? = null
     private var pickupLocation: Location? = null
     private var rideListener: ListenerRegistration? = null
@@ -822,14 +824,15 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         val driverPhoto = ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_menu_directions)
+            setImageResource(android.R.drawable.ic_menu_camera)
             scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
             background = rounded(Color.rgb(255, 255, 255), 12)
             clipToOutline = true
-            contentDescription = "MERSİGO sürücü simgesi"
+            contentDescription = "Sürücü fotoğrafı"
         }
+        driverPhotoView = driverPhoto
         driverInfoCard.addView(driverPhoto, LinearLayout.LayoutParams(dp(66), dp(66)))
         val driverDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -867,8 +870,9 @@ class MainActivity : Activity() {
         // Alış ve varış kartlarının altındaki açılır-kapanır tutma paneli kaldırıldı.
         // İki adres kartı ve taksi çağır düğmesi sabit görünür.
         dockScroll.visibility = View.GONE
-        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(430), Gravity.BOTTOM).apply {
-            setMargins(0, 0, 0, dp(12))
+        // Yolculuk panelini daha kısa tut: sürücü kartı ve iptal düğmesi ekranda yukarıda kalır.
+        root.addView(dockScroll, FrameLayout.LayoutParams(-1, dp(340), Gravity.BOTTOM).apply {
+            setMargins(0, 0, 0, dp(20))
         })
 
         val bookingPrompt = LinearLayout(this).apply {
@@ -2431,22 +2435,58 @@ class MainActivity : Activity() {
         val scroll = cancelRideButton.parent?.parent as? android.widget.ScrollView
         scroll?.visibility = View.VISIBLE
         bookingPromptView?.visibility = View.GONE
-        cancelRideButton.post { scroll?.post { scroll.fullScroll(View.FOCUS_DOWN) } }
+        // İptal düğmesini panelin altına saklamak yerine sürücü kartının hemen altında tut.
+        cancelRideButton.post {
+            scroll?.post {
+                val targetY = (cancelRideButton.top - dp(88)).coerceAtLeast(0)
+                scroll.smoothScrollTo(0, targetY)
+            }
+        }
     }
 
     private fun loadPassengerDriverInfo(driverId: String) {
-        if (driverId.isBlank()) return
+        if (driverId.isBlank()) {
+            driverInfoNameLabel?.text = "Sürücü bilgisi bekleniyor"
+            driverInfoMetaLabel?.text = "Sürücü kaydı henüz bağlanmadı"
+            return
+        }
         driverInfoNameLabel?.text = "Sürücü bilgisi yükleniyor..."
         driverInfoMetaLabel?.text = "Araç ve plaka bilgisi alınıyor"
         FirebaseFirestore.getInstance().collection("drivers").document(driverId).get()
             .addOnSuccessListener { profile ->
                 if (currentRideId == null) return@addOnSuccessListener
-                driverInfoNameLabel?.text = profile.getString("displayName")
-                    ?.takeIf { it.isNotBlank() } ?: "MERSİGO sürücüsü"
-                val plate = profile.getString("plateNumber") ?: profile.getString("plate")
+                driverInfoNameLabel?.text = listOf("displayName", "name", "fullName")
+                    .firstNotNullOfOrNull { key -> profile.getString(key)?.takeIf { it.isNotBlank() } }
+                    ?: "MERSİGO sürücüsü"
+                val plate = listOf("plateNumber", "plate", "vehiclePlate", "licensePlate")
+                    .firstNotNullOfOrNull { key -> profile.getString(key)?.takeIf { it.isNotBlank() } }
                     ?: "Plaka bilgisi paylaşılmadı"
-                val vehicle = profile.getString("vehicleModel") ?: profile.getString("vehicle") ?: ""
+                val vehicle = listOf("vehicleModel", "vehicle", "carModel")
+                    .firstNotNullOfOrNull { key -> profile.getString(key)?.takeIf { it.isNotBlank() } }.orEmpty()
                 driverInfoMetaLabel?.text = listOf(vehicle, plate).filter { it.isNotBlank() }.joinToString(" • ")
+                val photoUrl = listOf("photoUrl", "photoURL", "profileImageUrl", "avatarUrl", "imageUrl")
+                    .firstNotNullOfOrNull { key -> profile.getString(key)?.takeIf { it.startsWith("https://") } }
+                if (photoUrl != null) {
+                    val requestedRideId = currentRideId
+                    Thread {
+                        try {
+                            val connection = (URL(photoUrl).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 8000
+                                readTimeout = 8000
+                                instanceFollowRedirects = true
+                            }
+                            val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                            connection.disconnect()
+                            if (bitmap != null) runOnUiThread {
+                                if (currentRideId == requestedRideId) driverPhotoView?.setImageBitmap(bitmap)
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.w("PassengerDriverCard", "Driver photo could not be loaded", e)
+                        }
+                    }.start()
+                } else {
+                    driverPhotoView?.setImageResource(android.R.drawable.ic_menu_camera)
+                }
             }
             .addOnFailureListener {
                 driverInfoNameLabel?.text = "MERSİGO sürücüsü"
@@ -2513,7 +2553,7 @@ class MainActivity : Activity() {
                     "accepted" -> {
                         driverInfoCard.visibility = View.VISIBLE
                         showPassengerRidePanel()
-                        loadPassengerDriverInfo(snapshot.getString("driverId").orEmpty())
+                        loadPassengerDriverInfo((snapshot.getString("driverId") ?: snapshot.getString("acceptedDriverId") ?: snapshot.getString("assignedDriverId")).orEmpty())
                         rideStatusLabel.text = "Taksi kabul edildi. Sürücün yola çıkıyor."
                         cancelRideButton.visibility = View.VISIBLE
                         cancelRideButton.post {
