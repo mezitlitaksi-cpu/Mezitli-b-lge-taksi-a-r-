@@ -140,4 +140,4 @@ jobs:
           path: dist/*.apk
           retention-days: 30
           if-no-files-found: error
-# GPS çift sağlayıcı düzeltmesi sonrası derleme tetiklemesi
+# V19/V15 çevrimiçi durum kilidi ve canlı taksi konum eşitleme düzeltmeleri
