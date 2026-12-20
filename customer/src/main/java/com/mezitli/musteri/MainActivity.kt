@@ -130,6 +130,8 @@ class MainActivity : Activity() {
     private val driverMarkerExpiryHandler = Handler(Looper.getMainLooper())
     private var driverMarkerExpiryRunnable: Runnable? = null
     private var currentRideId: String? = null
+    private val pendingRideExpiryHandler = Handler(Looper.getMainLooper())
+    private var pendingRideExpiryRunnable: Runnable? = null
     private var currentRideStatus: String? = null
     private var customerName: String = ""
     private var customerPhone: String = ""
@@ -2402,6 +2404,28 @@ class MainActivity : Activity() {
                             driverInfoCard.visibility = View.GONE
                             rideStatusLabel.text = "Yakındaki sürücüler aranıyor..."
                             cancelRideButton.visibility = View.VISIBLE
+                            // Ücretsiz Spark planı: bekleyen çağrı yolcu cihazında iki dakika sonra iptal edilir.
+                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                            val createdAtMillis = snapshot.getTimestamp("createdAt")?.toDate()?.time
+                            if (createdAtMillis != null) {
+                                val delayMillis = (createdAtMillis + 120_000L - System.currentTimeMillis()).coerceAtLeast(0L)
+                                val expiringRideId = snapshot.id
+                                pendingRideExpiryRunnable = Runnable {
+                                    if (currentRideId != expiringRideId || currentRideStatus != "pending") return@Runnable
+                                    val expiringRef = FirebaseFirestore.getInstance().collection("rideRequests").document(expiringRideId)
+                                    expiringRef.get().addOnSuccessListener { latest ->
+                                        if (latest.exists() && latest.getString("status") == "pending" && currentRideId == expiringRideId) {
+                                            expiringRef.update(
+                                                mapOf(
+                                                    "status" to "cancelled",
+                                                    "cancelledAt" to FieldValue.serverTimestamp(),
+                                                    "cancelledBy" to "customer"
+                                                )
+                                            )
+                                        }
+                                    }
+                                }.also { pendingRideExpiryHandler.postDelayed(it, delayMillis) }
+                            }
                             cancelRideButton.post {
                                 (cancelRideButton.parent?.parent as? android.widget.ScrollView)
                                     ?.smoothScrollTo(0, cancelRideButton.bottom)
@@ -2439,6 +2463,8 @@ class MainActivity : Activity() {
                             }
                         }
                         "completed" -> {
+                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                            pendingRideExpiryRunnable = null
                             val completedRideId = snapshot.id
                             val driverId = snapshot.getString("driverId").orEmpty()
                             if (driverId.isNotBlank()) showRideRatingPrompt(completedRideId, driverId, "driver")
@@ -2448,6 +2474,8 @@ class MainActivity : Activity() {
                             clearCancelledRideUi("Çağrının süresi doldu. Yeni bir taksi çağırabilirsin.")
                         }
                         "cancelled" -> {
+                            pendingRideExpiryRunnable?.let { pendingRideExpiryHandler.removeCallbacks(it) }
+                            pendingRideExpiryRunnable = null
                             val cancelledBy = snapshot.getString("cancelledBy")
                             val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
                             if (cancelledBy == "driver" && lastDriverCancellationNotifiedId != snapshot.id) {
