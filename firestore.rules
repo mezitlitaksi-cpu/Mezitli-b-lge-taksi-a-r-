@@ -224,6 +224,15 @@ service cloud.firestore {
           && request.resource.data.routeUpdatedAt is timestamp)
         || (signedIn()
           && resource.data.customerId == request.auth.uid
+          && resource.data.status == "pending"
+          && resource.data.createdAt is timestamp
+          && resource.data.createdAt < request.time - duration.value(120, "s")
+          && request.resource.data.status == "expired"
+          && request.resource.data.expiredAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["status", "expiredAt"]))
+        || (signedIn()
+          && resource.data.customerId == request.auth.uid
           && resource.data.status in ["pending", "accepted", "arrived", "inProgress"]
           && request.resource.data.status == "cancelled"
           && request.resource.data.cancelledBy == "customer"
