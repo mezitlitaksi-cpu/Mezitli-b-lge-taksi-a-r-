@@ -93,7 +93,7 @@ class IncomingRideActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(28), dp(24), dp(28))
-            setBackgroundColor(Color.rgb(8, 18, 32))
+            setBackgroundColor(Color.rgb(246, 248, 251))
         }
         root.addView(label("MERSİGO", 15f, Color.rgb(255, 195, 65), true).apply {
             letterSpacing = .18f
@@ -159,23 +159,23 @@ class IncomingRideActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(22), dp(20), dp(20))
-            background = rounded(Color.rgb(17, 34, 55), 26, Color.rgb(76, 101, 130))
+            background = rounded(Color.WHITE, 22, Color.rgb(229, 235, 242))
             elevation = dp(14).toFloat()
         }
-        card.addView(label("MERSİGO  •  YENİ ÇAĞRI", 12f, Color.rgb(255, 198, 70), true).apply {
+        card.addView(label("MERSİGO  ·  YENİ ÇAĞRI", 11f, Color.rgb(119, 133, 151), true).apply {
             gravity = Gravity.CENTER
             letterSpacing = .12f
         })
-        card.addView(label("Yolculuk talebi", 25f, Color.WHITE, true).apply {
+        card.addView(label("Yeni yolculuk talebi", 24f, Color.rgb(28, 40, 56), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(6))
         })
-        card.addView(label(customer, 14f, Color.rgb(197, 213, 231)).apply {
+        card.addView(label(customer, 14f, Color.rgb(105, 119, 137)).apply {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(20))
         })
         addLocation(card, "ALIŞ NOKTASI", pickupAddress, Color.rgb(69, 205, 154))
-        val divider = View(this).apply { setBackgroundColor(Color.rgb(58, 78, 101)) }
+        val divider = View(this).apply { setBackgroundColor(Color.rgb(232, 237, 243)) }
         card.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(15); bottomMargin = dp(15)
         })
@@ -185,24 +185,24 @@ class IncomingRideActivity : Activity() {
             if (fare != null) add("%,d TL".format(Locale("tr", "TR"), fare))
         }.joinToString("  •  ")
         if (details.isNotBlank()) {
-            card.addView(label(details, 17f, Color.WHITE, true).apply {
+            card.addView(label(details, 17f, Color.rgb(28, 40, 56), true).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(20), 0, dp(4))
             })
         }
-        countdown = label("ÇAĞRI SÜRESİ  •  00:30", 12f, Color.rgb(255, 207, 95), true).apply {
+        countdown = label("ÇAĞRI SÜRESİ  ·  00:30", 12f, Color.rgb(105, 119, 137), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(18), 0, dp(15))
         }
         card.addView(countdown)
-        acceptButton = label("✓   YOLCULUĞU KABUL ET", 17f, Color.rgb(8, 34, 27), true).apply {
+        acceptButton = label("YOLCULUĞU KABUL ET", 16f, Color.rgb(31, 43, 58), true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(18), dp(12), dp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(255, 218, 91), Color.rgb(255, 176, 43))
+                intArrayOf(Color.rgb(255, 214, 112), Color.rgb(255, 194, 75))
             ).apply {
-                cornerRadius = dp(17).toFloat()
+                cornerRadius = dp(14).toFloat()
             }
             isClickable = true
             isFocusable = true
@@ -210,7 +210,7 @@ class IncomingRideActivity : Activity() {
         }
         card.addView(acceptButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(card, LinearLayout.LayoutParams(-1, -2))
-        root.addView(label("Çağrı süresi dolduğunda pencere kapanır.", 12f, Color.rgb(154, 174, 198)).apply {
+        root.addView(label("Çağrı süresi dolduğunda pencere kapanır.", 12f, Color.rgb(119, 133, 151)).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(18), 0, 0)
         })
@@ -219,7 +219,7 @@ class IncomingRideActivity : Activity() {
 
     private fun addLocation(parent: LinearLayout, heading: String, address: String, accent: Int) {
         parent.addView(label(heading, 10f, accent, true).apply { letterSpacing = .12f })
-        parent.addView(label(address, 16f, Color.WHITE, true).apply {
+        parent.addView(label(address, 16f, Color.rgb(35, 48, 65), true).apply {
             setPadding(0, dp(7), 0, 0)
             maxLines = 3
         })
