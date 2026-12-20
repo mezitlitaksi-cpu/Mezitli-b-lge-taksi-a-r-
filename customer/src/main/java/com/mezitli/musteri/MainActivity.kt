@@ -2444,6 +2444,9 @@ class MainActivity : Activity() {
                             if (driverId.isNotBlank()) showRideRatingPrompt(completedRideId, driverId, "driver")
                             clearCancelledRideUi("Yolculuk tamamlandı.")
                         }
+                        "expired" -> {
+                            clearCancelledRideUi("Çağrının süresi doldu. Yeni bir taksi çağırabilirsin.")
+                        }
                         "cancelled" -> {
                             val cancelledBy = snapshot.getString("cancelledBy")
                             val rejectedByDriver = snapshot.getTimestamp("rejectedAt") != null
