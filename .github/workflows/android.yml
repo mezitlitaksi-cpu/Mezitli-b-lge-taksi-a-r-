@@ -28,11 +28,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'versionCode = 17' app/build.gradle.kts
-          grep -q 'versionName = "2.11.1"' app/build.gradle.kts
+          grep -q 'versionCode = 18' app/build.gradle.kts
+          grep -q 'versionName = "2.11.2"' app/build.gradle.kts
           grep -q 'versionCode = 15' customer/build.gradle.kts
           grep -q 'versionName = "2.7.0"' customer/build.gradle.kts
-          echo "Sürücü sürümü: V17 / 2.11.1"
+          echo "Sürücü sürümü: V18 / 2.11.2"
           echo "Yolcu sürümü: V15 / 2.7.0"
 
       - name: Cloud Functions JavaScript sözdizimini doğrula
@@ -117,7 +117,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v17.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MERSIGO-Surucu-v18.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk dist/MERSIGO-Yolcu-v15.apk
           for APK in dist/*.apk; do
             echo "===== $APK ====="
@@ -128,9 +128,9 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             "$AAPT" dump badging "$APK" | head -n 8
           done
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v17.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v18.apk | grep -q "package: name='com.mezitlibolgetaksi.surucu.yeni'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v15.apk | grep -q "package: name='com.mersigo.yolcu'"
-          "$AAPT" dump badging dist/MERSIGO-Surucu-v17.apk | grep -q "versionCode='17'"
+          "$AAPT" dump badging dist/MERSIGO-Surucu-v18.apk | grep -q "versionCode='18'"
           "$AAPT" dump badging dist/MERSIGO-Yolcu-v15.apk | grep -q "versionCode='15'"
 
       - name: Güncel MERSİGO APK dosyalarını yükle
