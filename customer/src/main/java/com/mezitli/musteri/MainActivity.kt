@@ -819,13 +819,13 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         val driverPhoto = ImageView(this).apply {
-            setImageResource(R.drawable.driver_profile)
+            setImageResource(android.R.drawable.ic_menu_directions)
             scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
             setPadding(0, 0, 0, 0)
             background = rounded(Color.rgb(255, 255, 255), 12)
             clipToOutline = true
-            contentDescription = "Sürücü fotoğrafı"
+            contentDescription = "MERSİGO sürücü simgesi"
         }
         driverInfoCard.addView(driverPhoto, LinearLayout.LayoutParams(dp(66), dp(66)))
         val driverDetails = LinearLayout(this).apply {
@@ -833,10 +833,10 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, 0, 0)
         }
         driverDetails.addView(label("SÜRÜCÜNÜZ", 9f, gold, true))
-        driverDetails.addView(label("ÜMİT ERBUĞA", 16f, Color.rgb(29, 43, 61), true).apply {
+        driverDetails.addView(label("MERSİGO SÜRÜCÜ", 16f, Color.rgb(29, 43, 61), true).apply {
             setPadding(0, dp(3), 0, dp(3))
         })
-        driverDetails.addView(label("Plaka: 33 T 0592", 13f, muted, true))
+        driverDetails.addView(label("Yolculuk bilgileri güvenle korunur", 11f, muted, true))
         driverInfoCard.addView(driverDetails, LinearLayout.LayoutParams(0, -2, 1f))
         dock.addView(driverInfoCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(9)
@@ -974,7 +974,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                val menuItems = arrayOf("⌂   Anasayfa", "▣   Yolculuk", "♡   Favoriler", "₺   Ödeme", "●   Hesabım", "Harita görünümü", "Dil seçimi")
+                val menuItems = arrayOf("⌂   Anasayfa", "▣   Yolculuk", "♡   Favoriler", "₺   Ücret tarifesi", "●   Hesabım", "Harita görünümü", "Dil seçimi")
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("MERSİGO MENÜ")
                     .setItems(menuItems) { _, which ->
