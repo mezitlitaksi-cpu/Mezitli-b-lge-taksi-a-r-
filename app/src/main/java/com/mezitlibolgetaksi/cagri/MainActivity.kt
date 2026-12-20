@@ -89,14 +89,36 @@ class MainActivity : Activity() {
     private var driverCompassAzimuth = 0f
     private val compassSensorListener = object : SensorEventListener {
         private val rotationMatrix = FloatArray(9)
+        private val screenRotationMatrix = FloatArray(9)
         private val orientation = FloatArray(3)
         override fun onSensorChanged(event: SensorEvent) {
             if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
+
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-            SensorManager.getOrientation(rotationMatrix, orientation)
-            val azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() % 360f) + 360f) % 360f
-            driverCompassAzimuth = azimuth
-            liveCompassView?.setAzimuth(azimuth)
+
+            // Pusula yönünü ekranın üst kenarına göre hesapla. Telefon araç içinde
+            // yatay/egik monte edildiğinde pitch/roll değişimi heading'i bozmamalı.
+            @Suppress("DEPRECATION")
+            val displayRotation = windowManager.defaultDisplay.rotation
+            val (axisX, axisY) = when (displayRotation) {
+                android.view.Surface.ROTATION_90 ->
+                    Pair(SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X)
+                android.view.Surface.ROTATION_180 ->
+                    Pair(SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y)
+                android.view.Surface.ROTATION_270 ->
+                    Pair(SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X)
+                else -> Pair(SensorManager.AXIS_X, SensorManager.AXIS_Y)
+            }
+            SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, screenRotationMatrix)
+            SensorManager.getOrientation(screenRotationMatrix, orientation)
+
+            val rawAzimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() % 360f) + 360f) % 360f
+            // 0/360 derece geçişinde zıplamayan dairesel yumuşatma.
+            val previous = driverCompassAzimuth
+            val delta = ((rawAzimuth - previous + 540f) % 360f) - 180f
+            val smoothedAzimuth = (previous + delta * 0.22f + 360f) % 360f
+            driverCompassAzimuth = smoothedAzimuth
+            liveCompassView?.setAzimuth(smoothedAzimuth)
             mapView?.postInvalidate()
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
