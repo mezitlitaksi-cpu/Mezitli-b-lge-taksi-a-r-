@@ -2346,10 +2346,12 @@ class MainActivity : Activity() {
                     val userRecentlyMovedMap = mapView?.wasRecentlyTouched() == true
                     // Kullanıcı haritayı sürüklediyse GPS kamerası haritayı tekrar merkeze çekmez.
                     // Takip, yalnızca "Konumuma git" düğmesine basıldığında yeniden açılır.
-                    val shouldMoveCamera = cameraFixIsUsable && !userRecentlyMovedMap && (
+                    // Aktif sürüşte kamera her GPS yön/konum güncellemesini takip eder.
+                    // Böylece araç, yön oku ve güzergâh aynı hareket ekseninde kalır.
+                    val shouldMoveCamera = cameraFixIsUsable && (navigating || !userRecentlyMovedMap) && (
                         previousCameraFix == null ||
-                        distanceFromCamera >= (if (navigating) 3f else 12f) ||
-                        nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 1200L else 3000L
+                        distanceFromCamera >= (if (navigating) 2f else 12f) ||
+                        nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 900L else 3000L
                     )
                     // Navigasyonda harita, araç yönünün ters açısına döner; böylece rota,
                     // GPS oku ve ekranın üst yönü tek eksende sabit kalır.
