@@ -2340,6 +2340,7 @@ class MainActivity : Activity() {
             return
         }
         val previous = driverOnline
+        val previousSinceMillis = driverOnlineSinceMillis
         val next = !previous
         if (next && !hasLocationPermission()) {
             ensureLocationPermission()
@@ -2399,7 +2400,7 @@ class MainActivity : Activity() {
                 onlineToggleInProgress = false
                 // Sunucu reddederse önceki doğrulanmış duruma geri dön.
                 driverOnline = previous
-                driverOnlineSinceMillis = if (previous) driverOnlineSinceMillis else null
+                driverOnlineSinceMillis = previousSinceMillis
                 onlineButton.isEnabled = true
                 onlineButton.contentDescription = if (previous) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
                 onlineButton.background = onlineStatusBackground(if (previous) yesil else kirmizi)
