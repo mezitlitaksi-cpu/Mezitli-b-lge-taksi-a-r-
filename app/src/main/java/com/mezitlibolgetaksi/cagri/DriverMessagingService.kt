@@ -98,11 +98,21 @@ class DriverMessagingService : FirebaseMessagingService() {
             manager.cancel(rideId.hashCode())
             return
         }
+        val onlineSince = latestDriverTimestamp(driver, "onlineSince")
+        val createdAt = ride.getTimestamp("createdAt")
+        if (onlineSince == null || createdAt == null || createdAt.toDate().time < onlineSince) {
+            manager.cancel(rideId.hashCode())
+            return
+        }
 
         // Son kontrolde sürücünün çevrimiçi ve onaylı kalmış olması gerekir.
         val latestDriver = Tasks.await(driverRef.get(), 4, TimeUnit.SECONDS)
+        val latestOnlineSince = latestDriver.getTimestamp("onlineSince")
+        val latestRideCreatedAt = ride.getTimestamp("createdAt")
         if (latestDriver.getBoolean("isOnline") == true &&
-            latestDriver.getString("approvalStatus") == "approved") {
+            latestDriver.getString("approvalStatus") == "approved" &&
+            latestOnlineSince != null && latestRideCreatedAt != null &&
+            latestRideCreatedAt.toDate().time >= latestOnlineSince.toDate().time) {
             val title = message.data["title"] ?: "Yeni taksi çağrısı"
             val body = message.data["body"] ?: "Yeni müşteri çağrısı var."
             showRideNotification(title, body, rideId)
