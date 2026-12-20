@@ -100,7 +100,7 @@ class DriverMessagingService : FirebaseMessagingService() {
         }
         val onlineSince = driver.getTimestamp("onlineSince")
         val createdAt = ride.getTimestamp("createdAt")
-        if (onlineSince == null || createdAt == null || createdAt.toDate().time < onlineSince) {
+        if (onlineSince == null || createdAt == null || createdAt.toDate().time < onlineSince.toDate().time) {
             manager.cancel(rideId.hashCode())
             return
         }
