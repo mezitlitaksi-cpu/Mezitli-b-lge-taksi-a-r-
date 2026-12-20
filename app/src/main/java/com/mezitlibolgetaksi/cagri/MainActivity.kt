@@ -3116,11 +3116,28 @@ class MainActivity : Activity() {
                 // Show all still-pending requests while this approved driver is online.
                 // Do not require the request to be newer than the driver's online session:
                 // that hid valid passenger calls created just before the driver connected.
-                val documents = snapshot?.documents.orEmpty().filter { ride ->
+                val pendingDocuments = snapshot?.documents.orEmpty()
+                val nowMillis = System.currentTimeMillis()
+                // Yolcu uygulaması kapalı olsa bile, sürücü çevrimiçiyken iki dakikayı
+                // aşmış bekleyen çağrıları Firestore'da süresi dolmuş olarak kapat.
+                pendingDocuments.forEach { staleRide ->
+                    val createdAt = staleRide.getTimestamp("createdAt")?.toDate()?.time
+                    if (createdAt != null && createdAt < nowMillis - 120_000L &&
+                        staleRide.getString("status") == "pending" &&
+                        staleRide.getString("targetDriverId") == driverUid) {
+                        FirebaseFirestore.getInstance().collection("rideRequests")
+                            .document(staleRide.id)
+                            .update(mapOf(
+                                "status" to "expired",
+                                "expiredAt" to FieldValue.serverTimestamp()
+                            ))
+                    }
+                }
+                val documents = pendingDocuments.filter { ride ->
                     val targetDriver = ride.getString("targetDriverId")
                     if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
                     val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null && createdAt.toDate().time >= System.currentTimeMillis() - 2 * 60 * 1000L
+                    createdAt != null && createdAt.toDate().time >= nowMillis - 120_000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
