@@ -1680,19 +1680,26 @@ class MainActivity : Activity() {
     private fun refreshRoadSafetyPoints() {
         val map = mapView ?: return
         if (map.zoomLevelDouble < 14.0) return
-        val bounds = try { map.boundingBox } catch (_: Exception) { return }
+        // OSMDroid sürümümüzde MapView.boundingBox mövcud deyil.
+        // Görünən ekranın künclərini coğrafi koordinata çevirerek sınırları hesapla.
+        val topLeft = try { map.projection.fromPixels(0, 0) } catch (_: Exception) { return }
+        val bottomRight = try { map.projection.fromPixels(map.width, map.height) } catch (_: Exception) { return }
+        val latNorth = maxOf(topLeft.latitude, bottomRight.latitude)
+        val latSouth = minOf(topLeft.latitude, bottomRight.latitude)
+        val lonEast = maxOf(topLeft.longitude, bottomRight.longitude)
+        val lonWest = minOf(topLeft.longitude, bottomRight.longitude)
         val key = String.format(Locale.US, "%.3f,%.3f,%.3f,%.3f",
-            bounds.latNorth, bounds.lonEast, bounds.latSouth, bounds.lonWest)
+            latNorth, lonEast, latSouth, lonWest)
         if (key == lastRoadSafetyBoundsKey && roadSafetyPoints.isNotEmpty()) return
         lastRoadSafetyBoundsKey = key
         Thread {
             var connection: HttpURLConnection? = null
             try {
                 val query = "[out:json][timeout:20];(node[highway=traffic_signals](" +
-                    bounds.latSouth + "," + bounds.lonWest + "," + bounds.latNorth + "," + bounds.lonEast +
-                    ");node[highway=speed_camera](" + bounds.latSouth + "," + bounds.lonWest + "," +
-                    bounds.latNorth + "," + bounds.lonEast + ");node[man_made=surveillance][surveillance=traffic](" +
-                    bounds.latSouth + "," + bounds.lonWest + "," + bounds.latNorth + "," + bounds.lonEast +
+                    latSouth + "," + lonWest + "," + latNorth + "," + lonEast +
+                    ");node[highway=speed_camera](" + latSouth + "," + lonWest + "," +
+                    latNorth + "," + lonEast + ");node[man_made=surveillance][surveillance=traffic](" +
+                    latSouth + "," + lonWest + "," + latNorth + "," + lonEast +
                     "););out body;"
                 val url = URL("https://overpass-api.de/api/interpreter?data=" +
                     java.net.URLEncoder.encode(query, "UTF-8"))
