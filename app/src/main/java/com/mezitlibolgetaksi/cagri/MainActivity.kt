@@ -77,6 +77,7 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import org.json.JSONArray
 import org.json.JSONObject
+import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView as OsmMapView
 import org.osmdroid.views.overlay.Marker as OsmMarker
@@ -393,6 +394,9 @@ class MainActivity : Activity() {
         } else {
             nightMapMode = mapThemePrefs.getBoolean("night", true)
         }
+        // OpenStreetMap tile policy: identify the app with a stable, app-specific User-Agent.
+        // osmdroid's generic default agent can be rejected by the public tile service.
+        Configuration.getInstance().userAgentValue = "MERSIGO-Driver/1.0"
         mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
