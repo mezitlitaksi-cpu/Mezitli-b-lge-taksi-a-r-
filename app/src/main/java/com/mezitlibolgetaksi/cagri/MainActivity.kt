@@ -2334,10 +2334,8 @@ class MainActivity : Activity() {
     }
 
     private fun toggleDriverOnline() {
-        if (onlineToggleInProgress) {
-            firebaseStatus.text = "Durum değişikliği sunucudan yanıt bekliyor. Aynı anda ikinci istek gönderilmedi."
-            return
-        }
+        // Yeni dokunuşlar önceki Firestore onayını beklemez.
+        // Firestore yazma kuyruğu istek sırasını korur; requestId eski callback'leri etkisiz kılar.
         val uid = driverUid
         if (uid.isNullOrBlank()) {
             firebaseStatus.text = "Sürücü hesabı yükleniyor. Birkaç saniye sonra tekrar deneyin."
@@ -2389,6 +2387,19 @@ class MainActivity : Activity() {
             "isOnline" to false,
             "onlineSince" to FieldValue.delete()
         )
+        // Yerel tepkiyi sunucu onayına bağlama: servis ve canlı varlık işlemleri hemen başlar.
+        // Firestore yazımı ağ gecikse bile kendi kuyruğunda sırayla tamamlanır.
+        if (next) {
+            startFloatingBubbleService()
+            publishDriverPresenceOnline()
+            if (hasLocationPermission()) startDriverLocationUpdates()
+        } else {
+            presenceRef?.removeValue()
+            clearPublicDriverLocation()
+            stopDriverLocationUpdates()
+            startFloatingBubbleService()
+        }
+
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update(statusUpdate)
             .addOnSuccessListener {
@@ -2398,15 +2409,6 @@ class MainActivity : Activity() {
                 onlineToggleInProgress = false
                 playOnlineStatusTone(next)
                 firebaseStatus.text = if (next) "Çevrimiçisin. Yeni çağrılar bekleniyor." else "Çevrimdışısın."
-                startFloatingBubbleService()
-                if (next) {
-                    publishDriverPresenceOnline()
-                    if (hasLocationPermission()) startDriverLocationUpdates()
-                } else {
-                    presenceRef?.removeValue()
-                    clearPublicDriverLocation()
-                    stopDriverLocationUpdates()
-                }
             }
             .addOnFailureListener { error ->
                 if (requestId != onlineToggleRequestId) return@addOnFailureListener
@@ -2419,6 +2421,16 @@ class MainActivity : Activity() {
                 onlineButton.isClickable = true
                 onlineButton.contentDescription = if (previous) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
                 onlineButton.background = onlineStatusBackground(if (previous) yesil else kirmizi)
+                if (previous) {
+                    startFloatingBubbleService()
+                    publishDriverPresenceOnline()
+                    if (hasLocationPermission()) startDriverLocationUpdates()
+                } else {
+                    presenceRef?.removeValue()
+                    clearPublicDriverLocation()
+                    stopDriverLocationUpdates()
+                    startFloatingBubbleService()
+                }
                 firebaseStatus.text = "Durum kaydedilemedi. Önceki duruma dönüldü: ${error.localizedMessage ?: "Bağlantıyı kontrol edin"}"
             }
     }
