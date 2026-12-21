@@ -3865,31 +3865,11 @@ class MainActivity : Activity() {
                 ridesContainer.removeAllViews()
                 // Only requests created after this online session began are eligible.
                 val pendingDocuments = snapshot?.documents.orEmpty()
-                val nowMillis = System.currentTimeMillis()
-                // Yolcu uygulaması kapalı olsa bile, sürücü çevrimiçiyken iki dakikayı
-                // aşmış bekleyen çağrıları Firestore'da süresi dolmuş olarak kapat.
-                pendingDocuments.forEach { staleRide ->
-                    val createdAt = staleRide.getTimestamp("createdAt")?.toDate()?.time
-                    if (createdAt != null && createdAt < nowMillis - 120_000L &&
-                        staleRide.getString("status") == "pending" &&
-                        staleRide.getString("targetDriverId") == driverUid) {
-                        FirebaseFirestore.getInstance().collection("rideRequests")
-                            .document(staleRide.id)
-                            .update(mapOf(
-                                "status" to "expired",
-                                "expiredAt" to FieldValue.serverTimestamp()
-                            ))
-                    }
-                }
-                // Hedef UID eşleşmesi çağrının bu sürücüye ait olduğunu doğrular.
-                // Cihaz/sunucu saat farkı veya onlineSince gecikmesi geçerli çağrıyı elememeli.
-                // Eski bekleyen çağrılar yukarıdaki 120 saniyelik süre aşımıyla kapatılır.
+                // Çağrının hedef sürücüsü sorguyla zaten sınırlandırılmıştır.
+                // Telefon saat farkı geçerli çağrıyı yanlışlıkla gizlemesin.
+                // Süre aşımını istemci saati yerine sunucu zamanlayıcısı yönetir.
                 val documents = pendingDocuments.filter { ride ->
-                    val targetDriver = ride.getString("targetDriverId")
-                    if (targetDriver != driverUid) return@filter false
-                    val createdAt = ride.getTimestamp("createdAt")
-                    createdAt != null &&
-                        createdAt.toDate().time >= nowMillis - 120_000L
+                    ride.getString("targetDriverId") == uid
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
                 if (hasLoadedPendingRideSnapshot) {
