@@ -2652,16 +2652,8 @@ class MainActivity : Activity() {
                     startFloatingBubbleService()
                     publishDriverPresenceOnline()
                     if (hasLocationPermission()) startDriverLocationUpdates()
-                } else {
-                    presenceRef?.removeValue()
-                    clearPublicDriverLocation()
-                    stopDriverLocationUpdates()
-                    startFloatingBubbleService()
-                }
-                    // Durum belgesi dinleyicisi yazma onayı sırasında eski snapshot'ı
-                    // atlarsa çağrı dinleyicisi hiç kurulmayabilir. Başarılı çevrimiçi
-                    // yazımından sonra sunucudaki oturum zamanını okuyup dinleyiciyi
-                    // burada kesin olarak başlat.
+
+                    // Sunucuda çevrimiçi durumu doğrulandıktan sonra çağrı dinleyicisini kur.
                     cancelPendingRideListenerRetry()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
@@ -2675,6 +2667,13 @@ class MainActivity : Activity() {
                             if (requestId != onlineToggleRequestId || !driverOnline) return@addOnSuccessListener
                             if (profile.getString("approvalStatus") != "approved" ||
                                 profile.getBoolean("isOnline") != true) {
+                                driverOnline = false
+                                driverOnlineSinceMillis = null
+                                onlineButton.background = onlineStatusBackground(kirmizi)
+                                presenceRef?.removeValue()
+                                clearPublicDriverLocation()
+                                stopDriverLocationUpdates()
+                                startFloatingBubbleService()
                                 firebaseStatus.text = "Sürücü hesabı çevrimiçi olarak doğrulanamadı."
                                 return@addOnSuccessListener
                             }
@@ -2686,13 +2685,15 @@ class MainActivity : Activity() {
                         }
                         .addOnFailureListener {
                             if (requestId != onlineToggleRequestId || !driverOnline) return@addOnFailureListener
-                            // Sunucu okuması geçici olarak başarısız olsa da çağrı
-                            // dinleyicisini kur; Firestore'un oturum zamanı yazımı tamamlandı.
                             if (driverOnlineSinceMillis == null) driverOnlineSinceMillis = System.currentTimeMillis()
                             listenForPendingRides()
                             firebaseStatus.text = "Çevrimiçisin. Çağrı bağlantısı yeniden deneniyor."
                         }
                 } else {
+                    presenceRef?.removeValue()
+                    clearPublicDriverLocation()
+                    stopDriverLocationUpdates()
+                    startFloatingBubbleService()
                     pendingRidesListener?.remove()
                     pendingRidesListener = null
                     pendingRideListeningStartedAtMillis = null
