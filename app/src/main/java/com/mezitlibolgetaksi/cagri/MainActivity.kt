@@ -2591,7 +2591,59 @@ class MainActivity : Activity() {
             return
         }
         if (onlineToggleInProgress) {
-            firebaseStatus.text = "Önceki çevrimiçi durum isteğinin sunucu onayı bekleniyor."
+            // Takılı kalmış eski istek yeni dokunuşu sonsuza kadar engellemesin.
+            // Eski callback'leri geçersiz kıl; önce gerçek sunucu durumunu oku.
+            onlineToggleRequestId++
+            val recoveryRequestId = onlineToggleRequestId
+            onlineToggleInProgress = false
+            onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
+            onlineToggleTimeoutRunnable = null
+            onlineButton.isEnabled = false
+            onlineButton.isClickable = false
+            firebaseStatus.text = "Bekleyen istek sıfırlandı. Sunucu durumu kontrol ediliyor..."
+            FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .addOnSuccessListener { profile ->
+                    if (onlineToggleRequestId != recoveryRequestId || onlineToggleInProgress) return@addOnSuccessListener
+                    val approved = profile.getString("approvalStatus") == "approved"
+                    driverOnline = profile.getBoolean("isOnline") == true
+                    driverOnlineSinceMillis = profile.getTimestamp("onlineSince")?.toDate()?.time
+                    if (!approved || !driverOnline) {
+                        presenceRef?.removeValue()
+                        clearPublicDriverLocation()
+                        stopDriverLocationUpdates()
+                        pendingRidesListener?.remove()
+                        pendingRidesListener = null
+                        pendingRideListeningStartedAtMillis = null
+                    } else {
+                        startFloatingBubbleService()
+                        publishDriverPresenceOnline()
+                        if (hasLocationPermission()) startDriverLocationUpdates()
+                        listenForPendingRides()
+                    }
+                    onlineButton.isEnabled = approved
+                    onlineButton.isClickable = approved
+                    onlineButton.contentDescription = if (driverOnline) {
+                        "Çevrimiçi. Durumu değiştirmek için dokun."
+                    } else {
+                        "Çevrimdışı. Durumu değiştirmek için dokun."
+                    }
+                    onlineButton.background = onlineStatusBackground(
+                        if (!approved) Color.rgb(120, 130, 140) else if (driverOnline) yesil else kirmizi
+                    )
+                    firebaseStatus.text = when {
+                        !approved -> "Sürücü hesabı yönetici onayı bekliyor."
+                        driverOnline -> "Sunucu durumu doğrulandı: Çevrimiçisin."
+                        else -> "Sunucu durumu doğrulandı: Çevrimdışısın. Tekrar çevrimiçi olabilirsin."
+                    }
+                }
+                .addOnFailureListener {
+                    if (onlineToggleRequestId != recoveryRequestId) return@addOnFailureListener
+                    onlineButton.isEnabled = true
+                    onlineButton.isClickable = true
+                    onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
+                    firebaseStatus.text = "Sunucu durumu okunamadı. İnternet bağlantısını kontrol edip tekrar dene."
+                }
             return
         }
         val previous = driverOnline
