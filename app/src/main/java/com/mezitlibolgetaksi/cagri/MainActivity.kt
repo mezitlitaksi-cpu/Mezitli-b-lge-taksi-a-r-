@@ -5380,26 +5380,28 @@ class MainActivity : Activity() {
     // Menü içi pencerelerde ortak MERSİGO premium görünümü.
     // Başlık kimliği kaynaklardan güvenli biçimde bulunur; desteklenmeyen Android ID'lerine bağlanmaz.
     private fun stylePremiumDialog(dialog: android.app.AlertDialog) {
-        val surface = Color.rgb(16, 27, 43)
-        val accent = Color.rgb(246, 190, 79)
-        val text = Color.rgb(245, 249, 255)
-        val secondary = Color.rgb(190, 207, 228)
+        val surface = Color.rgb(255, 255, 255)
+        val accent = Color.rgb(25, 118, 210)
+        val text = Color.rgb(28, 39, 52)
+        val secondary = Color.rgb(104, 117, 132)
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             setColor(surface)
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(1), Color.rgb(72, 101, 139))
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(1), Color.rgb(229, 235, 242))
         })
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.setDimAmount(0.42f)
         val titleId = resources.getIdentifier("alertTitle", "id", "android")
         if (titleId != 0) dialog.findViewById<TextView>(titleId)?.apply {
-            setTextColor(accent)
+            setTextColor(text)
             textSize = 19f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            setPadding(dp(22), dp(17), dp(22), dp(7))
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(dp(22), dp(19), dp(22), dp(7))
         }
         dialog.findViewById<TextView>(android.R.id.message)?.apply {
-            setTextColor(text)
+            setTextColor(secondary)
             textSize = 15f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setLineSpacing(dp(4).toFloat(), 1f)
             setPadding(dp(22), dp(8), dp(22), dp(16))
         }
@@ -5412,19 +5414,34 @@ class MainActivity : Activity() {
                     (getChildAt(index) as? TextView)?.apply {
                         setTextColor(text)
                         textSize = 14f
-                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                         setPadding(dp(14), dp(13), dp(14), dp(13))
                     }
                 }
             }
         }
+        dialog.window?.decorView?.setBackgroundColor(Color.TRANSPARENT)
         listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE,
             android.app.AlertDialog.BUTTON_NEUTRAL).forEach { which ->
             dialog.getButton(which)?.apply {
-                setTextColor(accent)
-                textSize = 12f
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                textSize = 13f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 isAllCaps = false
+                minHeight = dp(44)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                if (which == android.app.AlertDialog.BUTTON_POSITIVE) {
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(accent)
+                        cornerRadius = dp(13).toFloat()
+                    }
+                } else {
+                    setTextColor(text)
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(242, 245, 249))
+                        cornerRadius = dp(13).toFloat()
+                    }
+                }
             }
         }
     }
