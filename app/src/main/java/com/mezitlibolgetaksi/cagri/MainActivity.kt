@@ -2617,11 +2617,66 @@ class MainActivity : Activity() {
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
             if (requestId == onlineToggleRequestId && onlineToggleInProgress) {
-                // Sunucu onayı gelmeden yeni bir ters istek kuyruğa alma; bu,
-                // yerel düğme ile sunucudaki durumun birbirinden kopmasını önler.
-                onlineButton.isEnabled = false
-                onlineButton.isClickable = false
-                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Durum doğrulanmadan yeni istek gönderilmeyecek."
+                // Süresiz kilitlenmeyi önle: zaman aşımındaki isteğin eski
+                // callback'lerini geçersiz kıl ve profil dinleyicisinin sunucu
+                // durumunu yeniden ekrana uygulamasına izin ver.
+                onlineToggleRequestId++
+                onlineToggleInProgress = false
+                onlineToggleTimeoutRunnable = null
+                onlineButton.isEnabled = true
+                onlineButton.isClickable = true
+                onlineButton.contentDescription = if (driverOnline) {
+                    "Çevrimiçi. Durumu değiştirmek için dokun."
+                } else {
+                    "Çevrimdışı. Durumu değiştirmek için dokun."
+                }
+                onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
+                firebaseStatus.text = "Sunucu yanıtı gecikti. Durum yeniden kontrol ediliyor; gerekirse tekrar dokunabilirsin."
+                FirebaseFirestore.getInstance().collection("drivers").document(uid)
+                    .get(com.google.firebase.firestore.Source.SERVER)
+                    .addOnSuccessListener { profile ->
+                        if (onlineToggleInProgress) return@addOnSuccessListener
+                        val approved = profile.getString("approvalStatus") == "approved"
+                        driverOnline = profile.getBoolean("isOnline") == true
+                        driverOnlineSinceMillis = profile.getTimestamp("onlineSince")?.toDate()?.time
+                        onlineButton.isEnabled = approved
+                        onlineButton.isClickable = approved
+                        onlineButton.contentDescription = if (driverOnline) {
+                            "Çevrimiçi. Durumu değiştirmek için dokun."
+                        } else {
+                            "Çevrimdışı. Durumu değiştirmek için dokun."
+                        }
+                        onlineButton.background = onlineStatusBackground(
+                            if (!approved) Color.rgb(120, 130, 140) else if (driverOnline) yesil else kirmizi
+                        )
+                        if (approved && driverOnline) {
+                            startFloatingBubbleService()
+                            publishDriverPresenceOnline()
+                            if (hasLocationPermission()) startDriverLocationUpdates()
+                            listenForPendingRides()
+                            firebaseStatus.text = "Çevrimiçisin. Sunucu durumu yeniden doğrulandı."
+                        } else {
+                            presenceRef?.removeValue()
+                            clearPublicDriverLocation()
+                            stopDriverLocationUpdates()
+                            pendingRidesListener?.remove()
+                            pendingRidesListener = null
+                            pendingRideListeningStartedAtMillis = null
+                            firebaseStatus.text = if (approved) {
+                                "Çevrimdışısın. Tekrar çevrimiçi olabilirsin."
+                            } else {
+                                "Sürücü hesabı yönetici onayı bekliyor."
+                            }
+                        }
+                    }
+                    .addOnFailureListener {
+                        // Sunucu okunamazsa düğme kilitli kalmaz; aynı hedefe
+                        // yeniden yazmak güvenlidir ve eski callback artık etkisizdir.
+                        onlineButton.isEnabled = true
+                        onlineButton.isClickable = true
+                        onlineButton.background = onlineStatusBackground(if (driverOnline) yesil else kirmizi)
+                        firebaseStatus.text = "Sunucu durumu okunamadı. İnternet bağlantısını kontrol edip tekrar dene."
+                    }
             }
         }
         onlineToggleTimeoutRunnable = timeout
