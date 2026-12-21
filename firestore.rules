@@ -275,8 +275,12 @@ service cloud.firestore {
       function parentRide() {
         return get(/databases/$(database)/documents/rideRequests/$(rideId));
       }
-      allow create: if signedIn()
+      // Aynı yolcu/sürücü kendi değerlendirmesini güvenli şekilde yeniden gönderebilir;
+      // bu, ağ kesintisi sonrası belirsiz kalan ilk yazımın tekrarını da karşılar.
+      allow create, update: if signedIn()
         && raterId == request.auth.uid
+        && (!exists(/databases/$(database)/documents/rideRequests/$(rideId)/ratings/$(raterId))
+          || resource.data.raterId == request.auth.uid)
         && request.resource.data.keys().hasOnly([
           "raterId", "rateeId", "raterRole", "rateeRole", "stars", "tags", "comment", "createdAt"
         ])
@@ -293,7 +297,7 @@ service cloud.firestore {
         ])
         && request.resource.data.comment is string
         && request.resource.data.comment.size() <= 300
-        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdAt is timestamp
         && parentRide().data.status == "completed"
         && (
           (request.resource.data.raterRole == "passenger"
@@ -309,7 +313,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.raterId == request.auth.uid
           || resource.data.rateeId == request.auth.uid);
-      allow update, delete: if false;
+      allow delete: if false;
     }
 
     match /rideRequests/{rideId}/messages/{messageId} {
