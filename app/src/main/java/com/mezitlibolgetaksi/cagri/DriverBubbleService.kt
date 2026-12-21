@@ -140,16 +140,15 @@ class DriverBubbleService : Service() {
         fun dp(v: Int) = (v * density).toInt()
         val view = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(18).toFloat()
-                // Tek renkli, yarı şeffaf MERSİGO baloncuğu.
-                setColor(Color.argb(170, 0, 169, 157))
+                shape = GradientDrawable.OVAL
+                // Küçük, tek renkli siyah yuvarlak baloncuk.
+                setColor(Color.BLACK)
             }
             elevation = dp(6).toFloat()
             contentDescription = "mersigo; sürücü uygulamasını aç"
             val brand = android.widget.TextView(this@DriverBubbleService).apply {
                 text = "mersigo"
-                textSize = 10f
+                textSize = 8.5f
                 setTextColor(Color.WHITE)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 gravity = Gravity.CENTER
@@ -164,7 +163,7 @@ class DriverBubbleService : Service() {
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val lp = WindowManager.LayoutParams(dp(76), dp(42), type,
+        val lp = WindowManager.LayoutParams(dp(54), dp(54), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
