@@ -277,10 +277,41 @@ service cloud.firestore {
       }
       // Aynı yolcu/sürücü kendi değerlendirmesini güvenli şekilde yeniden gönderebilir;
       // bu, ağ kesintisi sonrası belirsiz kalan ilk yazımın tekrarını da karşılar.
-      allow create, update: if signedIn()
+      allow create: if signedIn()
         && raterId == request.auth.uid
-        && (!exists(/databases/$(database)/documents/rideRequests/$(rideId)/ratings/$(raterId))
-          || resource.data.raterId == request.auth.uid)
+        && !exists(/databases/$(database)/documents/rideRequests/$(rideId)/ratings/$(raterId))
+        && request.resource.data.keys().hasOnly([
+          "raterId", "rateeId", "raterRole", "rateeRole", "stars", "tags", "comment", "createdAt"
+        ])
+        && request.resource.data.raterId == request.auth.uid
+        && request.resource.data.rateeId is string
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 5
+        && request.resource.data.tags is list
+        && request.resource.data.tags.size() <= 5
+        && request.resource.data.tags.hasOnly([
+          "Dakik", "Güvenli sürüş", "Nazik", "Temiz araç", "İyi iletişim",
+          "Bekleme noktasında hazır", "Kurallara uygun"
+        ])
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 300
+        && request.resource.data.createdAt is timestamp
+        && parentRide().data.status == "completed"
+        && (
+          (request.resource.data.raterRole == "passenger"
+            && request.resource.data.rateeRole == "driver"
+            && parentRide().data.customerId == request.auth.uid
+            && parentRide().data.driverId == request.resource.data.rateeId)
+          ||
+          (request.resource.data.raterRole == "driver"
+            && request.resource.data.rateeRole == "passenger"
+            && parentRide().data.driverId == request.auth.uid
+            && parentRide().data.customerId == request.resource.data.rateeId)
+        );
+      allow update: if signedIn()
+        && raterId == request.auth.uid
+        && resource.data.raterId == request.auth.uid
         && request.resource.data.keys().hasOnly([
           "raterId", "rateeId", "raterRole", "rateeRole", "stars", "tags", "comment", "createdAt"
         ])
