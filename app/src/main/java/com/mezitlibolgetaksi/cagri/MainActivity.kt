@@ -2621,6 +2621,7 @@ class MainActivity : Activity() {
                 // callback'lerini geçersiz kıl ve profil dinleyicisinin sunucu
                 // durumunu yeniden ekrana uygulamasına izin ver.
                 onlineToggleRequestId++
+                val reconciliationRequestId = onlineToggleRequestId
                 onlineToggleInProgress = false
                 onlineToggleTimeoutRunnable = null
                 onlineButton.isEnabled = true
@@ -2635,7 +2636,7 @@ class MainActivity : Activity() {
                 FirebaseFirestore.getInstance().collection("drivers").document(uid)
                     .get(com.google.firebase.firestore.Source.SERVER)
                     .addOnSuccessListener { profile ->
-                        if (onlineToggleInProgress) return@addOnSuccessListener
+                        if (onlineToggleRequestId != reconciliationRequestId || onlineToggleInProgress) return@addOnSuccessListener
                         val approved = profile.getString("approvalStatus") == "approved"
                         driverOnline = profile.getBoolean("isOnline") == true
                         driverOnlineSinceMillis = profile.getTimestamp("onlineSince")?.toDate()?.time
