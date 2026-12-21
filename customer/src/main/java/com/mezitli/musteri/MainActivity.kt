@@ -2398,8 +2398,12 @@ class MainActivity : Activity() {
                     return@addOnSuccessListener
                 }
                 val status = ride.getString("status")
-                if (status !in listOf("pending", "accepted", "arrived", "inProgress", "expired")) {
+                if (status !in listOf("pending", "accepted", "arrived", "inProgress")) {
                     getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().remove("ride_id").apply()
+                    // Süresi dolmuş/eski test çağrısı, yakındaki taksilerin canlı katmanını kapalı bırakmasın.
+                    currentRideId = null
+                    currentRideStatus = null
+                    startPublicDriverMapListener()
                     return@addOnSuccessListener
                 }
 
@@ -2422,8 +2426,13 @@ class MainActivity : Activity() {
 
                 currentRideId = savedRideId
                 currentRideStatus = status
-                stopPublicDriverMapListener()
-                clearPublicDriverMapMarkers()
+                if (status == "pending") {
+                    // Bekleyen çağrıda da çevrimiçi taksiler haritada görünmeye devam etmeli.
+                    startPublicDriverMapListener()
+                } else {
+                    stopPublicDriverMapListener()
+                    clearPublicDriverMapMarkers()
+                }
                 attachPassengerRideListener(savedRideId)
                 rideStatusLabel.text = when (status) {
                     "pending", "expired" -> "Aktif taksi çağrın yeniden bağlandı."
