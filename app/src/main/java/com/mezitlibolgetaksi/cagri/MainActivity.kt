@@ -1501,11 +1501,7 @@ class MainActivity : Activity() {
                                 .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
                                 .setNegativeButton("İPTAL", null)
                                 .setPositiveButton("ÇIKIŞ YAP") { _, _ ->
-                                    FirebaseAuth.getInstance().signOut()
-                                    adminBadge?.visibility = View.GONE
-                                    driverUid = null
-                                    firebaseStatus.text = "Oturum kapatıldı. Yeniden giriş yapabilirsin."
-                                    showDriverLogin()
+                                    logoutDriverAccount()
                                 }
                                 .show()
                         }
@@ -1557,6 +1553,83 @@ class MainActivity : Activity() {
         }
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+    }
+
+    private fun logoutDriverAccount() {
+        val uid = driverUid
+        if (activeRideId?.isNotBlank() == true) {
+            AlertDialog.Builder(this)
+                .setTitle("Aktif yolculuk devam ediyor")
+                .setMessage("Yolculuk tamamlanmadan hesaptan çıkış yapılamaz. Önce aktif yolculuğu güvenli şekilde bitir.")
+                .setPositiveButton("TAMAM", null)
+                .show().also { stylePremiumDialog(it) }
+            return
+        }
+        if (uid.isNullOrBlank()) {
+            FirebaseAuth.getInstance().signOut()
+            showDriverLogin()
+            return
+        }
+
+        val wasOnline = driverOnline
+        firebaseStatus.text = if (wasOnline) {
+            "Çevrimdışı yapılıyor ve güvenli çıkış hazırlanıyor..."
+        } else {
+            "Güvenli çıkış yapılıyor..."
+        }
+
+        val finishLogout = {
+            pendingRidesListener?.remove()
+            pendingRidesListener = null
+            cancelPendingRideListenerRetry()
+            stopDriverLocationUpdates()
+            presenceConnectionListener?.let { listener ->
+                presenceConnectionRef?.removeEventListener(listener)
+            }
+            presenceConnectionListener = null
+            presenceConnected = false
+            presenceRef?.removeValue()
+            stopService(Intent(this, DriverBubbleService::class.java))
+            FirebaseAuth.getInstance().signOut()
+            driverUid = null
+            driverOnline = false
+            adminBadge?.visibility = View.GONE
+            firebaseStatus.text = "Oturum güvenli şekilde kapatıldı."
+            showDriverLogin()
+        }
+
+        if (!wasOnline) {
+            clearPublicDriverLocation()
+            finishLogout()
+            return
+        }
+
+        // Önce sunucuya çevrimdışı durumu ve herkese açık konumun silinmesini
+        // tek atomik işlemde kaydet; başarısız olursa oturumu açık tut.
+        driverOnline = false
+        stopDriverLocationUpdates()
+        cancelPendingRideListenerRetry()
+        pendingRidesListener?.remove()
+        pendingRidesListener = null
+        val db = FirebaseFirestore.getInstance()
+        db.runBatch { batch ->
+            batch.update(
+                db.collection("drivers").document(uid),
+                mapOf(
+                    "isOnline" to false,
+                    "onlineSince" to FieldValue.delete()
+                )
+            )
+            batch.delete(db.collection("publicDriverLocations").document(uid))
+        }.addOnSuccessListener {
+            finishLogout()
+        }.addOnFailureListener { error ->
+            driverOnline = true
+            startDriverLocationUpdates()
+            listenForPendingRides()
+            publishDriverPresenceOnline()
+            firebaseStatus.text = "Çıkış güvenli şekilde tamamlanamadı; hesabın açık bırakıldı: ${error.localizedMessage ?: "Bağlantıyı kontrol et"}"
+        }
     }
 
     private fun showDriverApprovalStatus() {
