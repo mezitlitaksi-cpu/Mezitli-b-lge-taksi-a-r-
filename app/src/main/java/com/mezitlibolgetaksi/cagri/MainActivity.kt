@@ -3034,15 +3034,12 @@ class MainActivity : Activity() {
         // Yolcu haritasının dinlediği ortak konum belgesini ayrı ve açıkça doğrula.
         // Merge, bu belgeye ileride eklenecek alanların yanlışlıkla silinmesini önler.
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid)
-            .set(
-                mapOf(
-                    "isOnline" to true,
-                    "latitude" to location.latitude,
-                    "longitude" to location.longitude,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ),
-                com.google.firebase.firestore.SetOptions.merge()
-            )
+            .set(mapOf(
+                "isOnline" to true,
+                "latitude" to location.latitude,
+                "longitude" to location.longitude,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
             .addOnSuccessListener {
                 if (driverOnline && driverUid == uid && ::firebaseStatus.isInitialized) {
                     runOnUiThread {
