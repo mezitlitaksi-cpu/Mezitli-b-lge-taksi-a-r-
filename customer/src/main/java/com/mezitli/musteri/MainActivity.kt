@@ -2408,6 +2408,24 @@ class MainActivity : Activity() {
                     getSharedPreferences("passenger_active_ride", MODE_PRIVATE).edit().remove("ride_id").apply()
                     return@addOnSuccessListener
                 }
+
+                // Eski/bozuk test yolculukları gerçek aktif yolculuk gibi geri yüklenmesin.
+                // Gerçek inProgress yolculukta alış ve varış koordinatları bulunmalıdır.
+                if (status == "inProgress") {
+                    fun hasValidCoordinates(field: String): Boolean {
+                        val coordinates = ride.get(field) as? Map<*, *> ?: return false
+                        val latitude = (coordinates["latitude"] as? Number)?.toDouble() ?: return false
+                        val longitude = (coordinates["longitude"] as? Number)?.toDouble() ?: return false
+                        return latitude.isFinite() && longitude.isFinite() &&
+                            latitude in -90.0..90.0 && longitude in -180.0..180.0
+                    }
+                    if (!hasValidCoordinates("pickup") || !hasValidCoordinates("destinationLocation")) {
+                        android.util.Log.w("PassengerRideRestore", "Malformed legacy inProgress test ride cleared locally: $savedRideId")
+                        clearCancelledRideUi("Eski test yolculuğu temizlendi. Yakındaki taksiler aranıyor.")
+                        return@addOnSuccessListener
+                    }
+                }
+
                 currentRideId = savedRideId
                 currentRideStatus = status
                 stopPublicDriverMapListener()
