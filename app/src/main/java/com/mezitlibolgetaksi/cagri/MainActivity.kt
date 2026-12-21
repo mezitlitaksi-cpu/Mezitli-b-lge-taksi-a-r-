@@ -3590,12 +3590,13 @@ class MainActivity : Activity() {
     private fun listenForPendingRides() {
         if (pendingRidesListener != null) return
         cancelPendingRideListenerRetry()
-        // The server-written onlineSince value defines this exact online session.
-        val onlineSinceMillis = driverOnlineSinceMillis ?: return
-        pendingRideListeningStartedAtMillis = onlineSinceMillis
+        // Çağrı dinleyicisinin kurulması onlineSince alanının gecikmesine bağlı olmamalı.
+        // Sürücü çevrimiçiyken hedef UID + pending sorgusu doğrudan başlatılır.
+        val uid = driverUid?.takeIf { it.isNotBlank() } ?: return
+        pendingRideListeningStartedAtMillis = driverOnlineSinceMillis ?: System.currentTimeMillis()
         pendingRidesListener = FirebaseFirestore.getInstance().collection("rideRequests")
             .whereEqualTo("status", "pending")
-            .whereEqualTo("targetDriverId", driverUid)
+            .whereEqualTo("targetDriverId", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     firebaseStatus.text = "Çağrı bağlantısı yenileniyor: ${error.localizedMessage}"
