@@ -1695,25 +1695,155 @@ class MainActivity : Activity() {
     }
 
     private fun showDriverAccountInfo() {
-        val user = FirebaseAuth.getInstance().currentUser
-        val email = user?.email ?: "E-posta bilgisi bulunamadı"
-        val uid = user?.uid ?: "Hesap bilgisi bulunamadı"
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: run {
+            Toast.makeText(this, "Sürücü hesabı bulunamadı.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val density = resources.displayMetrics.density
+        fun px(value: Int) = (value * density).toInt()
+        val ink = Color.rgb(35, 43, 54)
+        val muted = Color.rgb(91, 101, 113)
+        val gold = Color.rgb(245, 181, 0)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(18), px(16), px(18), px(18))
+            setBackgroundColor(Color.rgb(242, 247, 251))
+        }
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val distribution = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val averageColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        val averageText = TextView(this).apply {
+            text = "—"
+            textSize = 34f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(ink)
+            gravity = Gravity.CENTER
+        }
+        averageColumn.addView(averageText)
+        averageColumn.addView(TextView(this).apply {
+            text = "Yıldız Ortalaması"
+            textSize = 12f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+        })
+        summary.addView(distribution, LinearLayout.LayoutParams(0, -2, 1.25f))
+        summary.addView(averageColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        panel.addView(summary)
+        panel.addView(TextView(this).apply {
+            text = "Yıldız ortalamanız aldığınız son 100 değerlendirme üzerinden hesaplanır. 100 değerlendirmeden azsa mevcut değerlendirmeleriniz kullanılır."
+            textSize = 13f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, px(18), 0, px(18))
+        })
+        val divider = View(this).apply { setBackgroundColor(Color.rgb(220, 227, 234)) }
+        panel.addView(divider, LinearLayout.LayoutParams(-1, px(1)))
+        panel.addView(TextView(this).apply {
+            text = "YORUMLARIM"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(ink)
+            setPadding(0, px(18), 0, px(12))
+        })
+        val comments = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(comments)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(panel)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Yıldızlar ve Yorumlar")
+            .setView(scroll)
+            .setPositiveButton("KAPAT", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.78f).toInt()
+            )
+            stylePremiumDialog(dialog)
+        }
         FirebaseFirestore.getInstance().collectionGroup("ratings")
             .whereEqualTo("rateeId", uid).get()
             .addOnSuccessListener { result ->
-                val values = result.documents.mapNotNull { it.getLong("stars")?.toInt() }.filter { it in 1..5 }
-                val average = if (values.isEmpty()) 0.0 else values.average()
-                AlertDialog.Builder(this)
-                    .setTitle("Sürücü hesabı")
-                    .setMessage("E-posta: $email\\nHesap kimliği: $uid\\n\\n⭐ Puan: %.1f / 5\\nDeğerlendirme: %d".format(java.util.Locale.US, average, values.size))
-                    .setPositiveButton("KAPAT", null)
-                    .show().also { stylePremiumDialog(it) }
+                val latest = result.documents
+                    .filter { (it.getLong("stars") ?: 0L) in 1L..5L }
+                    .sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                    .take(100)
+                val stars = latest.mapNotNull { it.getLong("stars")?.toInt() }
+                val average = if (stars.isEmpty()) 0.0 else stars.average()
+                averageText.text = String.format(Locale("tr", "TR"), "%.2f", average)
+                (5 downTo 1).forEach { value ->
+                    val count = stars.count { it == value }
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, px(3), 0, px(3))
+                    }
+                    row.addView(TextView(this).apply {
+                        text = "★".repeat(value) + "☆".repeat(5 - value)
+                        textSize = 17f
+                        setTextColor(gold)
+                    }, LinearLayout.LayoutParams(px(112), -2))
+                    row.addView(TextView(this).apply {
+                        text = "$count Adet"
+                        textSize = 13f
+                        setTextColor(muted)
+                    })
+                    distribution.addView(row)
+                }
+                if (latest.isEmpty()) {
+                    comments.addView(TextView(this).apply {
+                        text = "Henüz yolculuk değerlendirmesi bulunmuyor."
+                        textSize = 14f
+                        setTextColor(muted)
+                        setPadding(0, px(8), 0, px(12))
+                    })
+                } else {
+                    latest.forEach { rating ->
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(px(14), px(12), px(14), px(12))
+                            background = GradientDrawable().apply {
+                                setColor(Color.WHITE)
+                                cornerRadius = px(12).toFloat()
+                                setStroke(px(1), Color.rgb(226, 232, 238))
+                            }
+                            elevation = px(2).toFloat()
+                        }
+                        val comment = rating.getString("comment").orEmpty().ifBlank { "Yorum yazılmadı." }
+                        card.addView(TextView(this).apply {
+                            text = comment
+                            textSize = 14f
+                            setTextColor(ink)
+                        })
+                        card.addView(TextView(this).apply {
+                            text = "★".repeat((rating.getLong("stars") ?: 0L).toInt().coerceIn(1, 5))
+                            textSize = 17f
+                            setTextColor(gold)
+                            gravity = Gravity.END
+                            setPadding(0, px(6), 0, 0)
+                        })
+                        comments.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                            bottomMargin = px(10)
+                        })
+                    }
+                }
             }
-            .addOnFailureListener {
-                AlertDialog.Builder(this).setTitle("Sürücü hesabı")
-                    .setMessage("E-posta: $email\\nHesap kimliği: $uid\\nPuan bilgisi şu anda alınamadı.")
-                    .setPositiveButton("KAPAT", null).show().also { stylePremiumDialog(it) }
+            .addOnFailureListener { error ->
+                comments.addView(TextView(this).apply {
+                    text = "Değerlendirmeler alınamadı: ${error.localizedMessage ?: "Bağlantıyı kontrol edin"}"
+                    textSize = 13f
+                    setTextColor(Color.rgb(180, 45, 45))
+                })
             }
+        dialog.show()
     }
 
     private fun showRideRatingPrompt(rideId: String, rateeId: String, rateeRole: String) {
