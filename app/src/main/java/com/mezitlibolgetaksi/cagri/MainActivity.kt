@@ -380,6 +380,12 @@ class MainActivity : Activity() {
         val pale = Color.rgb(43, 57, 75)
         val surface = Color.rgb(16, 27, 43)
         val field = Color.rgb(31, 48, 70)
+        // Ana ekran kartları için ortak, yarı saydam beyaz yüzey.
+        val cardSurface = Color.argb(226, 255, 255, 255)
+        val cardBorder = Color.argb(185, 255, 255, 255)
+        val cardText = Color.rgb(30, 43, 59)
+        val cardMuted = Color.rgb(91, 107, 125)
+        val cardAccent = Color.rgb(28, 111, 190)
         val mapBackdrop = Color.rgb(8, 15, 28)
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -654,9 +660,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(8), dp(12), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(242, 16, 27, 43))
+                setColor(cardSurface)
                 cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), accent)
+                setStroke(dp(1), cardBorder)
             }
             elevation = dp(10).toFloat()
             visibility = View.GONE
@@ -667,23 +673,23 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        destinationTextColumn.addView(text("VARIŞ NOKTASI", 9f, accent, true).apply {
+        destinationTextColumn.addView(text("VARIŞ NOKTASI", 9f, cardMuted, true).apply {
             letterSpacing = 0.10f
         })
-        rideDestinationAddress = text("Varış adresi bekleniyor", 14f, Color.WHITE, true).apply {
+        rideDestinationAddress = text("Varış adresi bekleniyor", 14f, cardText, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(3), 0, 0)
         }
         destinationTextColumn.addView(rideDestinationAddress, LinearLayout.LayoutParams(-1, -2))
-        rideDestinationSubline = text("", 11f, Color.rgb(190, 207, 226)).apply {
+        rideDestinationSubline = text("", 11f, cardMuted).apply {
             maxLines = 2
             visibility = View.GONE
             setPadding(0, dp(4), 0, 0)
         }
         destinationTextColumn.addView(rideDestinationSubline, LinearLayout.LayoutParams(-1, -2))
         destinationPanel.addView(destinationTextColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        rideDestinationArrow = text("⌄", 22f, accent, true).apply {
+        rideDestinationArrow = text("⌄", 22f, cardAccent, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(10), 0, dp(2), 0)
         }
@@ -716,9 +722,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(9), dp(14), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.argb(218, 238, 245, 251))
+                setColor(cardSurface)
                 cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), Color.rgb(150, 177, 202))
+                setStroke(dp(1), cardBorder)
             }
             elevation = dp(12).toFloat()
             visibility = View.GONE
@@ -776,7 +782,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = rounded(surface, 16)
+            background = rounded(cardSurface, 16)
             elevation = dp(8).toFloat()
             visibility = View.GONE
         }
@@ -828,9 +834,9 @@ class MainActivity : Activity() {
             setMargins(0, dp(190), dp(14), 0)
         })
 
-        firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, ink, true).apply {
+        firebaseStatus = text("Güvenli bağlantı hazırlanıyor...", 10f, cardText, true).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(surface, 13)
+            background = rounded(cardSurface, 13)
             elevation = dp(4).toFloat()
         }
         root.addView(firebaseStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
@@ -885,9 +891,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(13), dp(17), dp(15))
             background = GradientDrawable().apply {
-                setColor(surface)
+                setColor(cardSurface)
                 cornerRadii = floatArrayOf(dp(25).toFloat(), dp(25).toFloat(), dp(25).toFloat(),
                     dp(25).toFloat(), 0f, 0f, 0f, 0f)
+                setStroke(dp(1), cardBorder)
             }
             elevation = dp(18).toFloat()
         }
@@ -899,13 +906,13 @@ class MainActivity : Activity() {
         dockHeader.addView(handle, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
             rightMargin = dp(10)
         })
-        dockHeader.addView(text("Yolculuk talepleri", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        dockHeader.addView(text("Yolculuk talepleri", 19f, cardText, true), LinearLayout.LayoutParams(0, -2, 1f))
         dockHeader.addView(text("CANLI", 9f, accent, true).apply {
             setPadding(dp(9), dp(6), dp(9), dp(6))
-            background = rounded(pale, 10)
+            background = rounded(Color.rgb(235, 241, 247), 10)
         })
         dock.addView(dockHeader)
-        val dockSubtitle = text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, secondary).apply {
+        val dockSubtitle = text("Yeni işleri buradan kabul et, aktif yolculuğunu yönet.", 11f, cardMuted).apply {
             setPadding(0, dp(5), 0, dp(10))
         }
         dock.addView(dockSubtitle)
@@ -917,18 +924,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = rounded(field, 15)
+            background = rounded(cardSurface, 15)
         }
         val countColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, secondary, true))
-        completedRideCountValue = text("0", 22f, ink, true)
+        countColumn.addView(text("TAMAMLANAN YOLCULUK", 9f, cardMuted, true))
+        completedRideCountValue = text("0", 22f, cardText, true)
         countColumn.addView(completedRideCountValue)
         summaryCard.addView(countColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val fareColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
         }
-        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, secondary, true))
+        fareColumn.addView(text("TOPLAM KAZANÇ", 9f, cardMuted, true))
         completedRideFareValue = text("0 TL", 22f, yesil, true)
         fareColumn.addView(completedRideFareValue)
         summaryCard.addView(fareColumn, LinearLayout.LayoutParams(0, -2, 1f))
@@ -947,9 +954,9 @@ class MainActivity : Activity() {
         val requestsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
-            background = rounded(field, 16)
+            background = rounded(cardSurface, 16)
         }
-        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, secondary, true))
+        requestsCard.addView(text("YAKINDAKİ ÇAĞRILAR", 9f, cardMuted, true))
         ridesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(7), 0, 0)
@@ -964,9 +971,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(10))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(255, 255, 255))
+                setColor(cardSurface)
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(229, 235, 242))
+                setStroke(dp(1), cardBorder)
             }
             visibility = View.GONE
         }
@@ -1037,9 +1044,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(6), dp(7), dp(6))
             background = GradientDrawable().apply {
-                setColor(surface)
+                setColor(cardSurface)
                 cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.rgb(38, 54, 74))
+                setStroke(dp(1), cardBorder)
             }
             elevation = dp(18).toFloat()
         }
@@ -1049,9 +1056,9 @@ class MainActivity : Activity() {
         fun openDriverTab(index: Int) {
             driverTabCells.forEachIndexed { i, cell ->
                 val selected = i == index
-                cell.background = rounded(if (selected) Color.rgb(35, 55, 79) else Color.TRANSPARENT, 11)
-                (cell.getChildAt(0) as TextView).setTextColor(if (selected) accent else secondary)
-                (cell.getChildAt(1) as TextView).setTextColor(if (selected) accent else secondary)
+                cell.background = rounded(if (selected) Color.argb(38, 28, 111, 190) else Color.TRANSPARENT, 11)
+                (cell.getChildAt(0) as TextView).setTextColor(if (selected) cardAccent else cardMuted)
+                (cell.getChildAt(1) as TextView).setTextColor(if (selected) cardAccent else cardMuted)
             }
             when (index) {
                 0 -> {
@@ -1133,7 +1140,7 @@ class MainActivity : Activity() {
                 textSize = 25f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                setTextColor(if (index == 0) accent else secondary)
+                setTextColor(if (index == 0) cardAccent else cardMuted)
             }, LinearLayout.LayoutParams(-1, dp(35)))
             cell.addView(TextView(this).apply {
                 text = title
@@ -3722,9 +3729,9 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(13), dp(11), dp(13), dp(12))
                         background = GradientDrawable().apply {
-                            setColor(Color.WHITE)
+                            setColor(cardSurface)
                             cornerRadius = dp(18).toFloat()
-                            setStroke(dp(1), Color.rgb(230, 235, 242))
+                            setStroke(dp(1), cardBorder)
                         }
                         elevation = dp(4).toFloat()
                     }
@@ -3952,9 +3959,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(9), dp(14), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(cardSurface)
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(224, 231, 239))
+                setStroke(dp(1), cardBorder)
             }
             elevation = dp(4).toFloat()
         }
@@ -4211,16 +4218,16 @@ class MainActivity : Activity() {
         if (status == "inProgress") {
             activeRideContainer.setPadding(0, 0, 0, 0)
             activeRideContainer.background = GradientDrawable().apply {
-                setColor(Color.rgb(25, 118, 255))
+                setColor(cardSurface)
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(93, 169, 255))
+                setStroke(dp(1), cardBorder)
             }
         } else {
             activeRideContainer.setPadding(dp(13), dp(11), dp(13), dp(10))
             activeRideContainer.background = GradientDrawable().apply {
-                setColor(Color.rgb(13, 27, 46))
+                setColor(cardSurface)
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(52, 91, 139))
+                setStroke(dp(1), cardBorder)
             }
         }
         val pickup = snapshot.get("pickup") as? Map<*, *>
@@ -4396,7 +4403,7 @@ class MainActivity : Activity() {
         titleRow.addView(TextView(this).apply {
             text = "AKTİF YOLCULUK"
             textSize = 12f
-            setTextColor(Color.WHITE)
+            setTextColor(cardText)
             letterSpacing = 0.08f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -4407,14 +4414,14 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
             setPadding(dp(9), dp(6), dp(9), dp(6))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(24, 66, 67))
+                setColor(Color.rgb(226, 246, 238))
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(42, 119, 105))
+                setStroke(dp(1), Color.rgb(190, 226, 211))
             }
         })
         activeRideContainer.addView(titleRow)
         activeRideContainer.addView(View(this).apply {
-            setBackgroundColor(Color.rgb(45, 91, 145))
+            setBackgroundColor(Color.argb(90, 91, 111, 132))
         }, LinearLayout.LayoutParams(MATCH, dp(1)).apply {
             topMargin = dp(10)
             bottomMargin = dp(10)
@@ -4425,15 +4432,15 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(11), dp(9), dp(11), dp(10))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(247, 249, 252))
+                    setColor(cardSurface)
                     cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), Color.rgb(232, 237, 243))
+                    setStroke(dp(1), cardBorder)
                 }
                 addView(TextView(this@MainActivity).apply {
                     text = label
                     textSize = 9f
                     letterSpacing = 0.06f
-                    setTextColor(Color.rgb(119, 133, 151))
+                    setTextColor(cardMuted)
                     typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
                 })
                 addView(TextView(this@MainActivity).apply {
