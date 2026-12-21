@@ -2590,6 +2590,10 @@ class MainActivity : Activity() {
             firebaseStatus.text = "Sürücü hesabı yükleniyor. Birkaç saniye sonra tekrar deneyin."
             return
         }
+        if (onlineToggleInProgress) {
+            firebaseStatus.text = "Önceki çevrimiçi durum isteğinin sunucu onayı bekleniyor."
+            return
+        }
         val previous = driverOnline
         val previousSinceMillis = driverOnlineSinceMillis
         val next = !previous
@@ -2606,24 +2610,18 @@ class MainActivity : Activity() {
         // Her dokunuş yeni bir istek oluşturur. Ağ gecikmesi düğmeyi kilitlemez.
         val requestId = ++onlineToggleRequestId
         onlineToggleInProgress = true
-        driverOnline = next
-        driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
-        onlineButton.isEnabled = true
-        onlineButton.isClickable = true
-        onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
-        onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
-        firebaseStatus.text = if (next) "Çevrimiçi yapılıyor..." else "Çevrimdışı yapılıyor..."
+        onlineButton.isEnabled = false
+        onlineButton.isClickable = false
+        firebaseStatus.text = if (next) "Sunucuda çevrimiçi olma onayı bekleniyor..." else "Sunucuda çevrimdışı olma onayı bekleniyor..."
 
         onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
         val timeout = Runnable {
             if (requestId == onlineToggleRequestId && onlineToggleInProgress) {
-                // Sunucu yavaşsa düğmeyi süresiz kilitleme. Firestore yerel yazma kuyruğu
-                // istek sırasını korur; sonraki dokunuş son seçimi yeni bir yazma olarak kuyruğa alır.
-                onlineToggleInProgress = false
-                onlineToggleTimeoutRunnable = null
-                onlineButton.isEnabled = true
-                onlineButton.isClickable = true
-                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Seçimin beklemede; düğme yeniden kullanılabilir."
+                // Sunucu onayı gelmeden yeni bir ters istek kuyruğa alma; bu,
+                // yerel düğme ile sunucudaki durumun birbirinden kopmasını önler.
+                onlineButton.isEnabled = false
+                onlineButton.isClickable = false
+                firebaseStatus.text = "Sunucu yanıtı gecikiyor. Durum doğrulanmadan yeni istek gönderilmeyecek."
             }
         }
         onlineToggleTimeoutRunnable = timeout
@@ -2636,19 +2634,6 @@ class MainActivity : Activity() {
             "isOnline" to false,
             "onlineSince" to FieldValue.delete()
         )
-        // Yerel tepkiyi sunucu onayına bağlama: servis ve canlı varlık işlemleri hemen başlar.
-        // Firestore yazımı ağ gecikse bile kendi kuyruğunda sırayla tamamlanır.
-        if (next) {
-            startFloatingBubbleService()
-            publishDriverPresenceOnline()
-            if (hasLocationPermission()) startDriverLocationUpdates()
-        } else {
-            presenceRef?.removeValue()
-            clearPublicDriverLocation()
-            stopDriverLocationUpdates()
-            startFloatingBubbleService()
-        }
-
         FirebaseFirestore.getInstance().collection("drivers").document(uid)
             .update(statusUpdate)
             .addOnSuccessListener {
@@ -2656,8 +2641,23 @@ class MainActivity : Activity() {
                 onlineToggleTimeoutRunnable?.let { onlineToggleTimeoutHandler.removeCallbacks(it) }
                 onlineToggleTimeoutRunnable = null
                 onlineToggleInProgress = false
+                driverOnline = next
+                driverOnlineSinceMillis = if (next) System.currentTimeMillis() else null
+                onlineButton.isEnabled = true
+                onlineButton.isClickable = true
+                onlineButton.contentDescription = if (next) "Çevrimiçi. Durumu değiştirmek için dokun." else "Çevrimdışı. Durumu değiştirmek için dokun."
+                onlineButton.background = onlineStatusBackground(if (next) yesil else kirmizi)
                 playOnlineStatusTone(next)
                 if (next) {
+                    startFloatingBubbleService()
+                    publishDriverPresenceOnline()
+                    if (hasLocationPermission()) startDriverLocationUpdates()
+                } else {
+                    presenceRef?.removeValue()
+                    clearPublicDriverLocation()
+                    stopDriverLocationUpdates()
+                    startFloatingBubbleService()
+                }
                     // Durum belgesi dinleyicisi yazma onayı sırasında eski snapshot'ı
                     // atlarsa çağrı dinleyicisi hiç kurulmayabilir. Başarılı çevrimiçi
                     // yazımından sonra sunucudaki oturum zamanını okuyup dinleyiciyi
