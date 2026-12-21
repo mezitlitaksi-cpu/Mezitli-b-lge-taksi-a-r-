@@ -1213,18 +1213,14 @@ class MainActivity : Activity() {
                     rideStatusLabel.text = "Canlı taksi konumları alınamadı: " + error.localizedMessage
                     return@addSnapshotListener
                 }
-                val now = System.currentTimeMillis()
                 val visibleIds = mutableSetOf<String>()
                 snapshot?.documents.orEmpty().forEach { doc ->
                     val lat = (doc.get("latitude") as? Number)?.toDouble() ?: return@forEach
                     val lon = (doc.get("longitude") as? Number)?.toDouble() ?: return@forEach
-                    // Bazı cihazlarda ilk sunucu zaman damgası ilk anlık görüntüde henüz gelmeyebilir.
-                    // Konumu geçerli ve çevrimiçi kaydı olan taksiyi bu nedenle haritadan düşürme.
-                    // Only show taxis whose server timestamp is still inside the 90-second
-                    // eligibility window enforced again when the passenger sends a request.
-                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: return@forEach
-                    if ((now - updatedAt).coerceAtLeast(0L) > 90000L ||
-                        lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
+                    // Telefon saat farkı çevrimiçi taksiyi haritadan gizlememeli.
+                    // Çağrı oluşturulurken konum tazeliğini Firestore sunucu saati doğrular.
+                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@forEach
                     visibleIds.add(doc.id)
                     val existingMarker = publicDriverMarkers[doc.id]
                     val marker = existingMarker ?: Marker(mapView).apply {
@@ -2274,9 +2270,8 @@ class MainActivity : Activity() {
             getMyLocation()
             return
         }
-        val now = System.currentTimeMillis()
+        // İstemci saatine göre konum eleme yapma; sunucu güncelliği Firestore kuralında doğrulanır.
         val nearest = publicDriverMarkers.entries
-            .filter { (id, _) -> now - (publicDriverLocationTimes[id] ?: 0L) <= 90000L }
             .minByOrNull { (_, marker) ->
                 val distance = FloatArray(1)
                 Location.distanceBetween(pickup.latitude, pickup.longitude,
@@ -2291,9 +2286,8 @@ class MainActivity : Activity() {
         rideStatusLabel.text = "En yakın çevrimiçi taksi doğrulanıyor..."
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(selected).get()
             .addOnSuccessListener { driver ->
-                val updatedAt = driver.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
-                val isFresh = System.currentTimeMillis() - updatedAt <= 90000L
-                if (!driver.exists() || driver.getBoolean("isOnline") != true || !isFresh) {
+                // 90 saniyelik gerçek tazelik rideRequests create kuralında sunucu saatiyle denetlenir.
+                if (!driver.exists() || driver.getBoolean("isOnline") != true) {
                     rideStatusLabel.text = "Yakındaki taksinin durumu değişti. Tekrar çağırabilirsin."
                     return@addOnSuccessListener
                 }
