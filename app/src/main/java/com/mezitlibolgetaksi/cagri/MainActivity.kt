@@ -1335,9 +1335,9 @@ class MainActivity : Activity() {
 
             BAŞVURU VE İLETİŞİM
             Veri sorumlusu: Ümit Erbuğa
-            İletişim: MERSİGO İletişim e-posta adresi oluşturulduğunda bu bölüm güncellenecektir.
+            İletişim telefonu: 0545 815 05 92
 
-            Bu bilgilendirme, veri işleme süreçleri ve iletişim kanalı kesinleştirildiğinde güncellenmelidir. Yayıma alınmadan önce hukuki kontrol yapılmalıdır.
+            Bu metin uygulamadaki mevcut veri işleme işlevlerini genel hatlarıyla açıklar. Yayıma alınmadan önce veri sorumlusunun hukuki statüsü, saklama süreleri, veri işleyenler, yurt dışı aktarım mekanizmaları ve başvuru usulü somut süreçlere göre hukuk uzmanı tarafından doğrulanmalıdır.
         """.trimIndent()
         val content = TextView(this).apply {
             text = body
@@ -1363,6 +1363,26 @@ class MainActivity : Activity() {
         stylePremiumDialog(dialog)
     }
 
+    private fun showDriverSupportCenter() {
+        val phone = "05458150592"
+        AlertDialog.Builder(this)
+            .setTitle("MERSİGO • Destek ve Şikâyet")
+            .setMessage(
+                "Sürücü desteği, uygulama sorunları ve şikâyetleriniz için MERSİGO destek hattı:\\n\\n" +
+                    "0545 815 05 92\\n\\n" +
+                    "Telefonla arama düğmesine bastığınızda telefon uygulaması açılır. Arama sizin onayınızla başlatılır."
+            )
+            .setPositiveButton("TELEFONLA ARA") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone")))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Telefon uygulaması açılamadı.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("KAPAT", null)
+            .show().also { stylePremiumDialog(it) }
+    }
+
     private fun showDriverMenu() {
         val accent = Color.rgb(246, 190, 79)
         val surface = Color.rgb(16, 27, 43)
@@ -1372,6 +1392,7 @@ class MainActivity : Activity() {
             Triple("▣", "Hesap bilgileri", "Sürücü hesabını ve puanını görüntüle"),
             Triple("ⓘ", "Uygulama bilgileri", "MERSİGO sürüm bilgilerini görüntüle"),
             Triple("⚙", "Ayarlar", "Dil, harita görünümü ve uygulama tercihleri"),
+            Triple("☎", "Destek ve şikâyet", "MERSİGO destek hattına ulaş"),
             Triple("⌑", "Gizlilik ve KVKK", "Kişisel verilerin işlenmesine ilişkin bilgilendirme"),
             Triple("⇥", "Çıkış yap", "Sürücü hesabından güvenli çıkış yap")
         )
@@ -1494,8 +1515,9 @@ class MainActivity : Activity() {
                                 .show()
                         }
                         2 -> ayarlariGoster()
-                        3 -> showDriverKvkkInfo()
-                        4 -> {
+                        3 -> showDriverSupportCenter()
+                        4 -> showDriverKvkkInfo()
+                        5 -> {
                             AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Çıkış yap")
                                 .setMessage("Sürücü hesabından çıkış yapmak istiyor musun?")
