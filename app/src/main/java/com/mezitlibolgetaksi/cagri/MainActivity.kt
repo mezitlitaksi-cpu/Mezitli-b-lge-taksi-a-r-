@@ -3029,15 +3029,36 @@ class MainActivity : Activity() {
 
     private fun publishPublicDriverLocation(location: Location) {
         val uid = driverUid ?: return
+        if (!driverOnline || !hasLocationPermission()) return
+
+        // Yolcu haritasının dinlediği ortak konum belgesini ayrı ve açıkça doğrula.
+        // Merge, bu belgeye ileride eklenecek alanların yanlışlıkla silinmesini önler.
         FirebaseFirestore.getInstance().collection("publicDriverLocations").document(uid)
-            .set(mapOf(
-                "isOnline" to true,
-                "latitude" to location.latitude,
-                "longitude" to location.longitude,
-                "updatedAt" to FieldValue.serverTimestamp()
-            ))
+            .set(
+                mapOf(
+                    "isOnline" to true,
+                    "latitude" to location.latitude,
+                    "longitude" to location.longitude,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ),
+                com.google.firebase.firestore.SetOptions.merge()
+            )
+            .addOnSuccessListener {
+                if (driverOnline && driverUid == uid && ::firebaseStatus.isInitialized) {
+                    runOnUiThread {
+                        firebaseStatus.text = "Konum yolcu haritasına gönderildi."
+                    }
+                }
+            }
             .addOnFailureListener { error ->
-                firebaseStatus.text = "Yolcu haritasına konum gönderilemedi: " + error.localizedMessage
+                // Bir sonraki GPS örneğinde yeniden dene; hatayı sürücü ekranında açıkça göster.
+                lastPublicLocationSyncAtMillis = 0L
+                runOnUiThread {
+                    if (::firebaseStatus.isInitialized) {
+                        firebaseStatus.text = "Yolcu haritasına konum gönderilemedi: " +
+                            (error.localizedMessage ?: "Sunucu bağlantısını kontrol edin")
+                    }
+                }
             }
     }
 
