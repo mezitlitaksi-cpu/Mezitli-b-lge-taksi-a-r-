@@ -64,9 +64,9 @@ exports.notifyOnlineDriversOnNewRide = onDocumentCreated(
     for (const driverDoc of driversSnapshot.docs) {
       if (driverDoc.id !== targetDriverId) continue;
       const driver = driverDoc.data();
-      const onlineSince = driver.onlineSince?.toMillis?.();
-      const createdAt = ride.createdAt?.toMillis?.();
-      if (driver.approvalStatus !== "approved" || !onlineSince || !createdAt || createdAt < onlineSince) continue;
+      // Bildirim gönderimi onlineSince/createdAt zaman damgalarının
+      // gecikmesine bağlı olmamalı; hedef UID ve sunucu online/onay durumu yeterlidir.
+      if (driver.approvalStatus !== "approved" || driver.isOnline !== true) continue;
       const tokens = Array.isArray(driver.fcmTokens) ? driver.fcmTokens.filter(Boolean) : [];
       for (let i = 0; i < tokens.length; i += 500) {
         const batch = tokens.slice(i, i + 500);
