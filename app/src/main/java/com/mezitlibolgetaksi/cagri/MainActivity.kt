@@ -2918,7 +2918,14 @@ class MainActivity : Activity() {
                             "longitude" to location.longitude,
                             "locationUpdatedAt" to FieldValue.serverTimestamp()
                         )
-                    )
+                    ).addOnFailureListener { error ->
+                        runOnUiThread {
+                            if (::firebaseStatus.isInitialized && driverOnline) {
+                                firebaseStatus.text = "Sürücü GPS kaydı başarısız: " +
+                                    (error.localizedMessage ?: "Firestore yazma hatası")
+                            }
+                        }
+                    }
                     publishPublicDriverLocation(location)
                 }
 
