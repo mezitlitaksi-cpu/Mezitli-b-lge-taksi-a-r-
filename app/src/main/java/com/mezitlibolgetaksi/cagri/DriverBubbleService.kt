@@ -140,25 +140,31 @@ class DriverBubbleService : Service() {
         fun dp(v: Int) = (v * density).toInt()
         val view = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.WHITE)
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                // Tek renkli, yarı şeffaf MERSİGO baloncuğu.
+                setColor(Color.argb(170, 0, 169, 157))
             }
-            elevation = dp(10).toFloat()
-            contentDescription = "Yolcu simgeli baloncuk; sürücü uygulamasını aç"
-            val passengerIcon = ImageView(this@DriverBubbleService).apply {
-                setImageResource(R.drawable.ic_passenger_bubble)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.rgb(0, 169, 157))
-                }
-                setPadding(dp(8), dp(8), dp(8), dp(8))
+            elevation = dp(6).toFloat()
+            contentDescription = "mersigo; sürücü uygulamasını aç"
+            val brand = android.widget.TextView(this@DriverBubbleService).apply {
+                text = "mersigo"
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                letterSpacing = 0.02f
             }
-            addView(passengerIcon, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
+            addView(brand, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            ))
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val lp = WindowManager.LayoutParams(dp(58), dp(58), type,
+        val lp = WindowManager.LayoutParams(dp(76), dp(42), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
