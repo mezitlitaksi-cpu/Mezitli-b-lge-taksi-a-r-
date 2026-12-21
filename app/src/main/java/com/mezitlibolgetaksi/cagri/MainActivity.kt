@@ -84,6 +84,13 @@ private typealias OsmMarker = Marker
 
 class MainActivity : Activity() {
 
+    // Sürücü ekranındaki farklı kart fonksiyonlarının ortak yarı saydam beyaz renkleri.
+    private val cardSurface = Color.argb(226, 255, 255, 255)
+    private val cardBorder = Color.argb(185, 255, 255, 255)
+    private val cardText = Color.rgb(30, 43, 59)
+    private val cardMuted = Color.rgb(91, 107, 125)
+    private val cardAccent = Color.rgb(28, 111, 190)
+
     private lateinit var numara: TextView
     private lateinit var musteri: TextView
     private lateinit var durum: TextView
