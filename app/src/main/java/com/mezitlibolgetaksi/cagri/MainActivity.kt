@@ -3634,12 +3634,14 @@ class MainActivity : Activity() {
                             ))
                     }
                 }
+                // Hedef UID eşleşmesi çağrının bu sürücüye ait olduğunu doğrular.
+                // Cihaz/sunucu saat farkı veya onlineSince gecikmesi geçerli çağrıyı elememeli.
+                // Eski bekleyen çağrılar yukarıdaki 120 saniyelik süre aşımıyla kapatılır.
                 val documents = pendingDocuments.filter { ride ->
                     val targetDriver = ride.getString("targetDriverId")
-                    if (!targetDriver.isNullOrBlank() && targetDriver != driverUid) return@filter false
+                    if (targetDriver != driverUid) return@filter false
                     val createdAt = ride.getTimestamp("createdAt")
                     createdAt != null &&
-                        createdAt.toDate().time >= onlineSinceMillis &&
                         createdAt.toDate().time >= nowMillis - 120_000L
                 }
                 val currentPendingIds = documents.map { it.id }.toSet()
