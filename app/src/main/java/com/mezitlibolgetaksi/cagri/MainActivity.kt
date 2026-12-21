@@ -1064,8 +1064,8 @@ class MainActivity : Activity() {
             driverTabCells.forEachIndexed { i, cell ->
                 val selected = i == index
                 cell.background = rounded(if (selected) Color.argb(38, 28, 111, 190) else Color.TRANSPARENT, 11)
-                (cell.getChildAt(0) as TextView).setTextColor(if (selected) cardAccent else cardMuted)
-                (cell.getChildAt(1) as TextView).setTextColor(if (selected) cardAccent else cardMuted)
+                (cell.getChildAt(0) as TextView).setTextColor(if (selected) cardAccent else cardText)
+                (cell.getChildAt(1) as TextView).setTextColor(if (selected) cardAccent else cardText)
             }
             when (index) {
                 0 -> {
@@ -1156,7 +1156,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 includeFontPadding = false
-                setTextColor(if (index == 0) accent else secondary)
+                setTextColor(if (index == 0) cardAccent else cardText)
             }, LinearLayout.LayoutParams(-1, dp(25)))
             cell.setOnClickListener { openDriverTab(index) }
             driverTabCells.add(cell)
@@ -1384,10 +1384,11 @@ class MainActivity : Activity() {
     }
 
     private fun showDriverMenu() {
-        val accent = Color.rgb(246, 190, 79)
-        val surface = Color.rgb(16, 27, 43)
-        val field = Color.rgb(31, 48, 70)
-        val muted = Color.rgb(220, 232, 247)
+        val accent = Color.rgb(25, 118, 210)
+        val surface = Color.rgb(255, 255, 255)
+        val field = Color.rgb(246, 248, 251)
+        val muted = Color.rgb(100, 116, 139)
+        val menuText = Color.rgb(28, 39, 52)
         val items = listOf(
             Triple("▣", "Hesap bilgileri", "Sürücü hesabını ve puanını görüntüle"),
             Triple("ⓘ", "Uygulama bilgileri", "MERSİGO sürüm bilgilerini görüntüle"),
@@ -1402,7 +1403,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(surface)
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(78, 105, 140))
+                setStroke(dp(1), Color.rgb(226, 232, 240))
             }
         }
         val profileHeader = LinearLayout(this).apply {
@@ -1455,9 +1456,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(24, 42, 64))
+                setColor(Color.rgb(240, 246, 253))
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(65, 91, 126))
+                setStroke(dp(1), Color.rgb(220, 231, 244))
             }
         }
         statusRow.addView(TextView(this).apply {
@@ -1470,8 +1471,12 @@ class MainActivity : Activity() {
             text = "DURUMU DEĞİŞTİR"
             textSize = 10f
             isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = arkaPlan(field, 10)
+            setTextColor(menuText)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(229, 240, 252))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(210, 226, 245))
+            }
             setOnClickListener {
                 menuDialog?.dismiss()
                 toggleDriverOnline()
@@ -1493,7 +1498,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply {
                     setColor(field)
                     cornerRadius = dp(15).toFloat()
-                    setStroke(dp(1), Color.rgb(65, 91, 126))
+                    setStroke(dp(1), Color.rgb(226, 232, 240))
                 }
                 isClickable = true
                 isFocusable = true
@@ -1537,8 +1542,9 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 setTextColor(accent)
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(58, 83, 119))
+                    setColor(Color.rgb(232, 242, 253))
                     cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), Color.rgb(216, 231, 248))
                 }
             }
             row.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)).apply {
@@ -1552,7 +1558,7 @@ class MainActivity : Activity() {
                 text = item.second
                 textSize = 15f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(Color.WHITE)
+                setTextColor(menuText)
             })
             labels.addView(TextView(this).apply {
                 text = item.third
@@ -1575,6 +1581,7 @@ class MainActivity : Activity() {
         }
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        stylePremiumDialog(dialog)
     }
 
     private fun logoutDriverAccount() {
