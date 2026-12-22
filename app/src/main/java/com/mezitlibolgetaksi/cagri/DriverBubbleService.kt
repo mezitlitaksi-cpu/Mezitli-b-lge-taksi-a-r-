@@ -96,7 +96,7 @@ class DriverBubbleService : Service() {
             val brand = android.widget.TextView(this@DriverBubbleService).apply {
                 text = "mersigo"
                 textSize = 8.5f
-                setTextColor(Color.BLACK)
+                setTextColor(Color.RED)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
