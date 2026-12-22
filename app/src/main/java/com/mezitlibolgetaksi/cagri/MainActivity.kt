@@ -138,19 +138,9 @@ class MainActivity : Activity() {
             val smoothedAzimuth = (previous + delta * 0.22f + 360f) % 360f
             driverCompassAzimuth = smoothedAzimuth
             liveCompassView?.setAzimuth(smoothedAzimuth)
-            // Yolculuk sırasında araç çok yavaşken/dururken telefonun yönünü takip et.
-            // Hareket halinde kamera yönünü GPS bearing yönetir; böylece pusula-GPS çatışmaz.
-            val currentSpeed = lastDriverLocation?.speed ?: 0f
-            if (rideFocusModeActive && currentSpeed < 1.2f) {
-                mapView?.post {
-                    if (rideFocusModeActive && (lastDriverLocation?.speed ?: 0f) < 1.2f) {
-                        mapView?.setMapOrientation(-smoothedAzimuth)
-                        mapView?.invalidate()
-                    }
-                }
-            } else {
-                mapView?.postInvalidate()
-            }
+            // Pusula yalnızca ayrı pusula göstergesini günceller; harita ve konum oku
+            // telefon çevrildiğinde dönmez. Harita yönü yalnızca GPS hareketinden gelir.
+            mapView?.postInvalidate()
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
@@ -492,9 +482,9 @@ class MainActivity : Activity() {
                 map.projection.toPixels(geoPoint, screenPoint)
                 val left = screenPoint.x - arrow.width / 2f
                 val top = screenPoint.y - arrow.height / 2f
-                // Sürüşte harita araç yönüne döner; araç oku sabit olarak ekranın üstünü gösterir.
-                // Sürüş dışında kuzey-yukarı haritada ok telefonun gerçek pusulasını izler.
-                val arrowRotation = if (rideFocusModeActive) 0f else driverCompassAzimuth
+                // Ok telefon pusulasını izlemez; yalnızca GPS hareket yönünü kullanır.
+                // Sürüşte harita GPS yönüne döndüğü için ok ekranın üstünde kalır.
+                val arrowRotation = if (rideFocusModeActive) 0f else (smoothedDriverBearing ?: 0f)
                 canvas.save()
                 canvas.rotate(arrowRotation, screenPoint.x.toFloat(), screenPoint.y.toFloat())
                 canvas.drawBitmap(arrow, left, top, arrowPaint)
@@ -3502,13 +3492,13 @@ class MainActivity : Activity() {
 
     private var lastSnappedRouteIndex = 0
 
-    // Tek yön kaynağı: hareket ederken filtrelenmiş GPS rotası, dururken telefon pusulası.
-    // Rota geometrisinden tahmini yön almak, araç durduğunda okun ters yöne sıçramasını önler.
+    // Tek yön kaynağı GPS hareket yönüdür. Araç dururken son geçerli GPS yönü korunur;
+    // telefon pusulası hiçbir zaman konum okunu veya navigasyon kamerasını döndürmez.
     private fun navigationBearing(location: Location): Float {
         if (location.hasBearing() && location.speed >= 1.2f) {
             return smoothedDriverBearing ?: location.bearing
         }
-        return driverCompassAzimuth
+        return smoothedDriverBearing ?: renderedDriverBearing ?: 0f
     }
 
     // GPS noktaları arasındaki hareketi kare kare yumuşatır; her yeni fix önceki
