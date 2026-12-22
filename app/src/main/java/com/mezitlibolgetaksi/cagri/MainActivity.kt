@@ -2870,15 +2870,20 @@ class MainActivity : Activity() {
                 val now = System.currentTimeMillis()
                 lastDriverLocationReceivedAtMillis = now
                 if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
-                // Keep a usable coarse/network fix visible while satellite GPS warms up.
-                // Very inaccurate fixes may still center the map, but are not used for arrival checks.
+                // Ok yalnızca yeterince hassas GPS ölçümünü kabul eder; kaba ağ konumu
+                // haritanın üzerinde kilometrelerce sıçrama oluşturmasın.
                 if (location.time > 0L && now - location.time > 60_000L) return
+                if (location.hasAccuracy() && location.accuracy > 25f) return
                 val previousFix = lastDriverLocation
                 if (previousFix != null) {
                     val elapsed = (location.time - previousFix.time).coerceAtLeast(1L)
                     val distance = previousFix.distanceTo(location)
-                    // Ignore implausible position jumps that would swing the arrow and camera.
-                    if (elapsed <= 5000L && distance > 120f) return
+                    val accuracyLimit = if (location.hasAccuracy()) location.accuracy * 1.2f else 10f
+                    // Araç dururken GPS'in birkaç metrelik doğal oynamasını oku gezdirerek gösterme.
+                    if (location.speed < 1.2f && distance <= maxOf(10f, accuracyLimit)) return
+                    // Kısa sürede fiziksel olarak mümkün olmayan konum sıçramalarını reddet.
+                    val plausibleDistance = maxOf(35f, location.speed * (elapsed / 1000f) + 20f)
+                    if (elapsed <= 5000L && distance > plausibleDistance) return
                 }
                 if (location.hasBearing() && location.speed >= 1.5f) {
                     val oldBearing = smoothedDriverBearing
@@ -3485,52 +3490,21 @@ class MainActivity : Activity() {
         return smoothedDriverBearing ?: renderedDriverBearing ?: 0f
     }
 
-    // GPS konumu ve rota ilerlemesi güncellenir; kamera kesinlikle GPS'i takip etmez.
-    // Böylece harita ekranda sabit kalır, merkezdeki sürücü oku da haritaya göre kaymaz.
+    // Konum oku GPS ölçümünün kendisine bağlıdır; ara koordinat animasyonu
+    // GPS sapmalarını büyütüp okun haritada gezinmesine neden olmasın.
     private fun animateDriverMapMotion(target: Location) {
         val map = mapView ?: return
-        val from = renderedDriverLocation ?: lastDriverCameraLocation ?: target
         driverMotionAnimator?.cancel()
-        val startLat = from.latitude
-        val startLon = from.longitude
-        val endLat = target.latitude
-        val endLon = target.longitude
-        val startHeading = renderedDriverBearing ?: navigationBearing(target)
-        val endHeading = navigationBearing(target)
-        val headingDelta = ((endHeading - startHeading + 540f) % 360f) - 180f
-        val duration = (target.time - from.time).coerceIn(450L, 1100L)
-        driverMotionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            this.duration = duration
-            addUpdateListener { animator ->
-                val fraction = animator.animatedValue as Float
-                val frame = Location(target).apply {
-                    latitude = startLat + (endLat - startLat) * fraction
-                    longitude = startLon + (endLon - startLon) * fraction
-                    bearing = (startHeading + headingDelta * fraction + 360f) % 360f
-                }
-                renderedDriverLocation = frame
-                lastDriverLocation = Location(frame)
-                renderedDriverBearing = frame.bearing
-                // Harita merkezi ve harita yönü GPS/telefon hareketiyle değiştirilmez.
-                val frameTime = System.currentTimeMillis()
-                if (rideFocusModeActive && activeRoutePoints.size >= 2 &&
-                    frameTime - lastRouteProgressRenderAtMillis >= 70L) {
-                    lastRouteProgressRenderAtMillis = frameTime
-                    updateSingleRouteDirectionArrow(frame)
-                }
-                map.invalidate()
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    renderedDriverLocation = Location(target)
-                    lastDriverLocation = Location(target)
-                    renderedDriverBearing = endHeading
-                    lastDriverCameraLocation = Location(target)
-                    lastDriverCameraMoveAtMillis = System.currentTimeMillis()
-                }
-            })
-            start()
+        driverMotionAnimator = null
+        val accepted = Location(target)
+        lastDriverLocation = accepted
+        renderedDriverLocation = Location(accepted)
+        val bearing = navigationBearing(accepted)
+        renderedDriverBearing = bearing
+        if (rideFocusModeActive && activeRoutePoints.size >= 2) {
+            updateSingleRouteDirectionArrow(accepted)
         }
+        map.invalidate()
     }
 
     // Rota ilerlemesini en yakın noktaya değil, en yakın çizgi parçasına oturt.
