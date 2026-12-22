@@ -478,17 +478,14 @@ class MainActivity : Activity() {
                 if (shadow) return
                 val arrow = driverLocationArrowBitmap ?: return
                 val location = lastDriverLocation ?: return
-                val geoPoint = OsmGeoPoint(location.latitude, location.longitude)
-                map.projection.toPixels(geoPoint, screenPoint)
-                val left = screenPoint.x - arrow.width / 2f
-                val top = screenPoint.y - arrow.height / 2f
-                // Ok telefon pusulasını izlemez; yalnızca GPS hareket yönünü kullanır.
-                // Sürüşte harita GPS yönüne döndüğü için ok ekranın üstünde kalır.
-                val arrowRotation = if (rideFocusModeActive) 0f else (smoothedDriverBearing ?: 0f)
-                canvas.save()
-                canvas.rotate(arrowRotation, screenPoint.x.toFloat(), screenPoint.y.toFloat())
+                // Ok coğrafi koordinata veya telefon pusulasına bağlanmaz:
+                // ekran merkezinde sabit kalır. Sürüşte kamera/harita GPS yönüne
+                // döner ve harita okun altında hareket eder.
+                val centerX = map.width / 2f
+                val centerY = map.height / 2f
+                val left = centerX - arrow.width / 2f
+                val top = centerY - arrow.height / 2f
                 canvas.drawBitmap(arrow, left, top, arrowPaint)
-                canvas.restore()
             }
         })
         mapView?.overlays?.add(CopyrightOverlay(this).apply {
