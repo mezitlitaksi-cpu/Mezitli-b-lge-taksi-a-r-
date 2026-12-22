@@ -403,6 +403,8 @@ class MainActivity : Activity() {
         mapView = OsmMapView(this).apply {
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
+            // Harita daima kuzey-yukarı kalır; telefon yönü veya GPS oku haritayı döndürmez.
+            setMapOrientation(0f)
             controller.setZoom(17.5)
             controller.setCenter(OsmGeoPoint(36.745, 34.535))
         }
@@ -3800,16 +3802,9 @@ class MainActivity : Activity() {
                     activeRouteLine = line
                     mapView?.overlays?.add(line)
                     addRouteDirectionArrows(points, activeRouteArrowMarkers)
-                    if (points.size >= 2) {
-                        if (fitEntireRoute) {
-                            mapView?.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, dp(56))
-                        } else {
-                            mapView?.post {
-                                mapView?.controller?.animateTo(OsmGeoPoint(startLat, startLon))
-                                mapView?.controller?.setZoom(18.5)
-                            }
-                        }
-                    }
+                    // Rota yüklendiğinde harita kamerası kesinlikle oynatılmaz.
+                    // Sürücü oku ekran merkezinde kalır; rota yalnızca mevcut harita üzerinde çizilir.
+                    // fitEntireRoute parametresi korunur, ancak artık otomatik kamera/zoom yapmaz.
                     mapView?.invalidate()
                 }
             } catch (_: Exception) { }
