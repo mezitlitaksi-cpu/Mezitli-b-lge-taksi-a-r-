@@ -3007,11 +3007,16 @@ class MainActivity : Activity() {
                 .maxByOrNull { it.time }
             if (last != null) {
                 lastDriverLocation = Location(last)
-                publishPublicDriverLocation(last)
+                // Önce geçici GPS mesajını göster; yayın sonucu bundan sonra callback ile
+                // yazılsın. Aksi halde bu mesaj, hızlı gelen Firestore başarı/hata sonucunu
+                // ezerek gerçek yayın durumunu sürücüden gizleyebilir.
                 runOnUiThread {
                     mapView?.controller?.animateTo(OsmGeoPoint(last.latitude, last.longitude))
                     mapView?.invalidate()
-                    firebaseStatus.text = "Konum alındı. GPS hassasiyeti iyileştiriliyor..."
+                    if (driverOnline) {
+                        firebaseStatus.text = "Konum alındı. GPS hassasiyeti iyileştiriliyor..."
+                    }
+                    publishPublicDriverLocation(last)
                 }
                 activeRideId?.let { rideId ->
                     sendDriverLocationToRide(rideId, last)
