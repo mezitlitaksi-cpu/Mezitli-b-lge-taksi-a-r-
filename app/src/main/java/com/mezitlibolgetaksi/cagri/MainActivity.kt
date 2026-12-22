@@ -401,9 +401,10 @@ class MainActivity : Activity() {
 
         // MapLibre renders the OpenFreeMap vector style; no OSM raster tile requests are made.
         mapView = OsmMapView(this).apply {
-            setMultiTouchControls(true)
+            // Harita sabit kalır: sürükleme, iki parmakla döndürme ve pinch hareketleri kapalı.
+            // Yakınlaştırma/uzaklaştırma yalnızca ekrandaki + / - düğmeleriyle yapılır.
+            setMultiTouchControls(false)
             setBuiltInZoomControls(false)
-            // Harita daima kuzey-yukarı kalır; telefon yönü veya GPS oku haritayı döndürmez.
             setMapOrientation(0f)
             controller.setZoom(17.5)
             controller.setCenter(OsmGeoPoint(36.745, 34.535))
@@ -413,7 +414,8 @@ class MainActivity : Activity() {
                 event.action == android.view.MotionEvent.ACTION_MOVE) {
                 lastUserMapInteractionAtMillis = System.currentTimeMillis()
             }
-            false
+            // Harita yüzeyindeki dokunma/gesture kamerayı oynatmasın.
+            true
         }
         applyMapTheme()
         // Haritanın sağ üstünde kalan yerleşik pusula katmanını kaldır.
