@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -75,10 +76,20 @@ class DriverBubbleService : Service() {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val view = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                // Küçük, tek renkli siyah yuvarlak baloncuk.
-                setColor(Color.BLACK)
+            // Şeffaf yuvarlak baloncuk: arka plan görünür, iki beyaz halka kenarı belirginleştirir.
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(2), Color.WHITE)
+                },
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(1), Color.WHITE)
+                }
+            )).apply {
+                setLayerInset(1, dp(4), dp(4), dp(4), dp(4))
             }
             elevation = dp(6).toFloat()
             contentDescription = "mersigo; sürücü uygulamasını aç"
