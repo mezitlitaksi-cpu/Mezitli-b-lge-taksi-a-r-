@@ -10,9 +10,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -25,19 +22,12 @@ import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import android.Manifest
-import android.content.Context
 import android.content.pm.ServiceInfo
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 
 class DriverBubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var bubble: View? = null
     private var params: WindowManager.LayoutParams? = null
-    private var locationManager: LocationManager? = null
-    private var locationListener: LocationListener? = null
-    private var driverUid: String? = null
     private val channelId = "driver_floating_bubble"
 
     override fun onCreate() {
@@ -50,8 +40,8 @@ class DriverBubbleService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Mersigo sürücü konumu aktif")
-            .setContentText("Çevrimiçi olduğunuz sürece konumunuz arka planda güncellenir.")
+            .setContentTitle("MERSİGO sürücü baloncuğu")
+            .setContentText("Sürücü uygulamasına hızlı erişim açık.")
             .setContentIntent(pending)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -72,65 +62,11 @@ class DriverBubbleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        driverUid = intent?.getStringExtra(EXTRA_DRIVER_UID) ?: FirebaseAuth.getInstance().currentUser?.uid
-        startBackgroundLocation()
         showBubble()
-        return START_STICKY
-    }
-
-    private fun startBackgroundLocation() {
-        if (locationListener != null) return
-        val uid = driverUid ?: return
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!fine && !coarse) return
-
-        val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        locationManager = manager
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                val currentUid = driverUid ?: return
-                val coordinates = mapOf(
-                    "latitude" to location.latitude,
-                    "longitude" to location.longitude
-                )
-                val db = FirebaseFirestore.getInstance()
-                db.collection("drivers").document(currentUid).update(
-                    mapOf(
-                        "location" to coordinates,
-                        "latitude" to location.latitude,
-                        "longitude" to location.longitude,
-                        "locationUpdatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-                db.collection("publicDriverLocations").document(currentUid).set(
-                    mapOf(
-                        "isOnline" to true,
-                        "latitude" to location.latitude,
-                        "longitude" to location.longitude,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) {}
-        }
-        locationListener = listener
-        try {
-            if (fine && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2500L, 0f, listener)
-            }
-        } catch (_: Exception) { }
-        try {
-            manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 0f, listener)
-        } catch (_: Exception) { }
-        try {
-            val last = listOfNotNull(
-                manager.getLastKnownLocation(LocationManager.GPS_PROVIDER),
-                manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            ).maxByOrNull { it.time }
-            if (last != null) listener.onLocationChanged(last)
-        } catch (_: Exception) { }
+        // Bu servis yalnızca baloncuk arayüzünü yönetir. GPS ve Firestore konum yayını
+        // tek noktadan MainActivity tarafından yürütülür; servis yeniden başlasa da
+        // çevrimdışı sürücüyü yanlışlıkla çevrimiçi ilan edemez.
+        return START_NOT_STICKY
     }
 
     private fun showBubble() {
@@ -214,9 +150,6 @@ class DriverBubbleService : Service() {
     }
 
     override fun onDestroy() {
-        try { locationListener?.let { locationManager?.removeUpdates(it) } } catch (_: Exception) { }
-        locationListener = null
-        locationManager = null
         try { bubble?.let { windowManager?.removeView(it) } } catch (_: Exception) { }
         bubble = null
         params = null
