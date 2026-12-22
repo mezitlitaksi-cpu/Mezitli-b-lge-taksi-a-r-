@@ -378,11 +378,12 @@ class MainActivity : Activity() {
         val surface = Color.rgb(16, 27, 43)
         val field = Color.rgb(31, 48, 70)
         // Ana ekran kartları için ortak, yarı saydam beyaz yüzey.
-        val cardSurface = Color.argb(226, 255, 255, 255)
-        val cardBorder = Color.argb(185, 255, 255, 255)
-        val cardText = Color.rgb(30, 43, 59)
-        val cardMuted = Color.rgb(91, 107, 125)
-        val cardAccent = Color.rgb(28, 111, 190)
+        // MERSİGO sürücü ana ekranı: yüksek kontrastlı koyu panel ve yeşil eylem rengi.
+        val cardSurface = Color.rgb(7, 8, 12)
+        val cardBorder = Color.rgb(42, 45, 52)
+        val cardText = Color.WHITE
+        val cardMuted = Color.rgb(166, 171, 181)
+        val cardAccent = Color.rgb(0, 196, 91)
         val mapBackdrop = Color.rgb(8, 15, 28)
         window.statusBarColor = surface
         window.navigationBarColor = surface
@@ -511,9 +512,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.argb(178, 255, 255, 255))
+                setColor(Color.argb(232, 0, 0, 0))
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.argb(150, 255, 255, 255))
+                setStroke(dp(1), Color.rgb(48, 51, 58))
             }
             elevation = dp(10).toFloat()
             clipToOutline = true
@@ -524,7 +525,7 @@ class MainActivity : Activity() {
                 textSize = 27f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                setTextColor(Color.rgb(24, 42, 62))
+                setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 contentDescription = description
                 isClickable = true
@@ -609,9 +610,9 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = "Yolcuya mesaj gönder"
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(Color.rgb(8, 9, 13))
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(225, 231, 238))
+                setStroke(dp(1), Color.rgb(48, 51, 58))
             }
             elevation = dp(9).toFloat()
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -998,7 +999,7 @@ class MainActivity : Activity() {
             addView(dock)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(270), Gravity.BOTTOM).apply {
+        val dockLayoutParams = FrameLayout.LayoutParams(-1, dp(330), Gravity.BOTTOM).apply {
             bottomMargin = dp(84)
         }
         rideFocusDockScroll = dockScroll
@@ -1064,7 +1065,7 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> {
-                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                    dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(330) }
                     dockScroll.smoothScrollTo(0, 0)
                     firebaseStatus.text = "Ana sayfa • Yeni müşteri çağrıları"
                 }
@@ -1118,7 +1119,7 @@ class MainActivity : Activity() {
                 }
                 4 -> {
                     if (activeRideId != null) {
-                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(270) }
+                        dockScroll.layoutParams = dockScroll.layoutParams.apply { height = dp(330) }
                         dockScroll.post { dockScroll.smoothScrollTo(0, activeRideContainer.top) }
                         firebaseStatus.text = "Aktif yolculuk bilgileri açıldı."
                     } else {
