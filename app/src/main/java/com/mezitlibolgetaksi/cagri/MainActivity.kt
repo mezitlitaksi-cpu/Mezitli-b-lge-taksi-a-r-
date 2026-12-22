@@ -478,9 +478,8 @@ class MainActivity : Activity() {
                 if (shadow) return
                 val arrow = driverLocationArrowBitmap ?: return
                 val location = lastDriverLocation ?: return
-                // Ok coğrafi koordinata veya telefon pusulasına bağlanmaz:
-                // ekran merkezinde sabit kalır. Sürüşte kamera/harita GPS yönüne
-                // döner ve harita okun altında hareket eder.
+                // Ok ekran merkezinde sabittir; harita kamerası da GPS/telefon
+                // yönüyle hareket ettirilmez. Harita ve ok birbirine göre kaymaz.
                 val centerX = map.width / 2f
                 val centerY = map.height / 2f
                 val left = centerX - arrow.width / 2f
