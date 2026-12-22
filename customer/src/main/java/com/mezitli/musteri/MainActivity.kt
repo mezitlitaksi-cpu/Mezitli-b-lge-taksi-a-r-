@@ -2270,31 +2270,47 @@ class MainActivity : Activity() {
             getMyLocation()
             return
         }
-        // İstemci saatine göre konum eleme yapma; sunucu güncelliği Firestore kuralında doğrulanır.
-        val nearest = publicDriverMarkers.entries
-            .minByOrNull { (_, marker) ->
-                val distance = FloatArray(1)
-                Location.distanceBetween(pickup.latitude, pickup.longitude,
-                    marker.position.latitude, marker.position.longitude, distance)
-                distance[0]
-            }
-        if (nearest == null) {
-            rideStatusLabel.text = "Şu anda yakında uygun çevrimiçi taksi bulunamadı."
-            return
-        }
-        val selected = nearest.key
-        rideStatusLabel.text = "En yakın çevrimiçi taksi doğrulanıyor..."
-        FirebaseFirestore.getInstance().collection("publicDriverLocations").document(selected).get()
-            .addOnSuccessListener { driver ->
-                // 90 saniyelik gerçek tazelik rideRequests create kuralında sunucu saatiyle denetlenir.
-                if (!driver.exists() || driver.getBoolean("isOnline") != true) {
-                    rideStatusLabel.text = "Yakındaki taksinin durumu değişti. Tekrar çağırabilirsin."
+
+        // Çağrı gönderimini haritadaki işaretçinin belleğe yüklenmiş olmasına bağlama.
+        // Yolcu ekranı yeni açılmış/yeniden dönmüş olabilir; çevrimiçi sürücüleri doğrudan
+        // Firestore sunucusundan al ve en yakını koordinatlarına göre seç.
+        rideStatusLabel.text = "Çevrimiçi taksiler sunucudan aranıyor..."
+        FirebaseFirestore.getInstance().collection("publicDriverLocations")
+            .whereEqualTo("isOnline", true)
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .addOnSuccessListener { snapshot ->
+                val nearest = snapshot.documents.mapNotNull { driver ->
+                    val lat = (driver.get("latitude") as? Number)?.toDouble() ?: return@mapNotNull null
+                    val lon = (driver.get("longitude") as? Number)?.toDouble() ?: return@mapNotNull null
+                    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+                    val distance = FloatArray(1)
+                    Location.distanceBetween(pickup.latitude, pickup.longitude, lat, lon, distance)
+                    Triple(driver.id, lat, lon, distance[0])
+                }.minByOrNull { it.fourth }
+
+                if (nearest == null) {
+                    rideStatusLabel.text = "Sunucuda çevrimiçi ve konumu kayıtlı taksi bulunamadı. Sürücü GPS aktarımı kontrol edilmeli."
                     return@addOnSuccessListener
                 }
-                createTaxiRequest(selected)
+
+                val selected = nearest.first
+                rideStatusLabel.text = "En yakın çevrimiçi taksinin konumu doğrulanıyor..."
+                FirebaseFirestore.getInstance().collection("publicDriverLocations")
+                    .document(selected).get(com.google.firebase.firestore.Source.SERVER)
+                    .addOnSuccessListener { driver ->
+                        if (!driver.exists() || driver.getBoolean("isOnline") != true ||
+                            driver.get("latitude") !is Number || driver.get("longitude") !is Number) {
+                            rideStatusLabel.text = "Taksi konumu güncel değil. Sürücü GPS aktarımı yeniden kontrol edilmeli."
+                            return@addOnSuccessListener
+                        }
+                        createTaxiRequest(selected)
+                    }
+                    .addOnFailureListener { error ->
+                        rideStatusLabel.text = "Taksi konumu doğrulanamadı: ${error.localizedMessage ?: "Sunucu bağlantısı hatası"}"
+                    }
             }
-            .addOnFailureListener {
-                rideStatusLabel.text = "Taksi durumu doğrulanamadı. Bağlantını kontrol et."
+            .addOnFailureListener { error ->
+                rideStatusLabel.text = "Çevrimiçi sürücü konumları okunamadı: ${error.localizedMessage ?: "Firestore bağlantı hatası"}"
             }
     }
 
