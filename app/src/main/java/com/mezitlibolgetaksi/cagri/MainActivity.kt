@@ -3498,8 +3498,8 @@ class MainActivity : Activity() {
         return smoothedDriverBearing ?: renderedDriverBearing ?: 0f
     }
 
-    // GPS noktaları arasındaki hareketi kare kare yumuşatır; her yeni fix önceki
-    // kamera animasyonunu kesip sıçrama oluşturmaz.
+    // GPS konumu ve rota ilerlemesi güncellenir; kamera kesinlikle GPS'i takip etmez.
+    // Böylece harita ekranda sabit kalır, merkezdeki sürücü oku da haritaya göre kaymaz.
     private fun animateDriverMapMotion(target: Location) {
         val map = mapView ?: return
         val from = renderedDriverLocation ?: lastDriverCameraLocation ?: target
@@ -3524,8 +3524,7 @@ class MainActivity : Activity() {
                 renderedDriverLocation = frame
                 lastDriverLocation = Location(frame)
                 renderedDriverBearing = frame.bearing
-                if (rideFocusModeActive) map.setMapOrientation(-frame.bearing)
-                map.controller.setCenter(OsmGeoPoint(frame.latitude, frame.longitude))
+                // Harita merkezi ve harita yönü GPS/telefon hareketiyle değiştirilmez.
                 val frameTime = System.currentTimeMillis()
                 if (rideFocusModeActive && activeRoutePoints.size >= 2 &&
                     frameTime - lastRouteProgressRenderAtMillis >= 70L) {
