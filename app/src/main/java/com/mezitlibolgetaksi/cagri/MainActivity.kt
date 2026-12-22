@@ -424,6 +424,11 @@ class MainActivity : Activity() {
             false
         }
         applyMapTheme()
+        // Haritanın sağ üstünde kalan yerleşik pusula katmanını kaldır.
+        // Telefon pusula sensörü ve sürücü yön oku çalışmaya devam eder.
+        mapView?.overlays?.removeAll { overlay ->
+            overlay.javaClass.simpleName.contains("compass", ignoreCase = true)
+        }
         val driverLocationArrow = createBlueDirectionArrow()
         driverLocationArrowBitmap = driverLocationArrow
         // GPS konumu LocationManager ile izlenir. Haritanin yerlesik konum katmani
