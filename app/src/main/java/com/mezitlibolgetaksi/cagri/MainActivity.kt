@@ -2888,26 +2888,10 @@ class MainActivity : Activity() {
                 updateNavigationVoice(location)
                 runOnUiThread { updateNavigationBanner(location) }
                 runOnUiThread {
-                    val navigating = rideFocusModeActive
-                    val nowForCamera = System.currentTimeMillis()
-                    val previousCameraFix = lastDriverCameraLocation
-                    val distanceFromCamera = previousCameraFix?.distanceTo(location) ?: Float.MAX_VALUE
-                    val cameraFixIsUsable = !location.hasAccuracy() || location.accuracy <= 75f
-                    val userRecentlyMovedMap = System.currentTimeMillis() - lastUserMapInteractionAtMillis < 8_000L
-                    val shouldMoveCamera = cameraFixIsUsable && (navigating || !userRecentlyMovedMap) && (
-                        previousCameraFix == null ||
-                        distanceFromCamera >= (if (navigating) 1f else 12f) ||
-                        nowForCamera - lastDriverCameraMoveAtMillis >= if (navigating) 900L else 3000L
-                    )
-                    if (shouldMoveCamera) {
-                        animateDriverMapMotion(location)
-                        if (activeRoutePoints.size >= 2) {
-                            mapView?.controller?.setZoom(if (navigating) 18.0 else 17.5)
-                        }
-                    } else {
-                        if (navigating && activeRoutePoints.size >= 2) updateSingleRouteDirectionArrow(location)
-                        mapView?.invalidate()
-                    }
+                    // GPS yalnızca araç konumunu/rota ilerlemesini günceller.
+                    // Harita kamerası otomatik hareket etmez; ok ekran merkezinde sabit kalır.
+                    animateDriverMapMotion(location)
+                    mapView?.invalidate()
                 }
                 val uid = driverUid ?: return
                 val syncNow = System.currentTimeMillis()
@@ -3002,7 +2986,7 @@ class MainActivity : Activity() {
                 // yazılsın. Aksi halde bu mesaj, hızlı gelen Firestore başarı/hata sonucunu
                 // ezerek gerçek yayın durumunu sürücüden gizleyebilir.
                 runOnUiThread {
-                    mapView?.controller?.animateTo(OsmGeoPoint(last.latitude, last.longitude))
+                    // İlk GPS alındığında da harita kamerasını otomatik taşımıyoruz.
                     mapView?.invalidate()
                     if (driverOnline) {
                         firebaseStatus.text = "Konum alındı. GPS hassasiyeti iyileştiriliyor..."
@@ -3962,10 +3946,7 @@ class MainActivity : Activity() {
                         }
                         customerMarkers[ride.id] = marker
                         mapView?.overlays?.add(marker)
-                        if (customerMarkers.size == 1) {
-                            mapView?.controller?.animateTo(marker.position)
-                            mapView?.controller?.setZoom(16.5)
-                        }
+                        // Yeni çağrı işareti eklenir; harita otomatik olarak bu işarete kaydırılmaz.
                     }
                     val info = TextView(this).apply {
                         text = "$customerName\nYeni yolcu çağrısı\nAlış konumu: ${lat ?: "-"}, ${lon ?: "-"}\nVarış: $destination"
@@ -4180,7 +4161,7 @@ class MainActivity : Activity() {
         activeRideId = null
         setRideFocusMode(false)
         firebaseStatus.text = "Yolculuk iptal edildi. Eski yolculuk bilgileri temizlendi."
-        lastDriverLocation?.let { mapView?.controller?.animateTo(OsmGeoPoint(it.latitude, it.longitude)) }
+        // Yolculuk iptalinde harita kamerası mevcut konuma otomatik kaydırılmaz.
         mapView?.invalidate()
     }
 
@@ -4384,12 +4365,7 @@ class MainActivity : Activity() {
                 )
                 lastDriverCameraLocation = Location(driverFix)
                 lastDriverCameraMoveAtMillis = System.currentTimeMillis()
-                mapView?.post {
-                    mapView?.setMapOrientation(0f)
-                    mapView?.controller?.animateTo(center)
-                    mapView?.controller?.setZoom(cameraZoom)
-                    mapView?.invalidate()
-                }
+                // Yolcu kabulünde harita kamerası sabit kalır; alış noktası yalnızca işaretlenir.
             }
         }
         if (status == "inProgress") announceRideSafetyOnce(rideRef.id)
@@ -4401,12 +4377,7 @@ class MainActivity : Activity() {
                 val startPoint = OsmGeoPoint(startFix.latitude, startFix.longitude)
                 lastDriverCameraLocation = Location(startFix)
                 lastDriverCameraMoveAtMillis = System.currentTimeMillis()
-                mapView?.post {
-                    mapView?.setMapOrientation(0f)
-                    mapView?.controller?.animateTo(startPoint)
-                    mapView?.controller?.setZoom(18.5)
-                    mapView?.invalidate()
-                }
+                // Yolculuk başladığında harita merkezini sürücünün altına otomatik taşımıyoruz.
             }
         }
         if (status == "accepted" || status == "arrived") setRideActionPanelExpanded(true)
@@ -4572,11 +4543,7 @@ class MainActivity : Activity() {
                             time = System.currentTimeMillis()
                         }
                         lastDriverCameraMoveAtMillis = System.currentTimeMillis()
-                        mapView?.post {
-                            mapView?.controller?.animateTo(rideStartPoint)
-                            mapView?.controller?.setZoom(18.5)
-                            mapView?.invalidate()
-                        }
+                        // Rota çizilir; harita kamerası sabit tutulur ve GPS ile kaydırılmaz.
                         drawActiveRoadRoute(routeStartLat, routeStartLon, targetLat, targetLon, fitEntireRoute = false)
                     }
                 }
