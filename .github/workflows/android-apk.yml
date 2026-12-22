@@ -33,18 +33,20 @@ jobs:
       - name: Sürücü APK'sını kalıcı anahtarla imzala
         shell: bash
         env:
-          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64 }}
+          SURUCU_KEYSTORE_BASE64: ${{ secrets.SURUCU_KEYSTORE_BASE64_YENI }}
           SURUCU_KEYSTORE_PASSWORD: ${{ secrets.SURUCU_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64 GitHub Actions secret eksik"; exit 1; }
+          test -n "$SURUCU_KEYSTORE_BASE64" || { echo "SURUCU_KEYSTORE_BASE64_YENI GitHub Actions secret eksik"; exit 1; }
           test -n "$SURUCU_KEYSTORE_PASSWORD" || { echo "SURUCU_KEYSTORE_PASSWORD GitHub Actions secret eksik"; exit 1; }
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           KEYSTORE="$RUNNER_TEMP/mersin-taksi-surucu.jks"
           printf '%s' "$SURUCU_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE" || { echo "Sürücü keystore dosyası boş"; exit 1; }
+          keytool -list -keystore "$KEYSTORE" -storepass "$SURUCU_KEYSTORE_PASSWORD" -alias mersigo-surucu >/dev/null
           INPUT_APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED_APK="app/build/outputs/apk/debug/app-debug-signed.apk"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersintaksi-surucu --out "$SIGNED_APK" "$INPUT_APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass env:SURUCU_KEYSTORE_PASSWORD --key-pass env:SURUCU_KEYSTORE_PASSWORD --ks-key-alias mersigo-surucu --out "$SIGNED_APK" "$INPUT_APK"
           mv "$SIGNED_APK" "$INPUT_APK"
           "$APKSIGNER" verify --verbose --print-certs "$INPUT_APK"
           rm -f "$KEYSTORE"
