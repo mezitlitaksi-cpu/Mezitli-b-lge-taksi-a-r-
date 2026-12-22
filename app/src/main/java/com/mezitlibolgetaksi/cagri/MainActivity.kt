@@ -401,9 +401,9 @@ class MainActivity : Activity() {
 
         // MapLibre renders the OpenFreeMap vector style; no OSM raster tile requests are made.
         mapView = OsmMapView(this).apply {
-            // Harita sabit kalır: sürükleme, iki parmakla döndürme ve pinch hareketleri kapalı.
-            // Yakınlaştırma/uzaklaştırma yalnızca ekrandaki + / - düğmeleriyle yapılır.
-            setMultiTouchControls(false)
+            // Harita kullanıcı tarafından taşınabilir; ok gerçek koordinatına bağlıdır.
+            // Çoklu dokunma yakınlaştırma açıktır, yerleşik zoom düğmeleri gizlidir.
+            setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             setMapOrientation(0f)
             controller.setZoom(17.5)
@@ -414,8 +414,8 @@ class MainActivity : Activity() {
                 event.action == android.view.MotionEvent.ACTION_MOVE) {
                 lastUserMapInteractionAtMillis = System.currentTimeMillis()
             }
-            // Harita yüzeyindeki dokunma/gesture kamerayı oynatmasın.
-            true
+            // Dokunmayı haritanın kendi sürükleme/yakınlaştırma gesture'larına bırak.
+            false
         }
         applyMapTheme()
         // Haritanın sağ üstünde kalan yerleşik pusula katmanını kaldır.
@@ -482,12 +482,12 @@ class MainActivity : Activity() {
                 if (shadow) return
                 val arrow = driverLocationArrowBitmap ?: return
                 val location = lastDriverLocation ?: return
-                // Ok ekran merkezinde sabittir; harita kamerası da GPS/telefon
-                // yönüyle hareket ettirilmez. Harita ve ok birbirine göre kaymaz.
-                val centerX = map.width / 2f
-                val centerY = map.height / 2f
-                val left = centerX - arrow.width / 2f
-                val top = centerY - arrow.height / 2f
+                // Oku ekran merkezine sabitleme: gerçek GPS koordinatını
+                // harita projeksiyonuna çevir. Harita sürüklenince ok da haritayla
+                // aynı koordinatta birlikte hareket eder.
+                map.projection.toPixels(OsmGeoPoint(location.latitude, location.longitude), screenPoint)
+                val left = screenPoint.x - arrow.width / 2f
+                val top = screenPoint.y - arrow.height / 2f
                 canvas.drawBitmap(arrow, left, top, arrowPaint)
             }
         })
