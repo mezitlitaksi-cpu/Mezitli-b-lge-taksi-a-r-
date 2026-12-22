@@ -2285,8 +2285,8 @@ class MainActivity : Activity() {
                     if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
                     val distance = FloatArray(1)
                     Location.distanceBetween(pickup.latitude, pickup.longitude, lat, lon, distance)
-                    Triple(driver.id, lat, lon, distance[0])
-                }.minByOrNull { it.fourth }
+                    Pair(driver.id, distance[0])
+                }.minByOrNull { it.second }
 
                 if (nearest == null) {
                     rideStatusLabel.text = "Sunucuda çevrimiçi ve konumu kayıtlı taksi bulunamadı. Sürücü GPS aktarımı kontrol edilmeli."
