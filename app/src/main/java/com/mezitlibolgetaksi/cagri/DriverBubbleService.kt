@@ -76,11 +76,11 @@ class DriverBubbleService : Service() {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val view = FrameLayout(this).apply {
-            // Şeffaf yuvarlak baloncuk: arka plan görünür, iki siyah halka kenarı belirginleştirir.
+            // Yarı saydam siyah yuvarlak baloncuk; harita alttan hafifçe görünür.
             background = LayerDrawable(arrayOf(
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.TRANSPARENT)
+                    setColor(Color.argb(120, 0, 0, 0))
                     setStroke(dp(2), Color.BLACK)
                 },
                 GradientDrawable().apply {
