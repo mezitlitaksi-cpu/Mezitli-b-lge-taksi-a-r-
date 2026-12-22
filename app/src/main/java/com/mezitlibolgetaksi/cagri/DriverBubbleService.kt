@@ -76,17 +76,17 @@ class DriverBubbleService : Service() {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val view = FrameLayout(this).apply {
-            // Şeffaf yuvarlak baloncuk: arka plan görünür, iki beyaz halka kenarı belirginleştirir.
+            // Şeffaf yuvarlak baloncuk: arka plan görünür, iki siyah halka kenarı belirginleştirir.
             background = LayerDrawable(arrayOf(
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.TRANSPARENT)
-                    setStroke(dp(2), Color.WHITE)
+                    setStroke(dp(2), Color.BLACK)
                 },
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.TRANSPARENT)
-                    setStroke(dp(1), Color.WHITE)
+                    setStroke(dp(1), Color.BLACK)
                 }
             )).apply {
                 setLayerInset(1, dp(4), dp(4), dp(4), dp(4))
@@ -96,7 +96,7 @@ class DriverBubbleService : Service() {
             val brand = android.widget.TextView(this@DriverBubbleService).apply {
                 text = "mersigo"
                 textSize = 8.5f
-                setTextColor(Color.WHITE)
+                setTextColor(Color.BLACK)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
